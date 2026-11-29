@@ -66,7 +66,7 @@ export function codesPaths(dataDir: string, tmp: string = tmpdir()): CodesPaths 
   };
 }
 
-/** Where each browser looks for native messaging host manifests, relative to `home`. VERIFIED on this Mac: chrome, chromium, edge, vivaldi, arc, firefox. brave: standard Chromium layout. dia: best guess, not installed here. */
+/** Where each browser looks for native messaging host manifests, relative to `home`. VERIFIED on this Mac: chrome, chromium, edge, vivaldi, arc, aside, perch, firefox. brave: standard Chromium layout. dia: best guess, not installed here. */
 export const BROWSER_MANIFEST_DIRS: { id: import("../types").BrowserId; name: string; family: "chromium" | "firefox"; appSupport: string; hosts: string }[] = [
   { id: "chrome", name: "Google Chrome", family: "chromium", appSupport: "Google/Chrome", hosts: "Google/Chrome/NativeMessagingHosts" },
   { id: "chrome-beta", name: "Google Chrome Beta", family: "chromium", appSupport: "Google/Chrome Beta", hosts: "Google/Chrome Beta/NativeMessagingHosts" },
@@ -77,6 +77,8 @@ export const BROWSER_MANIFEST_DIRS: { id: import("../types").BrowserId; name: st
   { id: "vivaldi", name: "Vivaldi", family: "chromium", appSupport: "Vivaldi", hosts: "Vivaldi/NativeMessagingHosts" },
   { id: "arc", name: "Arc", family: "chromium", appSupport: "Arc/User Data", hosts: "Arc/User Data/NativeMessagingHosts" },
   { id: "dia", name: "Dia", family: "chromium", appSupport: "Dia/User Data", hosts: "Dia/User Data/NativeMessagingHosts" },
+  { id: "aside", name: "Aside", family: "chromium", appSupport: "Aside", hosts: "Aside/NativeMessagingHosts" },
+  { id: "perch", name: "Perch", family: "chromium", appSupport: "Perch", hosts: "Perch/NativeMessagingHosts" },
   { id: "firefox", name: "Firefox", family: "firefox", appSupport: "Firefox", hosts: "Mozilla/NativeMessagingHosts" },
 ];
 /** All of the above are under <home>/Library/Application Support. */

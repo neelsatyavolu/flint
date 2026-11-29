@@ -434,7 +434,7 @@ export type AutofillStatus = {
   shortcutActive: string | null;
 };
 
-export type BrowserId = "chrome" | "chrome-beta" | "chrome-canary" | "chromium" | "brave" | "edge" | "vivaldi" | "arc" | "dia" | "firefox";
+export type BrowserId = "chrome" | "chrome-beta" | "chrome-canary" | "chromium" | "brave" | "edge" | "vivaldi" | "arc" | "dia" | "aside" | "perch" | "firefox";
 
 export type BrowserHelperBrowser = {
   id: BrowserId;

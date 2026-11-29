@@ -63,6 +63,6 @@ describe("codes contract", () => {
   it("lists every supported browser once", () => {
     const ids = BROWSER_MANIFEST_DIRS.map((b) => b.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(["chrome", "chrome-beta", "chrome-canary", "chromium", "brave", "edge", "vivaldi", "arc", "dia", "firefox"]));
+    expect(ids).toEqual(expect.arrayContaining(["chrome", "chrome-beta", "chrome-canary", "chromium", "brave", "edge", "vivaldi", "arc", "dia", "aside", "perch", "firefox"]));
   });
 });

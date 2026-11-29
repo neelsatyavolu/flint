@@ -88,7 +88,7 @@ final class FocusWatcher {
         app = nil; appElement = nil; lastElement = nil
     }
 
-    private static let chromiumPrefixes = ["com.google.Chrome", "com.microsoft.edgemac", "company.thebrowser", "com.brave.Browser", "org.chromium", "com.vivaldi", "com.operasoftware"]
+    private static let chromiumPrefixes = ["com.google.Chrome", "com.microsoft.edgemac", "company.thebrowser", "com.brave.Browser", "org.chromium", "com.vivaldi", "com.operasoftware", "at.studio.AsideBrowser", "co.xanom.perch"]
 
     private func needsManualAccessibility(_ app: NSRunningApplication) -> Bool {
         let id = app.bundleIdentifier ?? ""
