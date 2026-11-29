@@ -46,7 +46,7 @@ public struct CodeDetector: Sendable {
     private static let maxBodyChars = 6000
     private static let maxLineChars = 240
 
-    private static let qualifier = "verification|confirmation|security|authentication|authorization|login|log-in|log in|sign-in|sign in|signin|access|activation|registration|verify|auth|2fa|two-factor|two factor|two-step|2-step|one-time|one time|single-use|single use|device|email|sms|account|identity"
+    private static let qualifier = "verification|confirmation|security|authentication|authorization|login|log-in|log in|sign-in|sign in|signin|access|activation|registration|verify|auth|2fa|two-factor|two factor|two-step|2-step|one-time|one time|single-use|single use|device|email|sms|account|identity|otp"
     private static let strongCue = "(?:(?:\(qualifier))[ -]?(?:code|passcode|pass code|pin)|one[- ]?time[ -]?(?:password|passcode|pass code|code|pin)|otp|passcode|pass code)"
     private static let alnumOKCue = JSRegex(literal: #"verif|authenticat|authoriz|security|log-?in|log in|sign[- ]?in|access|otp|one[- ]?time|single|2fa|two|2-step|pass ?code|auth|activation|device"#, ignoreCase: true)
 
@@ -63,12 +63,20 @@ public struct CodeDetector: Sendable {
     private static let cueAnywhere = JSRegex(literal: #"\b"# + strongCue + #"\b"#, ignoreCase: true)
     private static let weakCueLine = JSRegex(literal: #"\b(?:enter|use|type|input|copy|paste|submit)\b[^.\n]{0,60}\b(?:code|passcode|otp|pin)\b[^.\n]{0,60}:\s*\z"#, ignoreCase: true)
     private static let soleToken = JSRegex(literal: "^" + tokenRe + #"\z"#, ignoreCase: true)
-    private static let notAHandover = JSRegex(literal: #"\b(?:settings?|enabled|disabled|updated|changed|compromised|may be|might be|has been|have been|was used|were used|did not|didn't|unauthori[sz]ed|suspicious|reset|expired)\b"#, ignoreCase: true)
+    private static let notAHandover = JSRegex(literal: #"\b(?:settings?(?! up)|enabled|disabled|updated|changed|compromised|may be|might be|has been|have been|was used|were used|did not|didn't|unauthori[sz]ed|suspicious|reset|expired)\b"#, ignoreCase: true)
     private static let notACodeContext = JSRegex(literal: #"\b(?:order|booking|reservation|itinerary|receipt|invoice|tracking|flight|ticket|promo|coupon|discount|gift)\b"#, ignoreCase: true)
     /// A meeting or webinar invite: its bare "Passcode" is for joining the call, not a one-time code.
     private static let meetingInvite = JSRegex(literal: #"\b(?:meeting|webinar)[ -]?(?:id|number)\b|\bjoin\s+(?:(?:the|this|our|zoom|teams)\s+)*(?:meeting|webinar)\b"#, ignoreCase: true)
     private static let barePasscodeCue = JSRegex(literal: #"^pass ?code\z"#, ignoreCase: true)
     private static let yearOKCue = JSRegex(literal: #"verification|otp|one[- ]?time"#, ignoreCase: true)
+    /// A paragraph that introduces a code ("Here's your code!").
+    private static let paragraphCue = JSRegex(literal: #"\b(?:code|passcode|otp|pin)\b"#, ignoreCase: true)
+    /// A paragraph that points somewhere else for help: the number after it is a phone number, not the code.
+    private static let notAnIntro = JSRegex(literal: #"\b(?:call|phone|contact|support|help|questions?|text us)\b"#, ignoreCase: true)
+    private static let startsLikeName = JSRegex(literal: "^[A-Z0-9]")
+    private static let labelLine = JSRegex(literal: #"^(?:code|otp|pin|passcode)[^\S\n]*[:：][^\S\n]*"# + tokenRe + #"\z"#, ignoreCase: true)
+    private static let innerUpper = JSRegex(literal: "[a-z][A-Z]")
+    private static let caseAlnum = JSRegex(literal: #"^[A-Za-z0-9]{6,8}\z"#)
 
     private static let year = JSRegex(literal: #"^(?:19|20)\d\d\z"#)
     private static let dashedAlnum = JSRegex(literal: #"^[A-Z0-9]{3,4}-[A-Z0-9]{3,4}\z"#)
@@ -111,7 +119,11 @@ public struct CodeDetector: Sendable {
             return digitsOnly
         }
         // Alphanumeric: uppercase with at least one digit and one letter; without a dash it also needs a login-code cue.
-        if t != t.uppercased() || !hasDigit.test(t) || !hasLetter.test(t) || anySpace.test(t) { return nil }
+        // Behind such a cue a case-sensitive code also counts: letters and digits (921f57) or mixed case inside the word (nxjWcp).
+        if t != t.uppercased() {
+            return alnumOKCue.test(cue) && caseAlnum.test(t) && (hasDigit.test(t) || innerUpper.test(t)) ? t : nil
+        }
+        if !hasDigit.test(t) || !hasLetter.test(t) || anySpace.test(t) { return nil }
         if t.contains("-") { return dashedAlnum.test(t) ? t : nil }
         return alnumOKCue.test(cue) && plainAlnum.test(t) ? t : nil
     }
@@ -138,7 +150,8 @@ public struct CodeDetector: Sendable {
         if notACodeContext.test(line) { return nil }
         guard let m = reversed.first(in: line) ?? bareReversed.first(in: line) else { return nil }
         let cue = m[3] ?? m[2] ?? "code"
-        guard let token = normalize(m[1] ?? "", cue: cue) else { return nil }
+        // A reversed subject starts with the token, so a letters-only one is usually a brand ("GitHub is your ... code provider").
+        guard let token = normalize(m[1] ?? "", cue: cue), hasDigit.test(token) else { return nil }
         return (Hit(token: token, cue: cue), m[2] ?? "")
     }
 
@@ -183,6 +196,27 @@ public struct CodeDetector: Sendable {
         return nil
     }
 
+    /// In a mail whose subject says it carries a code: a line holding only the code (or "Code: 042666") right after a
+    /// paragraph that mentions the code.
+    private static func findLoneCode(_ lines: [String], subject: String) -> Hit? {
+        for i in lines.indices {
+            let line = stripWrap(lines[i].trimmingCharacters(in: .whitespacesAndNewlines)).trimmingCharacters(in: .whitespacesAndNewlines)
+            let label = labelLine.first(in: line)
+            let sole = label == nil ? soleToken.first(in: line) : nil
+            guard let m = label ?? sole else { continue }
+            var j = i - 1
+            while j >= 0 && j >= i - 3 && lines[j] == "" { j -= 1 }
+            var paragraph: [String] = []
+            while j >= 0 && lines[j] != "" && paragraph.count < 3 { paragraph.insert(lines[j], at: 0); j -= 1 }
+            let text = paragraph.joined(separator: " ")
+            if label == nil && (!paragraphCue.test(text) || text.utf16.count > maxLineChars * 2) { continue }
+            if notACodeContext.test(text) || notAHandover.test(text) || notAnIntro.test(text) { continue }
+            let cue = text + " " + subject
+            if let token = normalize(m[1] ?? "", cue: cue) { return Hit(token: token, cue: cue) }
+        }
+        return nil
+    }
+
     private static func bodyLines(_ text: String) -> [String] {
         text.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n").map {
             lineSpaces.replacing(in: $0, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -192,24 +226,30 @@ public struct CodeDetector: Sendable {
     // MARK: Service name
 
     private static let genericWords: Set<String> = [
-        "your", "the", "new", "my", "a", "an", "here", "here's", "heres", "is", "use", "please", "welcome", "to",
-        "account", "email", "security", "login", "log-in", "sign-in", "signin", "verification", "confirmation", "authentication", "one-time", "temporary", "access", "device", "sms", "secure",
+        "your", "the", "new", "my", "a", "an", "here", "here's", "here’s", "heres", "is", "use", "please", "welcome", "to", "for", "request",
+        "account", "email", "security", "login", "log-in", "sign-in", "signin", "verification", "confirmation", "authentication", "one-time", "temporary", "access", "device", "sms", "secure", "two-factor", "2fa",
     ]
-    private static let trailingPunct = JSRegex(literal: #"[:\-–—,.!?"“”'’]+\z"#)
-    private static let leadingQuote = JSRegex(literal: #"^["“'‘]+"#)
+    private static let trailingPunct = JSRegex(literal: #"[:\-–—,.!?"“”'’\])]+\z"#)
+    private static let leadingQuote = JSRegex(literal: #"^["“'‘\[(]+"#)
+    /// A greeting ("Neel, here's your code") is not the service.
+    private static let greeting = JSRegex(literal: #"^[^,]{1,30},\s*(?=(?:here|your|use|this)\b)"#, ignoreCase: true)
     private static let atOrDigit = JSRegex(literal: #"[@\d]"#)
+    /// A sender name may hold digits (G2G); a subject fragment may not, since digits there are usually the code.
+    private static let atOrYear = JSRegex(literal: #"@|\d{4}"#)
     private static let spaces = JSRegex(literal: #"\s+"#)
     private static let senderNoise = JSRegex(literal: #"\b(?:no[- ]?reply|do[- ]not[- ]reply|notifications?|team|support|security|accounts?|verification|verify|alerts?|mailer|info|service|help|login|auth|official|via .*)\b"#, ignoreCase: true)
     private static let subjectLead = JSRegex(literal: #"^(.{1,60}?)[^\S\n]*\b"# + strongCue + #"\b"#, ignoreCase: true)
+    /// "Your login code for Darkbloom": the service after the cue (the sender may be a login provider).
+    private static let subjectTail = JSRegex(literal: #"\b(?:"# + strongCue + #"|code)[^\S\n]+for[^\S\n]+([^\n:]{1,40})\z"#, ignoreCase: true)
 
-    private static func cleanService(_ raw: String) -> String? {
-        let stripped = leadingQuote.replacing(in: trailingPunct.replacing(in: raw, with: ""), with: "")
+    private static func cleanService(_ raw: String, fromSender: Bool = false) -> String? {
+        let stripped = leadingQuote.replacing(in: trailingPunct.replacing(in: greeting.replacing(in: raw, with: ""), with: ""), with: "")
         var words = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(whereSeparator: { $0.isWhitespace }).map(String.init)
         while let f = words.first, genericWords.contains(f.lowercased()) { words.removeFirst() }
         while let l = words.last, genericWords.contains(l.lowercased()) { words.removeLast() }
         let name = words.joined(separator: " ")
-        if name.isEmpty || words.count > 4 || name.utf16.count > 40 || atOrDigit.test(name) { return nil }
+        if name.isEmpty || words.count > 4 || name.utf16.count > 40 || (fromSender ? atOrYear : atOrDigit).test(name) { return nil }
         return name
     }
 
@@ -234,14 +274,17 @@ public struct CodeDetector: Sendable {
 
     private static func serviceFromSender(_ fromName: String?, _ fromAddress: String) -> String {
         let noiseless = spaces.replacing(in: senderNoise.replacing(in: fromName ?? "", with: " "), with: " ")
-        if let named = cleanService(noiseless) { return named }
+        if let named = cleanService(noiseless, fromSender: true) { return named }
         let label = senderDomain(of: fromAddress).split(separator: ".", omittingEmptySubsequences: false).first.map(String.init) ?? ""
         return label.isEmpty ? "Unknown" : String(label.prefix(1)).uppercased() + label.dropFirst()
     }
 
     private static func serviceFromSubject(_ subject: String) -> String? {
         if let r = findReversed(subject) { return cleanService(r.service) }
-        return subjectLead.first(in: subject).flatMap { cleanService($0[1] ?? "") }
+        if let lead = subjectLead.first(in: subject).flatMap({ cleanService($0[1] ?? "") }) { return lead }
+        // It must start like a name (capital or digit), not a purpose ("for signing in").
+        guard let tail = subjectTail.first(in: subject)?[1], startsLikeName.test(tail) else { return nil }
+        return cleanService(tail)
     }
 
     // MARK: Entry point
@@ -254,15 +297,19 @@ public struct CodeDetector: Sendable {
 
         if let hit = Self.findReversed(subject)?.hit ?? Self.findInline(subject) { return resolve(hit.token) }
 
+        // Only mail whose subject names a code may hand one over without a strong cue next to it; never a meeting invite.
+        let codeSubject = Self.cueAnywhere.test(subject) && !Self.notACodeContext.test(subject) && !Self.notAHandover.test(subject)
         var bodies: [String] = []
         if let text = input.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { bodies.append(text) }
         if let html = input.html, !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { bodies.append(htmlToText(String(html.prefix(200_000)))) }
         for body in bodies {
             if body.utf16.count > Self.maxBodyChars { continue }
-            let meeting = Self.meetingInvite.test(body)
+            let meeting = Self.meetingInvite.test(body) || Self.meetingInvite.test(subject)
             let lines = Self.bodyLines(body)
             for line in lines { if let hit = Self.findInline(line, meeting: meeting) { return resolve(hit.token) } }
-            if let hit = Self.findAfterCueLine(lines, meeting: meeting) { return resolve(hit.token) }
+            if let hit = Self.findAfterCueLine(lines, meeting: meeting) ?? (codeSubject && !meeting ? Self.findLoneCode(lines, subject: subject) : nil) {
+                return resolve(hit.token)
+            }
         }
         return nil
     }
