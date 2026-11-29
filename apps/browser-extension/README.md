@@ -1,6 +1,6 @@
 # Flint verification codes (browser extension)
 
-Suggests a verification code that just arrived in Flint when a page asks for one. Chromium browsers (Chrome, Arc, Brave, Edge, Vivaldi, Dia) and Firefox.
+Suggests a verification code that just arrived in Flint when a page asks for one. Chromium browsers (Chrome, Arc, Brave, Edge, Vivaldi, Dia, Aside, Perch) and Firefox.
 
 It talks only to the Flint app on this Mac, through native messaging (host `co.xanom.flint.codes`). No network requests, no remote code, no analytics. The only permission is `nativeMessaging`; the content script runs on http and https pages.
 
@@ -13,10 +13,10 @@ pnpm --filter @flint/browser-extension test
 
 ## Load unpacked
 
-Install the native messaging host first: Flint, Settings, Verification codes, Install. Then:
+Install the native messaging host first: Flint, Settings, Verification codes, Install. That also copies the extension to `~/Documents/Flint Browser Extension` (`chromium` and `firefox` folders), and Flint refreshes that copy each time it starts, so load it from there. Then:
 
-- Chromium browsers: open `chrome://extensions` (or the browser's equivalent), turn on Developer mode, choose "Load unpacked" and pick `dist/chromium`. The extension ID is fixed by the `key` in `manifest.chromium.json` (`gacbkfpccalfbcooobpoppipaaidlink`), which is what the host manifest allows.
-- Firefox: open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick `dist/firefox/manifest.json`. There is no signed Firefox build yet, so it has to be loaded again after each restart.
+- Chromium browsers: open `chrome://extensions` (or the browser's equivalent), turn on Developer mode, choose "Load unpacked" and pick `chromium` in that folder (`dist/chromium` when developing). The extension ID is fixed by the `key` in `manifest.chromium.json` (`gacbkfpccalfbcooobpoppipaaidlink`), which is what the host manifest allows.
+- Firefox: open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick `firefox/manifest.json` in that folder (`dist/firefox/manifest.json` when developing). There is no signed Firefox build yet, so it has to be loaded again after each restart.
 
 ## How it works
 

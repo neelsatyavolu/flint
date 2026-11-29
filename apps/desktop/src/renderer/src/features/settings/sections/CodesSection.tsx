@@ -124,11 +124,11 @@ function ExtensionSteps({ status }: { status: BrowserHelperStatus }) {
       <p className={styles.muted}>Do this once per browser. A store listing will replace these steps later.</p>
       <div className={styles.stack} style={{ paddingTop: 8 }}>
         <div>
-          <div className={styles.fieldLabel}>Chrome, Arc, Brave, Edge, Vivaldi, Dia</div>
+          <div className={styles.fieldLabel}>Chrome, Arc, Brave, Edge, Vivaldi, Dia, Aside, Perch</div>
           <ol className={styles.muted} style={{ margin: "4px 0 8px", paddingLeft: 20, listStyle: "decimal" }}>
             <li>Open <span className={styles.mono}>chrome://extensions</span> (or the same page in your browser).</li>
             <li>Turn on Developer mode.</li>
-            <li>Choose Load unpacked, then pick the Flint folder.</li>
+            <li>Choose Load unpacked, then pick the chromium folder below.</li>
           </ol>
           <FolderLine path={`${status.extensionDir}/chromium`} onShow={() => void reveal("chromium")} />
         </div>
@@ -136,7 +136,7 @@ function ExtensionSteps({ status }: { status: BrowserHelperStatus }) {
           <div className={styles.fieldLabel}>Firefox</div>
           <ol className={styles.muted} style={{ margin: "4px 0 8px", paddingLeft: 20, listStyle: "decimal" }}>
             <li>Open <span className={styles.mono}>about:debugging</span> and choose This Firefox.</li>
-            <li>Choose Load Temporary Add-on, then pick manifest.json in the Flint folder.</li>
+            <li>Choose Load Temporary Add-on, then pick manifest.json in the firefox folder below.</li>
             <li>Firefox forgets temporary add-ons when it quits, so repeat this after a restart.</li>
           </ol>
           <FolderLine path={`${status.extensionDir}/firefox`} onShow={() => void reveal("firefox")} />

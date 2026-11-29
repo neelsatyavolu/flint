@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { FlintApi } from "../api";
 import { CODES_EXTENSION_ID, CODES_FIREFOX_ID, CODES_HOST_NAME, codesPaths } from "../codes/contract";
 import { browserStatuses, installManifests, removeManifests, type BrowserEnv } from "../codes/helper/browsers";
+import { copyExtension, extensionCopyDir, hasExtension } from "../codes/helper/extensionCopy";
 import { nativeHostWrapperScript, writeFileAtomic } from "../codes/helper/files";
 import { logger } from "../log";
 import { FlintError, type BrowserHelperStatus } from "../types";
@@ -23,7 +24,30 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
   };
   const cliPath = (): string | null => (ctx.options.cliPath && existsSync(ctx.options.cliPath) ? ctx.options.cliPath : null);
   const wrapperInstalled = (): boolean => lstatSync(wrapperPath, { throwIfNoEntry: false })?.isFile() ?? false;
-  const extensionDir = (): string | null => (ctx.options.extensionDir && existsSync(ctx.options.extensionDir) ? ctx.options.extensionDir : null);
+  const bundledDir = (): string | null => (ctx.options.extensionDir && existsSync(ctx.options.extensionDir) ? ctx.options.extensionDir : null);
+  const copyDir = extensionCopyDir(home);
+  /**
+   * Install records the Documents copy in Flint's own data folder. Documents is looked at only when that record exists,
+   * because the first look makes macOS ask for access, and nobody who hasn't clicked Install should see that.
+   */
+  const copyRecord = join(ctx.platform.dataDir, "extension-copy");
+  const recorded = (): boolean => existsSync(copyRecord);
+  /** The Documents copy once Install made it, else the folder in the app. */
+  const extensionDir = (): string | null => (recorded() && hasExtension(copyDir) ? copyDir : bundledDir());
+  /** Copies the bundled extension to Documents. Failure is logged, not thrown: the steps then show the folder in the app. */
+  const refreshCopy = (): void => {
+    const source = bundledDir();
+    if (!source || !hasExtension(source)) return;
+    try {
+      if (copyExtension(source, copyDir)) writeFileAtomic(copyRecord, `${copyDir}\n`, 0o600);
+      else log.warn("left the extension folder in Documents alone: Flint didn't make it", {});
+    } catch (error) {
+      log.warn("couldn't copy the extension to Documents", { reason: (error as Error).message });
+    }
+  };
+
+  // An unpacked extension runs from its folder, so keep the Documents copy in step with this version of Flint.
+  if (recorded()) refreshCopy();
 
   const status = (): BrowserHelperStatus => ({
     hostName: CODES_HOST_NAME, extensionId: CODES_EXTENSION_ID, firefoxId: CODES_FIREFOX_ID,
@@ -49,6 +73,7 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
       } catch (error) {
         return fail("Flint couldn't set up the browser helper", error);
       }
+      refreshCopy();
       log.info("installed the browser helper", { wrapperPath });
       return status();
     },
@@ -57,6 +82,7 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
       try {
         removeManifests(env);
         if (lstatSync(wrapperPath, { throwIfNoEntry: false })?.isFile()) unlinkSync(wrapperPath);
+        if (recorded()) unlinkSync(copyRecord);
       } catch (error) {
         return fail("Flint couldn't remove the browser helper", error);
       }

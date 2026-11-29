@@ -90,6 +90,8 @@ module.exports = {
     entitlementsInherit: "build/entitlements.mac.plist",
     notarize,
     artifactName: "Flint-${version}-${arch}-mac.${ext}",
+    // Install helper copies the browser extension to ~/Documents/Flint Browser Extension, which macOS asks about once.
+    extendInfo: { NSDocumentsFolderUsageDescription: "Flint puts the browser extension in your Documents folder so you can load it in your browser." },
   },
   // scripts/dist.sh --apple notarizes and staples the signed DMG after the build.
   dmg: { artifactName: "Flint-${version}-${arch}.dmg", sign },

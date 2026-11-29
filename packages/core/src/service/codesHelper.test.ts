@@ -20,7 +20,7 @@ function setup(opts: { cli?: boolean; browsers?: string[]; extension?: boolean }
   if (opts.extension) mkdirSync(extensionDir);
   const ctx = { options: { cliPath, browserHome: home, extensionDir }, platform: { dataDir } } as unknown as ServiceContext;
   const manifest = (dir: string): string => join(support, dir, "NativeMessagingHosts", `${CODES_HOST_NAME}.json`);
-  return { root, home, dataDir, support, manifest, api: codesHelperApi(ctx), wrapper: join(dataDir, "flint-native-host") };
+  return { root, home, dataDir, support, manifest, api: codesHelperApi(ctx), restart: () => codesHelperApi(ctx), wrapper: join(dataDir, "flint-native-host") };
 }
 
 describe("wrapper script", () => {
@@ -124,6 +124,86 @@ describe("installBrowserHelper", () => {
     await api.installBrowserHelper();
     const { readdirSync } = await import("node:fs");
     expect(readdirSync(dataDir)).toEqual(["flint-native-host"]);
+  });
+});
+
+describe("extension copy in Documents", () => {
+  function withBuiltExtension() {
+    const t = setup({ extension: true });
+    for (const family of ["chromium", "firefox"]) {
+      mkdirSync(join(t.root, "ext", family));
+      writeFileSync(join(t.root, "ext", family, "manifest.json"), `{"name":"${family} v1"}`);
+    }
+    return { ...t, copy: join(t.home, "Documents", "Flint Browser Extension") };
+  }
+
+  it("copies the extension into Documents on install and points the steps there", async () => {
+    const { api, copy } = withBuiltExtension();
+    expect(existsSync(copy)).toBe(false);
+    const s = await api.installBrowserHelper();
+    expect(readFileSync(join(copy, "chromium", "manifest.json"), "utf8")).toBe('{"name":"chromium v1"}');
+    expect(readFileSync(join(copy, "firefox", "manifest.json"), "utf8")).toBe('{"name":"firefox v1"}');
+    expect(s.extensionDir).toBe(copy);
+  });
+
+  it("refreshes the copy when Flint starts again, so updates reach the browser", async () => {
+    const { api, restart, root, copy } = withBuiltExtension();
+    await api.installBrowserHelper();
+    writeFileSync(join(root, "ext", "chromium", "manifest.json"), '{"name":"chromium v2"}');
+    writeFileSync(join(copy, "chromium", "stale.js"), "old");
+    restart();
+    expect(readFileSync(join(copy, "chromium", "manifest.json"), "utf8")).toBe('{"name":"chromium v2"}');
+    expect(existsSync(join(copy, "chromium", "stale.js"))).toBe(false);
+  });
+
+  it("does not create the copy just by starting", () => {
+    const { restart, copy } = withBuiltExtension();
+    restart();
+    expect(existsSync(copy)).toBe(false);
+  });
+
+  it("never replaces a folder of the same name that Flint didn't make, or follows a symlink", async () => {
+    const mine = withBuiltExtension();
+    mkdirSync(join(mine.copy, "chromium"), { recursive: true });
+    writeFileSync(join(mine.copy, "chromium", "manifest.json"), "mine");
+    const s = await mine.api.installBrowserHelper();
+    expect(readFileSync(join(mine.copy, "chromium", "manifest.json"), "utf8")).toBe("mine");
+    expect(s).toMatchObject({ wrapperInstalled: true, extensionDir: join(mine.root, "ext") });
+
+    const linked = withBuiltExtension();
+    const elsewhere = join(linked.root, "elsewhere");
+    mkdirSync(join(elsewhere, "chromium"), { recursive: true });
+    writeFileSync(join(elsewhere, "chromium", "keep"), "keep");
+    mkdirSync(join(linked.home, "Documents"), { recursive: true });
+    symlinkSync(elsewhere, linked.copy);
+    await linked.api.installBrowserHelper();
+    expect(readFileSync(join(elsewhere, "chromium", "keep"), "utf8")).toBe("keep");
+  });
+
+  it("leaves Documents alone at startup for a helper installed before the copy existed", () => {
+    const { restart, copy, wrapper, root } = withBuiltExtension();
+    writeFileSync(wrapper, "#!/bin/sh\n");
+    mkdirSync(join(copy, "chromium"), { recursive: true });
+    writeFileSync(join(copy, "chromium", "manifest.json"), "old");
+    restart();
+    expect(readFileSync(join(copy, "chromium", "manifest.json"), "utf8")).toBe("old");
+    expect(existsSync(join(root, "data", "extension-copy"))).toBe(false);
+  });
+
+  it("still installs the helper when the copy can't be made", async () => {
+    const { api, home, root } = withBuiltExtension();
+    writeFileSync(join(home, "Documents"), "not a folder");
+    const s = await api.installBrowserHelper();
+    expect(s).toMatchObject({ wrapperInstalled: true, extensionDir: join(root, "ext") });
+  });
+
+  it("forgets the copy on remove, so startup stops refreshing it", async () => {
+    const { api, restart, root, copy } = withBuiltExtension();
+    await api.installBrowserHelper();
+    await api.removeBrowserHelper();
+    writeFileSync(join(root, "ext", "chromium", "manifest.json"), '{"name":"chromium v2"}');
+    restart();
+    expect(readFileSync(join(copy, "chromium", "manifest.json"), "utf8")).toBe('{"name":"chromium v1"}');
   });
 });
 
