@@ -22,9 +22,10 @@ const single = `<label for=code>Verification code</label><input id=code name=otp
 const split = `<label>Enter the 6 digit code</label><div class=split>${Array.from({ length: 6 }, (_, i) => `<input aria-label="Digit ${i + 1}" inputmode=numeric maxlength=1>`).join("")}</div>`;
 const pages = { "single-light": page(false, single), "single-dark": page(true, single), "split-light": page(false, split), "split-dark": page(true, split) };
 
+const served = { ...pages, "single-late": page(false, single) };
 const server = createServer((req, res) => {
   const key = (req.url ?? "/").slice(1);
-  res.writeHead(pages[key] ? 200 : 404, { "content-type": "text/html" }).end(pages[key] ?? "");
+  res.writeHead(served[key] ? 200 : 404, { "content-type": "text/html" }).end(served[key] ?? "");
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -66,6 +67,16 @@ try {
   await p.keyboard.press("Escape");
   await p.keyboard.press("Enter");
   check((await p.inputValue("#code")) === "", "Esc dismisses, Enter then fills nothing");
+  // The field is focused before the code mail arrives: the suggestion appears once Flint has the code, without refocusing.
+  const late = await ctx.newPage();
+  await late.goto(`${base}/single-late`);
+  await late.focus("#code");
+  await late.waitForTimeout(1000);
+  await late.keyboard.press("Enter");
+  check((await late.inputValue("#code")) === "", "late: nothing to fill before the code arrives");
+  await late.waitForTimeout(4500);
+  await late.keyboard.press("Enter");
+  check((await late.inputValue("#code")) === "530331", "late: code that arrives while focused fills on Enter");
 } finally {
   await ctx.close();
   server.close();

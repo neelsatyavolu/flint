@@ -18,6 +18,15 @@ export type ControllerDeps = {
 
 /** Codes are re-fetched at most this often; a page that focuses and blurs a field in a loop reuses the last reply. */
 const FETCH_REUSE_MS = 1000;
+/**
+ * While an empty code field stays focused and no code fits yet, Flint is asked again (each ask starts the native host once):
+ * every 2 s for the first half minute, when the mail usually lands, then every 5 s, for at most 3 minutes per focus.
+ * Nothing is asked while the tab is in the background.
+ */
+const WAIT_FAST_MS = 2000;
+const WAIT_SLOW_MS = 5000;
+const WAIT_FAST_FOR_MS = 30_000;
+const WAIT_MAX_MS = 3 * 60_000;
 
 type Shown = { target: CodeTarget; items: RankedCode[]; selected: number };
 
@@ -44,6 +53,7 @@ export function startController(deps: ControllerDeps): { stop(): void } {
   let dismissed: Element | null = null;
   let ticket = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
   let lastFetch: { at: number; reply: BackgroundReply } | null = null;
   const trusted = deps.trusted ?? ((e: Event) => e.isTrusted);
 
@@ -56,7 +66,13 @@ export function startController(deps: ControllerDeps): { stop(): void } {
     return reply;
   }
 
+  function stopWaiting(): void {
+    if (waitTimer) clearTimeout(waitTimer);
+    waitTimer = null;
+  }
+
   function hide(): void {
+    stopWaiting();
     ticket++;
     shown = null;
     current = null;
@@ -81,7 +97,11 @@ export function startController(deps: ControllerDeps): { stop(): void } {
     if (target.inputs.some((i) => i.value !== "")) return hide();
     hide();
     current = target;
-    const mine = ++ticket;
+    await offer(target, ++ticket, Date.now());
+  }
+
+  /** Shows the codes that fit `target`; when none fits yet, asks again until the mail arrives, the field loses focus or WAIT_MAX_MS passes. */
+  async function offer(target: CodeTarget, mine: number, since: number): Promise<void> {
     let reply: BackgroundReply;
     try {
       reply = await codes();
@@ -91,11 +111,22 @@ export function startController(deps: ControllerDeps): { stop(): void } {
     if (mine !== ticket || !reply.ok) return;
     const active = deepActive(doc);
     if (!active || !target.inputs.includes(active as HTMLInputElement)) return;
+    if (target.inputs.some((i) => i.value !== "")) return;
     const fitting = (reply.codes ?? []).filter((c) => fitCode(target, c.code) !== null);
     const items = rankCodes(fitting, deps.hosts());
-    if (items.length === 0) return;
+    if (items.length === 0) return waitAgain(target, mine, since);
     shown = { target, items, selected: 0 };
     ui.show(items, 0, anchorRect(target));
+  }
+
+  function waitAgain(target: CodeTarget, mine: number, since: number): void {
+    const waited = Date.now() - since;
+    if (waited >= WAIT_MAX_MS) return;
+    waitTimer = setTimeout(() => {
+      waitTimer = null;
+      if (doc.visibilityState === "hidden") return waitAgain(target, mine, since);
+      void offer(target, mine, since);
+    }, waited < WAIT_FAST_FOR_MS ? WAIT_FAST_MS : WAIT_SLOW_MS);
   }
 
   const onFocusIn = (e: Event): void => {

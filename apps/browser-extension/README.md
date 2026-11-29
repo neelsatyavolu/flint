@@ -21,7 +21,7 @@ Install the native messaging host first: Flint, Settings, Verification codes, In
 ## How it works
 
 - `fields.ts` finds code fields: `autocomplete="one-time-code"`, numeric inputs with maxlength 4 to 8, name/id/placeholder/label hints (code, otp, verification, 2fa, passcode, security code, token), and rows of 4 to 8 single-character boxes. Zip codes, card security codes and promo codes are excluded.
-- `controller.ts` shows the suggestion when such a field gets focus: Enter fills, Esc dismisses, arrow keys pick among several codes. Dynamically added fields work because it listens for focus on the document.
+- `controller.ts` shows the suggestion when such a field gets focus: Enter fills, Esc dismisses, arrow keys pick among several codes. Dynamically added fields work because it listens for focus on the document. If the field is focused before the code mail arrives, it keeps asking Flint (every 2 seconds for half a minute, then every 5, for up to 3 minutes, and not while the tab is in the background), so the suggestion appears as soon as the mail lands.
 - `ui.ts` draws it in a closed shadow root under the field (above it when there is no room), so page styles cannot touch it.
 - `fill.ts` sets the value through the native setter and dispatches `input`, `change` and `keyup` so React and Vue forms notice.
 - `rank.ts` puts codes whose sender's registrable domain matches the page first.

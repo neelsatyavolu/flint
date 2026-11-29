@@ -153,3 +153,58 @@ describe("suggestion", () => {
     expect(s.fetchCodes).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("waiting for the mail", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("shows a code that arrives while the field stays focused, and stops asking on blur", async () => {
+    vi.useFakeTimers();
+    const s = setup({ ok: true, codes: [] });
+    s.input.focus();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.rows()).toHaveLength(0);
+    s.fetchCodes.mockResolvedValue({ ok: true, codes: [KAYAK] });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(s.rows()).toHaveLength(1);
+    expect(s.rows()[0]!.textContent).toContain("530331");
+    s.input.blur();
+    const calls = s.fetchCodes.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(s.fetchCodes.mock.calls.length).toBe(calls);
+  });
+
+  it("does not ask while the tab is in the background", async () => {
+    vi.useFakeTimers();
+    const s = setup({ ok: true, codes: [] });
+    s.input.focus();
+    await vi.advanceTimersByTimeAsync(0);
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    const calls = s.fetchCodes.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(s.fetchCodes.mock.calls.length).toBe(calls);
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    s.fetchCodes.mockResolvedValue({ ok: true, codes: [KAYAK] });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(s.rows()).toHaveLength(1);
+  });
+
+  it("asks less often after the first half minute", async () => {
+    vi.useFakeTimers();
+    const s = setup({ ok: true, codes: [] });
+    s.input.focus();
+    await vi.advanceTimersByTimeAsync(30_000);
+    const calls = s.fetchCodes.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(s.fetchCodes.mock.calls.length - calls).toBeLessThanOrEqual(6);
+  });
+
+  it("gives up after a few minutes on one focus", async () => {
+    vi.useFakeTimers();
+    const s = setup({ ok: true, codes: [] });
+    s.input.focus();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const calls = s.fetchCodes.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.fetchCodes.mock.calls.length).toBe(calls);
+  });
+});
