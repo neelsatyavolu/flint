@@ -1,26 +1,28 @@
 // Builds packages/core/fixtures/pairing-vectors.json and pairing-bundle.json. Run through
 // `FLINT_FIXTURES_UPDATE=1 pnpm exec vitest run src/pairing/fixtures.test.ts`; the Swift side reads copies.
 
-import { Direction, deriveSession, nonceFor, publicFromPrivate, seal, sharedSecret, toBase64Url } from "./crypto";
+import { createHash } from "node:crypto";
+import { decapsulate, Direction, deriveSession, encapsulate, kemKeypair, nonceFor, PROTOCOL_VERSION, publicFromPrivate, seal, sharedSecret, toBase64Url } from "./crypto";
 import { encodeFrame, FrameType } from "./frames";
 import { encodeOffer } from "./qr";
 
 const hex = (b: Uint8Array): string => Buffer.from(b).toString("hex");
 const fromHex = (s: string): Buffer => Buffer.from(s, "hex");
 
-type KeySet = { name: string; sid: string; a: string; b: string };
+/** `kemSeed` is the phone's 64-byte ML-KEM seed (d || z), `kemRandom` the Mac's 32 bytes of encapsulation randomness. */
+type KeySet = { name: string; sid: string; a: string; b: string; kemSeed: string; kemRandom: string };
 
 /** Fixed, public, test-only keys. Nothing here is a secret. */
 export const KEY_SETS: KeySet[] = [
-  { name: "set 1", sid: "000102030405060708090a0b0c0d0e0f", a: "a0".repeat(32), b: "b1".repeat(32) },
-  { name: "set 2", sid: "f0e0d0c0b0a090807060504030201000", a: "11".repeat(32), b: "22".repeat(32) },
+  { name: "set 1", sid: "000102030405060708090a0b0c0d0e0f", a: "a0".repeat(32), b: "b1".repeat(32), kemSeed: "c2".repeat(64), kemRandom: "e3".repeat(32) },
+  { name: "set 2", sid: "f0e0d0c0b0a090807060504030201000", a: "11".repeat(32), b: "22".repeat(32), kemSeed: "33".repeat(64), kemRandom: "44".repeat(32) },
 ];
 
 /** Searches fixed seeds for one whose code starts with zeros, so the padding is covered. */
 function paddedSasSet(): KeySet {
   for (let i = 1; i < 5000; i++) {
     const tag = i.toString(16).padStart(2, "0").slice(-2);
-    const set = { name: "set with zero-padded code", sid: tag.repeat(16), a: "c3".repeat(31) + tag, b: "d4".repeat(31) + tag };
+    const set = { name: "set with zero-padded code", sid: tag.repeat(16), a: "c3".repeat(31) + tag, b: "d4".repeat(31) + tag, kemSeed: "e5".repeat(63) + tag, kemRandom: "f6".repeat(31) + tag };
     if (derive(set).sas.startsWith("0")) return set;
   }
   throw new Error("no padded code found");
@@ -33,8 +35,14 @@ function derive(set: KeySet) {
   const pubB = publicFromPrivate(b);
   const shared = sharedSecret(a, pubB);
   const sid = fromHex(set.sid);
-  return { pubA, pubB, shared, sid, ...deriveSession(shared, sid, pubA, pubB) };
+  const phoneKem = kemKeypair(fromHex(set.kemSeed));
+  const { cipherText, sharedSecret: kemShared } = encapsulate(phoneKem.publicKey, fromHex(set.kemRandom));
+  if (!decapsulate(cipherText, phoneKem.secretKey).equals(kemShared)) throw new Error("ML-KEM secrets differ");
+  const kem = { sharedSecret: kemShared, kemPublic: phoneKem.publicKey, cipherText };
+  return { pubA, pubB, shared, sid, kem, ...deriveSession(shared, kem, sid, pubA, pubB) };
 }
+
+const sha256 = (b: Uint8Array): string => createHash("sha256").update(b).digest("hex");
 
 function derivationCase(set: KeySet) {
   const d = derive(set);
@@ -42,8 +50,13 @@ function derivationCase(set: KeySet) {
   if (!reverse.equals(d.shared)) throw new Error("shared secrets differ");
   return {
     name: set.name,
-    input: { sid: set.sid, macPrivate: set.a, phonePrivate: set.b },
-    expect: { macPublic: hex(d.pubA), phonePublic: hex(d.pubB), shared: hex(d.shared), keyMacToPhone: hex(d.macToPhone), keyPhoneToMac: hex(d.phoneToMac), sas: d.sas },
+    input: { sid: set.sid, macPrivate: set.a, phonePrivate: set.b, phoneKemSeed: set.kemSeed, macKemRandom: set.kemRandom },
+    expect: {
+      macPublic: hex(d.pubA), phonePublic: hex(d.pubB), shared: hex(d.shared),
+      // The ML-KEM public key is 1184 bytes, so only its hash; the ciphertext is in full so the phone can decapsulate it.
+      phoneKemPublicSha256: sha256(d.kem.kemPublic), kemCipherText: hex(d.kem.cipherText), kemShared: hex(d.kem.sharedSecret),
+      keyMacToPhone: hex(d.macToPhone), keyPhoneToMac: hex(d.phoneToMac), sas: d.sas,
+    },
   };
 }
 
@@ -58,12 +71,21 @@ function sealedCase(name: string, set: KeySet, direction: "macToPhone" | "phoneT
   };
 }
 
+function helloCase(d: ReturnType<typeof derive>) {
+  const json = JSON.stringify({ v: PROTOCOL_VERSION, sid: toBase64Url(d.sid), pk: toBase64Url(d.pubB), kem: toBase64Url(d.kem.kemPublic), name: "Neel's iPhone" });
+  return {
+    name: "hello body",
+    input: { sid: hex(d.sid), phonePublic: hex(d.pubB), phoneKemSeed: KEY_SETS[0]!.kemSeed, name: "Neel's iPhone" },
+    expect: { json, frame: hex(encodeFrame(FrameType.hello, Buffer.from(json))) },
+  };
+}
+
 export function buildVectors() {
   const sets = [...KEY_SETS, paddedSasSet()];
   const d1 = derive(KEY_SETS[0]!);
   const offer = { sid: d1.sid, pk: d1.pubA, addrs: ["192.168.1.20", "10.0.0.5"], port: 49152 };
   return {
-    meta: { version: 1, module: "mac pairing crypto and framing", source: "packages/core/src/pairing/crypto.ts, frames.ts, qr.ts", note: "Test-only keys. Regenerate with FLINT_FIXTURES_UPDATE=1 pnpm exec vitest run src/pairing/fixtures.test.ts in packages/core." },
+    meta: { version: PROTOCOL_VERSION, module: "mac pairing crypto and framing", source: "packages/core/src/pairing/crypto.ts, frames.ts, qr.ts", note: "Test-only keys. Regenerate with FLINT_FIXTURES_UPDATE=1 pnpm exec vitest run src/pairing/fixtures.test.ts in packages/core." },
     cases: [
       ...sets.map(derivationCase),
       sealedCase("ready frame, counter 0", KEY_SETS[0]!, "macToPhone", FrameType.ready, 0, Buffer.alloc(0)),
@@ -75,10 +97,11 @@ export function buildVectors() {
         input: { sid: hex(offer.sid), macPublic: hex(offer.pk), addrs: offer.addrs, port: offer.port },
         expect: { url: encodeOffer(offer) },
       },
+      helloCase(d1),
       {
-        name: "hello body",
-        input: { sid: hex(d1.sid), phonePublic: hex(d1.pubB), name: "Neel's iPhone" },
-        expect: { json: JSON.stringify({ v: 1, sid: toBase64Url(d1.sid), pk: toBase64Url(d1.pubB), name: "Neel's iPhone" }), frame: hex(encodeFrame(FrameType.hello, Buffer.from(JSON.stringify({ v: 1, sid: toBase64Url(d1.sid), pk: toBase64Url(d1.pubB), name: "Neel's iPhone" })))) },
+        name: "kem frame",
+        input: { kemCipherText: hex(d1.kem.cipherText) },
+        expect: { frame: hex(encodeFrame(FrameType.kem, d1.kem.cipherText)) },
       },
     ],
     framing: {

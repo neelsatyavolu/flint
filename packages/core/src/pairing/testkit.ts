@@ -3,7 +3,7 @@
 import { connect, type Socket } from "node:net";
 import type { Account, Rule, Settings, Signature, Template } from "../types";
 import type { BundleSource } from "./bundle";
-import { deriveSession, Direction, fromBase64Url, generateKeypair, open, seal, sharedSecret, toBase64Url, type Keypair, type SessionKeys } from "./crypto";
+import { decapsulate, deriveSession, Direction, fromBase64Url, generateKeypair, kemKeypair, open, PROTOCOL_VERSION, seal, sharedSecret, toBase64Url, type Keypair, type SessionKeys } from "./crypto";
 import { encodeFrame, FrameDecoder, FrameType, type Frame } from "./frames";
 import { decodeOffer, type PairingOffer } from "./qr";
 
@@ -40,17 +40,26 @@ export function fakeSource(over: Partial<BundleSource> = {}): BundleSource {
   };
 }
 
-/** A phone that speaks the protocol over a real socket. */
+/** A phone that speaks the protocol over a real socket. The Mac's ML-KEM frame is consumed here (it sets `keys`), so `frames` holds only what follows it. */
 export class FakePhone {
   readonly decoder = new FrameDecoder();
   readonly frames: Frame[] = [];
   readonly keypair: Keypair = generateKeypair();
+  readonly kem = kemKeypair();
   keys: SessionKeys | null = null;
+  /** The ML-KEM ciphertext the Mac sent, once it has. */
+  kemCipherText: Buffer | null = null;
   closed = false;
   private waiters: (() => void)[] = [];
 
   constructor(readonly socket: Socket, readonly offer: PairingOffer) {
-    socket.on("data", (d) => { this.frames.push(...this.decoder.push(d)); this.waiters.splice(0).forEach((w) => w()); });
+    socket.on("data", (d) => {
+      for (const frame of this.decoder.push(d)) {
+        if (frame.type === FrameType.kem && !this.keys) this.keys = this.deriveKeys(frame.body);
+        else this.frames.push(frame);
+      }
+      this.waiters.splice(0).forEach((w) => w());
+    });
     socket.on("close", () => { this.closed = true; this.waiters.splice(0).forEach((w) => w()); });
     socket.on("error", () => undefined);
   }
@@ -63,12 +72,25 @@ export class FakePhone {
   }
 
   helloBody(name = "Test iPhone", sid = this.offer.sid): Buffer {
-    return Buffer.from(JSON.stringify({ v: 1, sid: toBase64Url(sid), pk: toBase64Url(this.keypair.publicKey), name }));
+    return Buffer.from(JSON.stringify({ v: PROTOCOL_VERSION, sid: toBase64Url(sid), pk: toBase64Url(this.keypair.publicKey), kem: toBase64Url(this.kem.publicKey), name }));
   }
 
   sendHello(name?: string): void {
-    this.keys = deriveSession(sharedSecret(this.keypair.privateKey, this.offer.pk), this.offer.sid, this.offer.pk, this.keypair.publicKey);
     this.socket.write(encodeFrame(FrameType.hello, this.helloBody(name)));
+  }
+
+  /** Waits for the Mac's ML-KEM frame, after which `keys` is set. */
+  async keysReady(timeoutMs = 2000): Promise<SessionKeys> {
+    const end = Date.now() + timeoutMs;
+    while (!this.keys && !this.closed && Date.now() < end) await new Promise<void>((r) => { this.waiters.push(r); setTimeout(r, 25); });
+    if (!this.keys) throw new Error("no ML-KEM frame from the Mac");
+    return this.keys;
+  }
+
+  private deriveKeys(cipherText: Buffer): SessionKeys {
+    this.kemCipherText = cipherText;
+    const kem = { sharedSecret: decapsulate(cipherText, this.kem.secretKey), kemPublic: this.kem.publicKey, cipherText };
+    return deriveSession(sharedSecret(this.keypair.privateKey, this.offer.pk), kem, this.offer.sid, this.offer.pk, this.keypair.publicKey);
   }
 
   sendAck(counter = 0n, counts = { accounts: 2, signatures: 1, templates: 1, rules: 1, blockedSenders: 1 }): void {

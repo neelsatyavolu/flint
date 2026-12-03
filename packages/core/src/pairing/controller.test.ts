@@ -73,7 +73,7 @@ describe("PairingController with a phone", () => {
       await settle();
       const approval = events.find((e) => e.type === "approval") as Extract<PairingUiEvent, { type: "approval" }>;
       expect(approval.sas).toMatch(/^\d{3} \d{3}$/);
-      expect(approval.sas.replace(" ", "")).toBe(phone.keys!.sas);
+      expect(approval.sas.replace(" ", "")).toBe((await phone.keysReady()).sas);
       controller.approve(false);
       await phone.frameCount(2);
       phone.sendAck();

@@ -75,8 +75,14 @@ private final class DemoMacTransport: PairingTransport, @unchecked Sendable {
         guard let hello = frames.first(where: { $0.type == PairingFrameType.hello }) else { return }
         guard let object = try? JSONSerialization.jsonObject(with: hello.body) as? [String: Any],
               let text = object["pk"] as? String, let phonePublic = Data(base64URL: text),
+              let kemText = object["kem"] as? String, let kemPublic = Data(base64URL: kemText),
+              let encapsulation = try? MLKEM768.PublicKey(rawRepresentation: kemPublic).encapsulate(),
               let shared = try? PairingCrypto.sharedSecret(privateKey: mac.keypair.privateKey, peerPublic: phonePublic) else { throw PairingError.weakKey }
-        let keys = PairingCrypto.deriveSession(shared: shared, sid: mac.sid, macPublic: mac.keypair.publicKey, phonePublic: phonePublic)
+        let keys = PairingCrypto.deriveSession(
+            shared: shared, kemShared: encapsulation.sharedSecret.withUnsafeBytes { Data($0) }, kemPublic: kemPublic,
+            kemCipherText: encapsulation.encapsulated, sid: mac.sid, macPublic: mac.keypair.publicKey, phonePublic: phonePublic)
+        // Like the real Mac, answer HELLO at once with the ML-KEM ciphertext, so the phone can show its code.
+        continuation.yield(try encodeFrame(type: PairingFrameType.kem, body: encapsulation.encapsulated))
         let sealer = FrameSealer(key: keys.macToPhone, sid: mac.sid, direction: .macToPhone)
         approval = Task { [mac, continuation] in
             try? await Task.sleep(for: mac.approvalDelay)

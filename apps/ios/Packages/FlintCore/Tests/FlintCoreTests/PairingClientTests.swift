@@ -32,7 +32,9 @@ struct PairingClientTests {
         let hello = try #require(mac.sentFrames().first)
         #expect(hello.type == PairingFrameType.hello)
         let object = try #require(JSONSerialization.jsonObject(with: hello.body) as? [String: Any])
-        #expect(Set(object.keys) == ["v", "sid", "pk", "name"])
+        #expect(Set(object.keys) == ["v", "sid", "pk", "kem", "name"])
+        #expect(object["v"] as? Int == 2)
+        #expect(Data(base64URL: object["kem"] as! String)?.count == PairingCrypto.kemPublicLength)
         #expect(object["name"] as? String == "Test iPhone")
         #expect(object["sid"] as? String == mac.sid.base64URL)
     }
@@ -42,8 +44,26 @@ struct PairingClientTests {
         let (_, sas) = try await start(real)
         let impostor = PairingKeypair.generate()
         let shared = try PairingCrypto.sharedSecret(privateKey: impostor.privateKey, peerPublic: try #require(real.phonePublic))
-        let theirs = PairingCrypto.deriveSession(shared: shared, sid: real.sid, macPublic: impostor.publicKey, phonePublic: try #require(real.phonePublic))
+        let theirs = PairingCrypto.deriveSession(
+            shared: shared, kemShared: try #require(real.kemShared), kemPublic: try #require(real.phoneKemPublic),
+            kemCipherText: try #require(real.kemCipherText), sid: real.sid, macPublic: impostor.publicKey, phonePublic: try #require(real.phonePublic))
         #expect(theirs.sas != sas)
+    }
+
+    @Test func refusesAMacThatSkipsTheKEMFrame() async throws {
+        let mac = ScriptedMac()
+        mac.helloReply = { _ in try encodeFrame(type: PairingFrameType.ready, body: Data(repeating: 0, count: 16)) }
+        let client = PairingClient(offer: mac.offer, deviceName: "Test iPhone", connector: mac.connector)
+        await #expect(throws: PairingError.unexpectedFrame) { _ = try await client.connect() }
+        #expect(mac.closed)
+    }
+
+    @Test func refusesAKEMFrameOfTheWrongSize() async throws {
+        let mac = ScriptedMac()
+        mac.helloReply = { _ in try encodeFrame(type: PairingFrameType.kem, body: Data(repeating: 9, count: 100)) }
+        let client = PairingClient(offer: mac.offer, deviceName: "Test iPhone", connector: mac.connector)
+        await #expect(throws: PairingError.badFrame) { _ = try await client.connect() }
+        #expect(mac.closed)
     }
 
     @Test func failsClosedOnATamperedChunk() async throws {

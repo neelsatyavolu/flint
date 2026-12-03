@@ -9,6 +9,8 @@ export const FrameType = {
   /** One chunk of the bundle. Sealed plaintext: a flag byte (0 more, 1 last) then up to CHUNK_SIZE bytes of JSON. */
   bundle: 0x03,
   ack: 0x04,
+  /** Mac to phone, plaintext, right after a valid HELLO: the 1088-byte ML-KEM ciphertext. */
+  kem: 0x05,
 } as const;
 export type FrameTypeByte = (typeof FrameType)[keyof typeof FrameType];
 

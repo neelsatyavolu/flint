@@ -8,6 +8,8 @@ public enum PairingFrameType {
     /// Sealed plaintext: a flag byte (0 more, 1 last) then up to `chunkSize` bytes of bundle JSON.
     public static let bundle: UInt8 = 0x03
     public static let ack: UInt8 = 0x04
+    /// Mac to phone, plaintext, right after HELLO: the 1088-byte ML-KEM ciphertext.
+    public static let kem: UInt8 = 0x05
 }
 
 public enum PairingLimits {

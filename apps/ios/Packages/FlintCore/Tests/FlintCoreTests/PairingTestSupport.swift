@@ -4,7 +4,8 @@ import FlintModel
 import Foundation
 @testable import FlintPairing
 
-/// A scripted Mac for client tests: holds the Mac's key, reads the phone's HELLO and writes sealed frames.
+/// A scripted Mac for client tests: holds the Mac's key, answers the phone's HELLO with an ML-KEM ciphertext (as the
+/// real Mac does, before the phone can show its code) and writes sealed frames.
 final class ScriptedMac: @unchecked Sendable {
     let keypair = PairingKeypair.generate()
     let sid = Data((0..<16).map { UInt8($0 + 1) })
@@ -15,7 +16,12 @@ final class ScriptedMac: @unchecked Sendable {
     private var sent: [Data] = []
     private var decoder = FrameDecoder()
     private(set) var phonePublic: Data?
+    private(set) var phoneKemPublic: Data?
+    private(set) var kemCipherText: Data?
+    private(set) var kemShared: Data?
     private(set) var keys: PairingSessionKeys?
+    /// What to send instead of the ML-KEM frame, for tests of a misbehaving Mac.
+    var helloReply: ((Data) throws -> Data)?
     private var sealer: FrameSealer?
     private var ackOpener: FrameOpener?
 
@@ -23,18 +29,34 @@ final class ScriptedMac: @unchecked Sendable {
     var closed: Bool { lock.withLock { closedFlag } }
     var connector: PairingConnector { { [self] _, _ in MacTransport(mac: self) } }
 
-    /// Reads the client's HELLO and derives the Mac's keys.
+    /// The Mac's code, after checking the client's first frame was its HELLO.
     func readHello(from frames: [PairingFrame]) throws -> String {
         let hello = try #require(frames.first)
-        let object = try JSONSerialization.jsonObject(with: hello.body) as! [String: Any]
+        #expect(hello.type == PairingFrameType.hello)
+        return try #require(keys).sas
+    }
+
+    /// Encapsulates to the phone's ML-KEM key, derives the Mac's keys and returns the KEM frame to send back.
+    private func answerHello(_ body: Data) throws -> Data {
+        let object = try JSONSerialization.jsonObject(with: body) as! [String: Any]
         let pk = Data(base64URL: object["pk"] as! String)!
-        phonePublic = pk
+        let kemPublic = Data(base64URL: object["kem"] as! String)!
+        let encapsulation = try MLKEM768.PublicKey(rawRepresentation: kemPublic).encapsulate()
+        let kemShared = encapsulation.sharedSecret.withUnsafeBytes { Data($0) }
         let shared = try PairingCrypto.sharedSecret(privateKey: keypair.privateKey, peerPublic: pk)
-        let derived = PairingCrypto.deriveSession(shared: shared, sid: sid, macPublic: keypair.publicKey, phonePublic: pk)
-        keys = derived
-        sealer = FrameSealer(key: derived.macToPhone, sid: sid, direction: .macToPhone)
-        ackOpener = FrameOpener(key: derived.phoneToMac, sid: sid, direction: .phoneToMac)
-        return derived.sas
+        let derived = PairingCrypto.deriveSession(
+            shared: shared, kemShared: kemShared, kemPublic: kemPublic, kemCipherText: encapsulation.encapsulated,
+            sid: sid, macPublic: keypair.publicKey, phonePublic: pk)
+        lock.withLock {
+            phonePublic = pk
+            phoneKemPublic = kemPublic
+            kemCipherText = encapsulation.encapsulated
+            self.kemShared = kemShared
+            keys = derived
+            sealer = FrameSealer(key: derived.macToPhone, sid: sid, direction: .macToPhone)
+            ackOpener = FrameOpener(key: derived.phoneToMac, sid: sid, direction: .phoneToMac)
+        }
+        return try encodeFrame(type: PairingFrameType.kem, body: encapsulation.encapsulated)
     }
 
     func sentFrames() throws -> [PairingFrame] {
@@ -70,7 +92,15 @@ final class ScriptedMac: @unchecked Sendable {
         } while offset < json.count
     }
 
-    fileprivate func recordSent(_ data: Data) { lock.withLock { sent.append(data) } }
+    fileprivate func recordSent(_ data: Data) throws {
+        let frames = try lock.withLock { () throws -> [PairingFrame] in
+            sent.append(data)
+            return try decoder.push(data)
+        }
+        for frame in frames where frame.type == PairingFrameType.hello && keys == nil {
+            push(try helloReply?(frame.body) ?? answerHello(frame.body))
+        }
+    }
     func markClosedExternally() { markClosed() }
     fileprivate func markClosed() {
         lock.lock()
@@ -93,7 +123,7 @@ final class ScriptedMac: @unchecked Sendable {
 
 private struct MacTransport: PairingTransport {
     let mac: ScriptedMac
-    func send(_ data: Data) async throws { mac.recordSent(data) }
+    func send(_ data: Data) async throws { try mac.recordSent(data) }
     func receive() async throws -> Data { try await mac.next() }
     func close() { mac.markClosed() }
 }

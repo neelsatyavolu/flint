@@ -29,7 +29,7 @@ describe("PairingSession", () => {
     await settle();
     const approval = last(events, "approval")!;
     expect(approval).toMatchObject({ deviceName: "Neel's iPhone", passwordAccounts: 1 });
-    expect(approval.sas).toBe(phone.keys!.sas);
+    expect(approval.sas).toBe((await phone.keysReady()).sas);
     await session.approve({ includePasswords: true });
     expect(await phone.frameCount(2)).toBeGreaterThanOrEqual(2);
     const bundle = parseBundle(phone.receiveBundle());
@@ -77,10 +77,33 @@ describe("PairingSession", () => {
     const phone = await FakePhone.join(url);
     phone.sendHello();
     await settle();
+    const real = await phone.keysReady();
     const impostor = generateKeypair();
-    const { deriveSession, sharedSecret } = await import("./crypto");
-    const wrong = deriveSession(sharedSecret(impostor.privateKey, phone.offer.pk), phone.offer.sid, phone.offer.pk, impostor.publicKey);
+    const { decapsulate, deriveSession, sharedSecret } = await import("./crypto");
+    // Even holding the right ML-KEM secret, a different X25519 key gives a different code...
+    const kem = { sharedSecret: decapsulate(phone.kemCipherText!, phone.kem.secretKey), kemPublic: phone.kem.publicKey, cipherText: phone.kemCipherText! };
+    const wrong = deriveSession(sharedSecret(impostor.privateKey, phone.offer.pk), kem, phone.offer.sid, phone.offer.pk, impostor.publicKey);
     expect(wrong.sas).not.toBe(last(events, "approval")!.sas);
+    // ...and the right X25519 key with a different ML-KEM secret does too.
+    const x = sharedSecret(phone.keypair.privateKey, phone.offer.pk);
+    const wrongKem = deriveSession(x, { ...kem, sharedSecret: Buffer.alloc(32, 7) }, phone.offer.sid, phone.offer.pk, phone.keypair.publicKey);
+    expect(real.sas).toBe(last(events, "approval")!.sas);
+    expect(wrongKem.macToPhone.equals(real.macToPhone)).toBe(false);
+  });
+
+  it("refuses a hello without an ML-KEM key, or with one of the wrong size", async () => {
+    const { session, events } = setup({ maxStrikes: 2 });
+    const { url } = await session.start();
+    for (const kem of [undefined, Buffer.alloc(32).toString("base64url")]) {
+      const phone = await FakePhone.join(url);
+      const body = JSON.parse(phone.helloBody().toString()) as Record<string, unknown>;
+      body.kem = kem;
+      phone.socket.write(encodeFrame(FrameType.hello, Buffer.from(JSON.stringify(body))));
+      expect(await phone.untilClosed()).toBe(true);
+      expect(phone.keys).toBeNull();
+    }
+    expect(last(events, "approval")).toBeUndefined();
+    expect(closedReason(events)).toBe("too_many_attempts");
   });
 
   it("expires", async () => {

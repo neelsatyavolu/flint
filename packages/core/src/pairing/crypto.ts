@@ -1,11 +1,17 @@
 // Key agreement, key derivation and frame sealing for "Set up from your Mac" (docs/ios/DESIGN-NOTES.md section 7).
-// Node's own crypto only: X25519, HKDF-SHA256, ChaCha20-Poly1305. The Swift side (FlintPairing) reproduces
-// every value in packages/core/fixtures/pairing-vectors.json.
+// Hybrid key agreement: X25519 (node:crypto) plus ML-KEM-768 (@noble/post-quantum, since Electron's BoringSSL has
+// none), so a recording of the pairing can't be opened later by a quantum computer unless X25519 is broken too.
+// Then HKDF-SHA256 and ChaCha20-Poly1305. The Swift side (FlintPairing, CryptoKit) reproduces every value in
+// packages/core/fixtures/pairing-vectors.json.
 
-import { createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from "node:crypto";
+import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
+import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from "node:crypto";
 
-export const PROTOCOL_VERSION = 1;
+/** 2 added ML-KEM-768. There is no fallback to 1: an older iPhone is told to update. */
+export const PROTOCOL_VERSION = 2;
 export const KEY_LENGTH = 32;
+export const KEM_PUBLIC_LENGTH = 1184;
+export const KEM_CIPHERTEXT_LENGTH = 1088;
 export const SID_LENGTH = 16;
 export const TAG_LENGTH = 16;
 
@@ -15,8 +21,8 @@ export type DirectionByte = (typeof Direction)[keyof typeof Direction];
 
 const PKCS8_PREFIX = Buffer.from("302e020100300506032b656e04220420", "hex");
 const SPKI_PREFIX = Buffer.from("302a300506032b656e032100", "hex");
-const INFO_KEYS = Buffer.from("flint-pair/v1");
-const INFO_SAS = Buffer.from("flint-pair/sas");
+const INFO_KEYS = Buffer.from("flint-pair/v2");
+const INFO_SAS = Buffer.from("flint-pair/sas/v2");
 
 export type Keypair = { privateKey: Buffer; publicKey: Buffer };
 export type SessionKeys = { macToPhone: Buffer; phoneToMac: Buffer; sas: string };
@@ -58,12 +64,43 @@ export function sharedSecret(privateKey: Buffer, peerPublic: Buffer): Buffer {
   return Buffer.from(secret);
 }
 
+/** The Mac's half of ML-KEM: encapsulates to the phone's key. Throws on a key of the wrong size or one that fails FIPS 203's check. */
+export function encapsulate(kemPublic: Buffer, randomness?: Buffer): { cipherText: Buffer; sharedSecret: Buffer } {
+  if (kemPublic.length !== KEM_PUBLIC_LENGTH) throw new PairingCryptoError("ML-KEM key must be 1184 bytes.");
+  try {
+    const { cipherText, sharedSecret } = ml_kem768.encapsulate(kemPublic, randomness);
+    return { cipherText: Buffer.from(cipherText), sharedSecret: Buffer.from(sharedSecret) };
+  } catch {
+    throw new PairingCryptoError("Rejected an invalid ML-KEM key.");
+  }
+}
+
+/** The phone's half, for tests and vectors: a key pair from a 64-byte seed (random when left out). */
+export function kemKeypair(seed: Buffer = randomBytes(64)): { publicKey: Buffer; secretKey: Buffer } {
+  const { publicKey, secretKey } = ml_kem768.keygen(seed);
+  return { publicKey: Buffer.from(publicKey), secretKey: Buffer.from(secretKey) };
+}
+
+export function decapsulate(cipherText: Buffer, secretKey: Buffer): Buffer {
+  if (cipherText.length !== KEM_CIPHERTEXT_LENGTH) throw new PairingCryptoError("ML-KEM ciphertext must be 1088 bytes.");
+  return Buffer.from(ml_kem768.decapsulate(cipherText, secretKey));
+}
+
+/** What the ML-KEM exchange adds to the session: its secret, and the public key and ciphertext the keys and code commit to. */
+export type KemExchange = { sharedSecret: Buffer; kemPublic: Buffer; cipherText: Buffer };
+
 const hkdf = (ikm: Buffer, salt: Buffer, info: Buffer, length: number): Buffer => Buffer.from(hkdfSync("sha256", ikm, salt, info, length));
 
-/** Both directions' keys and the six-digit code, from the shared secret. Both derivations bind the two public keys, so the code commits to them. `a` is the Mac's public key, `b` the phone's. */
-export function deriveSession(shared: Buffer, sid: Buffer, a: Buffer, b: Buffer): SessionKeys {
-  const material = hkdf(shared, sid, Buffer.concat([INFO_KEYS, a, b]), 64);
-  const sasBytes = hkdf(shared, sid, Buffer.concat([INFO_SAS, a, b]), 4);
+/**
+ * Both directions' keys and the six-digit code, from the X25519 and ML-KEM secrets together. Both derivations bind
+ * the two X25519 public keys and a hash of the ML-KEM public key and ciphertext, so the code commits to all of them.
+ * `a` is the Mac's public key, `b` the phone's.
+ */
+export function deriveSession(shared: Buffer, kem: KemExchange, sid: Buffer, a: Buffer, b: Buffer): SessionKeys {
+  const ikm = Buffer.concat([shared, kem.sharedSecret]);
+  const transcript = createHash("sha256").update(kem.kemPublic).update(kem.cipherText).digest();
+  const material = hkdf(ikm, sid, Buffer.concat([INFO_KEYS, a, b, transcript]), 64);
+  const sasBytes = hkdf(ikm, sid, Buffer.concat([INFO_SAS, a, b, transcript]), 4);
   const sas = String(sasBytes.readUInt32BE(0) % 1_000_000).padStart(6, "0");
   return { macToPhone: material.subarray(0, 32), phoneToMac: material.subarray(32, 64), sas };
 }

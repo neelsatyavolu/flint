@@ -26,11 +26,11 @@ public struct PairingOffer: Equatable, Sendable {
         let port: Int
     }
 
-    /// Reads a scanned or opened `flint://pair#...` string. Throws `badQRCode` for anything else and `unsupportedVersion` for another major version.
+    /// Reads a scanned or opened `flint://pair#...` string. Throws `badQRCode` for anything else, `unsupportedVersion` for a newer major version and `olderMac` for an older one.
     public static func parse(_ text: String) throws -> PairingOffer {
         guard text.hasPrefix(prefix), let json = Data(base64URL: String(text.dropFirst(prefix.count))),
               let wire = try? JSONDecoder().decode(Wire.self, from: json) else { throw PairingError.badQRCode }
-        guard wire.v == PairingCrypto.protocolVersion else { throw wire.v > PairingCrypto.protocolVersion ? PairingError.unsupportedVersion : PairingError.badQRCode }
+        guard wire.v == PairingCrypto.protocolVersion else { throw wire.v > PairingCrypto.protocolVersion ? PairingError.unsupportedVersion : PairingError.olderMac }
         guard let sid = Data(base64URL: wire.sid), sid.count == PairingCrypto.sidLength,
               let pk = Data(base64URL: wire.pk), pk.count == PairingCrypto.keyLength,
               (1...maxAddrs).contains(wire.addrs.count), wire.addrs.allSatisfy({ $0.count <= 45 && isLocalHost($0) }),

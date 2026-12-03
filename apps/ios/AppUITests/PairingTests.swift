@@ -118,7 +118,7 @@ final class PairingTests: XCTestCase {
     /// A flint://pair link from outside the app waits for a tap before it connects. iOS asks "Open in Flint?" first.
     @MainActor
     private func runLinkConfirm(appearance: String) {
-        let object = #"{"v":1,"sid":"AQEBAQEBAQEBAQEBAQEBAQ","pk":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI","addrs":["192.168.1.20"],"port":49152}"#
+        let object = #"{"v":2,"sid":"AQEBAQEBAQEBAQEBAQEBAQ","pk":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI","addrs":["192.168.1.20"],"port":49152}"#
         let payload = Data(object.utf8).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
         let app = ShellTests.launchSeeded(appearance: appearance, route: "onboarding")
         XCTAssertTrue(element(app, "onboarding.mac").waitForExistence(timeout: 30))

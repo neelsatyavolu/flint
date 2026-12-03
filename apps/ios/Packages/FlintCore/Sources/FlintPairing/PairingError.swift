@@ -15,6 +15,7 @@ public enum PairingError: Error, Equatable, Sendable, LocalizedError {
     case bundleTooLarge
     case malformedBundle
     case unsupportedVersion
+    case olderMac
 
     /// Plain sentence case, no exclamation marks (DESIGN.md section 8).
     public var errorDescription: String? {
@@ -29,6 +30,7 @@ public enum PairingError: Error, Equatable, Sendable, LocalizedError {
         case .weakKey: "Your Mac sent an unsafe key, so Flint stopped. Start again."
         case .bundleTooLarge, .malformedBundle: "The settings from your Mac couldn't be read. Update Flint on both devices and try again."
         case .unsupportedVersion: "Your Mac uses a newer pairing version. Update Flint on this iPhone."
+        case .olderMac: "Your Mac uses an older pairing version. Update Flint on your Mac, then show the code again."
         }
     }
 }

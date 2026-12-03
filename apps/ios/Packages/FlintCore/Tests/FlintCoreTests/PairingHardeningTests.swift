@@ -1,3 +1,4 @@
+import CryptoKit
 import FlintModel
 import Foundation
 import Testing
@@ -29,14 +30,27 @@ struct PairingHardeningTests {
 
     // MARK: Code commits to both keys
 
-    @Test func theCodeChangesWhenEitherPublicKeyChanges() throws {
+    @Test func theCodeChangesWhenAnyPublicKeyOrTheKEMCiphertextChanges() throws {
         let mac = PairingKeypair.generate(), phone = PairingKeypair.generate(), other = PairingKeypair.generate()
         let shared = try PairingCrypto.sharedSecret(privateKey: mac.privateKey, peerPublic: phone.publicKey)
         let sid = Data(repeating: 3, count: 16)
-        let base = PairingCrypto.deriveSession(shared: shared, sid: sid, macPublic: mac.publicKey, phonePublic: phone.publicKey).sas
-        let swappedPhone = PairingCrypto.deriveSession(shared: shared, sid: sid, macPublic: mac.publicKey, phonePublic: other.publicKey).sas
-        let swappedMac = PairingCrypto.deriveSession(shared: shared, sid: sid, macPublic: other.publicKey, phonePublic: phone.publicKey).sas
-        #expect(base != swappedPhone && base != swappedMac)
+        let kem = try MLKEM768.PublicKey(rawRepresentation: phone.kemPublic).encapsulate()
+        let kemShared = kem.sharedSecret.withUnsafeBytes { Data($0) }
+        func code(mac m: Data = mac.publicKey, phone p: Data = phone.publicKey, kemPublic: Data = phone.kemPublic, cipherText: Data = kem.encapsulated, kemSecret: Data? = nil) -> String {
+            PairingCrypto.deriveSession(
+                shared: shared, kemShared: kemSecret ?? kemShared, kemPublic: kemPublic, kemCipherText: cipherText, sid: sid, macPublic: m, phonePublic: p
+            ).sas
+        }
+        let base = code()
+        #expect(base != code(phone: other.publicKey) && base != code(mac: other.publicKey))
+        #expect(base != code(kemPublic: other.kemPublic))
+        #expect(base != code(cipherText: try MLKEM768.PublicKey(rawRepresentation: phone.kemPublic).encapsulate().encapsulated))
+        #expect(base != code(kemSecret: Data(repeating: 7, count: 32)))
+    }
+
+    @Test func refusesAKEMCiphertextOfTheWrongSize() {
+        let phone = PairingKeypair.generate()
+        #expect(throws: PairingError.badFrame) { try PairingCrypto.decapsulate(Data(repeating: 1, count: 32), with: phone.kem) }
     }
 
     // MARK: Second pairing merges

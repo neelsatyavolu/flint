@@ -6,7 +6,7 @@ import PackageDescription
 // revision, which SwiftPM refuses to combine with a version requirement. Bump deliberately.
 let package = Package(
     name: "FlintCore",
-    platforms: [.macOS("15.0"), .iOS("26.0")],
+    platforms: [.macOS("26.0"), .iOS("26.0")],
     products: [
         .library(name: "FlintModel", targets: ["FlintModel"]),
         .library(name: "FlintStore", targets: ["FlintStore"]),

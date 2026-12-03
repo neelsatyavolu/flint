@@ -85,9 +85,9 @@ describe("qr", () => {
     expect(decodeOffer("https://example.com")).toBeNull();
     expect(decodeOffer("flint://pair#!!!")).toBeNull();
     const bad = (o: object) => "flint://pair#" + Buffer.from(JSON.stringify(o)).toString("base64url");
-    const good = { v: 1, sid: offer.sid.toString("base64url"), pk: offer.pk.toString("base64url"), addrs: ["1.2.3.4"], port: 80 };
+    const good = { v: 2, sid: offer.sid.toString("base64url"), pk: offer.pk.toString("base64url"), addrs: ["1.2.3.4"], port: 80 };
     expect(decodeOffer(bad(good))).not.toBeNull();
-    for (const patch of [{ v: 2 }, { sid: "AA" }, { pk: "AA" }, { addrs: [] }, { addrs: ["1", "2", "3", "4"] }, { port: 0 }, { port: 70000 }, { addrs: [5] }]) expect(decodeOffer(bad({ ...good, ...patch }))).toBeNull();
+    for (const patch of [{ v: 1 }, { v: 3 }, { sid: "AA" }, { pk: "AA" }, { addrs: [] }, { addrs: ["1", "2", "3", "4"] }, { port: 0 }, { port: 70000 }, { addrs: [5] }]) expect(decodeOffer(bad({ ...good, ...patch }))).toBeNull();
     expect(decodeOffer("flint://pair#" + Buffer.from("nope").toString("base64url"))).toBeNull();
   });
   it("renders svg", async () => {

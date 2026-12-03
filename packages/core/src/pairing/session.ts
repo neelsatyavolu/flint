@@ -149,9 +149,12 @@ export class PairingSession {
 
   private onHello(a: Active, frame: Frame): void {
     const hello = frame.type === FrameType.hello ? parseHello(frame.body, this.sid) : null;
-    const keys = hello && this.mac ? deriveFor(this.mac, hello, this.sid) : null;
-    if (!hello || !keys) return this.strike();
+    const derived = hello && this.mac ? deriveFor(this.mac, hello, this.sid) : null;
+    if (!hello || !derived) return this.strike();
+    const { keys } = derived;
     a.keys = keys;
+    // The phone needs the ML-KEM ciphertext before it can work out the keys and show its code.
+    a.socket.write(encodeFrame(FrameType.kem, derived.kemCipherText));
     a.deviceName = hello.deviceName;
     this.phase = "approval";
     void countPasswordAccounts(this.deps.source)

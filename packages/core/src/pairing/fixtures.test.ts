@@ -3,7 +3,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseBundle } from "./bundle";
-import { Direction, deriveSession, open, publicFromPrivate, seal, sharedSecret } from "./crypto";
+import { createHash } from "node:crypto";
+import { decapsulate, Direction, deriveSession, encapsulate, kemKeypair, open, publicFromPrivate, seal, sharedSecret } from "./crypto";
+import { parseHello } from "./handshake";
 import { FrameDecoder, FrameError } from "./frames";
 import { decodeOffer } from "./qr";
 import { buildBundleFixture, buildVectors } from "./vectors";
@@ -27,7 +29,7 @@ describe("pairing-vectors.json", () => {
 
   for (const c of vectors.cases.filter((x) => "macPrivate" in x.input)) {
     it(`derives ${c.name}`, () => {
-      const input = c.input as { sid: string; macPrivate: string; phonePrivate: string };
+      const input = c.input as { sid: string; macPrivate: string; phonePrivate: string; phoneKemSeed: string; macKemRandom: string };
       const expected = c.expect as Record<string, string>;
       const a = buf(input.macPrivate);
       const b = buf(input.phonePrivate);
@@ -38,7 +40,13 @@ describe("pairing-vectors.json", () => {
       const shared = sharedSecret(a, pubB);
       expect(hex(shared)).toBe(expected.shared);
       expect(hex(sharedSecret(b, pubA))).toBe(expected.shared);
-      const keys = deriveSession(shared, buf(input.sid), pubA, pubB);
+      const phoneKem = kemKeypair(buf(input.phoneKemSeed));
+      expect(createHash("sha256").update(phoneKem.publicKey).digest("hex")).toBe(expected.phoneKemPublicSha256);
+      const mac = encapsulate(phoneKem.publicKey, buf(input.macKemRandom));
+      expect(hex(mac.cipherText)).toBe(expected.kemCipherText);
+      expect(hex(mac.sharedSecret)).toBe(expected.kemShared);
+      expect(hex(decapsulate(mac.cipherText, phoneKem.secretKey))).toBe(expected.kemShared);
+      const keys = deriveSession(shared, { sharedSecret: mac.sharedSecret, kemPublic: phoneKem.publicKey, cipherText: mac.cipherText }, buf(input.sid), pubA, pubB);
       expect(hex(keys.macToPhone)).toBe(expected.keyMacToPhone);
       expect(hex(keys.phoneToMac)).toBe(expected.keyPhoneToMac);
       expect(keys.sas).toBe(expected.sas);
@@ -68,6 +76,13 @@ describe("pairing-vectors.json", () => {
     const offer = decodeOffer((c.expect as { url: string }).url)!;
     expect(hex(offer.sid)).toBe((c.input as { sid: string }).sid);
     expect(offer.port).toBe(49152);
+  });
+
+  it("reads back the hello body, ML-KEM key included", () => {
+    const c = vectors.cases.find((x) => x.name === "hello body")!;
+    const hello = parseHello(Buffer.from((c.expect as { json: string }).json), buf((c.input as { sid: string }).sid))!;
+    expect(hello.deviceName).toBe("Neel's iPhone");
+    expect(hello.kemPublic.equals(kemKeypair(buf((c.input as { phoneKemSeed: string }).phoneKemSeed)).publicKey)).toBe(true);
   });
 
   it("applies the framing rules", () => {

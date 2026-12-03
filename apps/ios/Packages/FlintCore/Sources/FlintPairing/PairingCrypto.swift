@@ -1,5 +1,7 @@
-// X25519 key agreement, HKDF-SHA256 and ChaCha20-Poly1305 framing for "Set up from your Mac"
-// (docs/ios/DESIGN-NOTES.md section 7). Reproduces packages/core/fixtures/pairing-vectors.json byte for byte.
+// Hybrid X25519 + ML-KEM-768 key agreement, HKDF-SHA256 and ChaCha20-Poly1305 framing for "Set up from your Mac"
+// (docs/ios/DESIGN-NOTES.md section 7). The phone holds the ML-KEM key; the Mac encapsulates to it, so a recording
+// of the pairing can't be opened later by a quantum computer unless X25519 is broken too.
+// Reproduces packages/core/fixtures/pairing-vectors.json byte for byte.
 
 import CryptoKit
 import Foundation
@@ -12,22 +14,28 @@ public enum PairingDirection: UInt8, Sendable {
 public struct PairingKeypair: Sendable {
     public let privateKey: Data
     public let publicKey: Data
+    /// The ML-KEM-768 half; its public key goes to the Mac in HELLO.
+    public let kem: MLKEM768.PrivateKey
+    public var kemPublic: Data { kem.publicKey.rawRepresentation }
 
     public static func generate() -> PairingKeypair {
         let key = Curve25519.KeyAgreement.PrivateKey()
-        return PairingKeypair(privateKey: key.rawRepresentation, publicKey: key.publicKey.rawRepresentation)
+        // swiftlint:disable:next force_try
+        return PairingKeypair(privateKey: key.rawRepresentation, publicKey: key.publicKey.rawRepresentation, kem: try! MLKEM768.PrivateKey())
     }
 
-    /// For test vectors.
-    public init(privateKey: Data) throws {
+    /// For test vectors: an X25519 private key and a 64-byte ML-KEM seed (d || z).
+    public init(privateKey: Data, kemSeed: Data) throws {
         let key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: privateKey)
         self.privateKey = privateKey
         self.publicKey = key.publicKey.rawRepresentation
+        self.kem = try MLKEM768.PrivateKey(seedRepresentation: kemSeed, publicKey: nil)
     }
 
-    private init(privateKey: Data, publicKey: Data) {
+    private init(privateKey: Data, publicKey: Data, kem: MLKEM768.PrivateKey) {
         self.privateKey = privateKey
         self.publicKey = publicKey
+        self.kem = kem
     }
 }
 
@@ -45,10 +53,24 @@ public enum PairingCrypto {
     public static let keyLength = 32
     public static let sidLength = 16
     public static let tagLength = 16
-    public static let protocolVersion = 1
+    /// 2 added ML-KEM-768. There is no fallback to 1: a Mac on 1 is told to update.
+    public static let protocolVersion = 2
+    public static let kemPublicLength = 1184
+    public static let kemCipherTextLength = 1088
 
-    private static let infoKeys = Data("flint-pair/v1".utf8)
-    private static let infoSAS = Data("flint-pair/sas".utf8)
+    private static let infoKeys = Data("flint-pair/v2".utf8)
+    private static let infoSAS = Data("flint-pair/sas/v2".utf8)
+
+    /// The ML-KEM shared secret from the Mac's ciphertext. ML-KEM never fails on a wrong ciphertext (it gives a
+    /// different secret, so the frames then fail to open); only a wrong size is refused here.
+    public static func decapsulate(_ cipherText: Data, with key: MLKEM768.PrivateKey) throws -> Data {
+        guard cipherText.count == kemCipherTextLength else { throw PairingError.badFrame }
+        do {
+            return try key.decapsulate(cipherText).withUnsafeBytes { Data($0) }
+        } catch {
+            throw PairingError.badFrame
+        }
+    }
 
     /// The raw X25519 shared secret. Throws `weakKey` for a wrong-sized key or a low-order point.
     public static func sharedSecret(privateKey: Data, peerPublic: Data) throws -> Data {
@@ -64,11 +86,18 @@ public enum PairingCrypto {
         }
     }
 
-    public static func deriveSession(shared: Data, sid: Data, macPublic: Data, phonePublic: Data) -> PairingSessionKeys {
-        let ikm = SymmetricKey(data: shared)
-        let material = HKDF<SHA256>.deriveKey(inputKeyMaterial: ikm, salt: sid, info: infoKeys + macPublic + phonePublic, outputByteCount: 64)
+    /// Keys and code from the X25519 and ML-KEM secrets together, bound to both X25519 public keys and a hash of the
+    /// ML-KEM public key and ciphertext, so the code commits to all of them.
+    public static func deriveSession(
+        shared: Data, kemShared: Data, kemPublic: Data, kemCipherText: Data, sid: Data, macPublic: Data, phonePublic: Data
+    ) -> PairingSessionKeys {
+        let ikm = SymmetricKey(data: shared + kemShared)
+        let transcript = Data(SHA256.hash(data: kemPublic + kemCipherText))
+        let material = HKDF<SHA256>.deriveKey(inputKeyMaterial: ikm, salt: sid, info: infoKeys + macPublic + phonePublic + transcript, outputByteCount: 64)
         let bytes = material.withUnsafeBytes { Data($0) }
-        let sasBytes = HKDF<SHA256>.deriveKey(inputKeyMaterial: ikm, salt: sid, info: infoSAS + macPublic + phonePublic, outputByteCount: 4).withUnsafeBytes { Data($0) }
+        let sasBytes = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: ikm, salt: sid, info: infoSAS + macPublic + phonePublic + transcript, outputByteCount: 4
+        ).withUnsafeBytes { Data($0) }
         let number = sasBytes.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) } % 1_000_000
         return PairingSessionKeys(
             macToPhone: SymmetricKey(data: bytes.prefix(32)), phoneToMac: SymmetricKey(data: bytes.suffix(32)),

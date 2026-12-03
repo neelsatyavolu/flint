@@ -11,14 +11,21 @@ struct PairingVectorTests {
         #expect(cases.count >= 3)
         for c in cases {
             let i = c.input.object!, e = c.expect.object!
-            let mac = try PairingKeypair(privateKey: Data(hex: i["macPrivate"]!.string!))
-            let phone = try PairingKeypair(privateKey: Data(hex: i["phonePrivate"]!.string!))
+            let mac = try PairingKeypair(privateKey: Data(hex: i["macPrivate"]!.string!), kemSeed: Data(repeating: 0, count: 64))
+            let phone = try PairingKeypair(privateKey: Data(hex: i["phonePrivate"]!.string!), kemSeed: Data(hex: i["phoneKemSeed"]!.string!))
+            // The same seed gives the Mac's (noble) and the phone's (CryptoKit) ML-KEM key, and CryptoKit opens noble's ciphertext.
+            #expect(Data(SHA256.hash(data: phone.kemPublic)).hex == e["phoneKemPublicSha256"]!.string!, "\(c.name)")
+            let kemCipherText = Data(hex: e["kemCipherText"]!.string!)
+            let kemShared = try PairingCrypto.decapsulate(kemCipherText, with: phone.kem)
+            #expect(kemShared.hex == e["kemShared"]!.string!, "\(c.name)")
             #expect(mac.publicKey.hex == e["macPublic"]!.string!, "\(c.name)")
             #expect(phone.publicKey.hex == e["phonePublic"]!.string!, "\(c.name)")
             let shared = try PairingCrypto.sharedSecret(privateKey: phone.privateKey, peerPublic: mac.publicKey)
             #expect(shared.hex == e["shared"]!.string!, "\(c.name)")
             #expect(try PairingCrypto.sharedSecret(privateKey: mac.privateKey, peerPublic: phone.publicKey) == shared)
-            let keys = PairingCrypto.deriveSession(shared: shared, sid: Data(hex: i["sid"]!.string!), macPublic: mac.publicKey, phonePublic: phone.publicKey)
+            let keys = PairingCrypto.deriveSession(
+                shared: shared, kemShared: kemShared, kemPublic: phone.kemPublic, kemCipherText: kemCipherText,
+                sid: Data(hex: i["sid"]!.string!), macPublic: mac.publicKey, phonePublic: phone.publicKey)
             #expect(keys.macToPhone.withUnsafeBytes { Data($0).hex } == e["keyMacToPhone"]!.string!, "\(c.name)")
             #expect(keys.phoneToMac.withUnsafeBytes { Data($0).hex } == e["keyPhoneToMac"]!.string!, "\(c.name)")
             #expect(keys.sas == e["sas"]!.string!, "\(c.name)")
@@ -97,11 +104,14 @@ struct PairingVectorTests {
 
     @Test func rejectsMalformedQRPayloads() throws {
         func url(_ o: [String: Any]) -> String { PairingOffer.prefix + ((try? JSONSerialization.data(withJSONObject: o)) ?? Data()).base64URL }
-        let good: [String: Any] = ["v": 1, "sid": Data(repeating: 1, count: 16).base64URL, "pk": Data(repeating: 2, count: 32).base64URL, "addrs": ["10.1.2.3"], "port": 80]
+        let good: [String: Any] = ["v": 2, "sid": Data(repeating: 1, count: 16).base64URL, "pk": Data(repeating: 2, count: 32).base64URL, "addrs": ["10.1.2.3"], "port": 80]
         _ = try PairingOffer.parse(url(good))
-        let bads: [[String: Any]] = [["v": 0], ["sid": "AA"], ["pk": "AA"], ["addrs": [String]()], ["addrs": ["1", "2", "3", "4"]], ["port": 0], ["port": 70000], ["addrs": [""]]]
+        let bads: [[String: Any]] = [["sid": "AA"], ["pk": "AA"], ["addrs": [String]()], ["addrs": ["1", "2", "3", "4"]], ["port": 0], ["port": 70000], ["addrs": [""]]]
         for patch in bads { #expect(throws: PairingError.badQRCode) { try PairingOffer.parse(url(good.merging(patch) { $1 })) } }
-        #expect(throws: PairingError.unsupportedVersion) { try PairingOffer.parse(url(good.merging(["v": 2]) { $1 })) }
+        #expect(throws: PairingError.unsupportedVersion) { try PairingOffer.parse(url(good.merging(["v": 3]) { $1 })) }
+        // A Mac from before ML-KEM: no fallback, it's told to update.
+        #expect(throws: PairingError.olderMac) { try PairingOffer.parse(url(good.merging(["v": 1]) { $1 })) }
+        #expect(throws: PairingError.olderMac) { try PairingOffer.parse(url(good.merging(["v": 0]) { $1 })) }
         #expect(throws: PairingError.badQRCode) { try PairingOffer.parse("https://example.com") }
         #expect(throws: PairingError.badQRCode) { try PairingOffer.parse("flint://pair#***") }
         #expect(throws: PairingError.badQRCode) { try PairingOffer.parse(PairingOffer.prefix + Data("nope".utf8).base64URL) }
@@ -133,7 +143,18 @@ struct PairingVectorTests {
     @Test func buildsTheSameHelloAsTheMac() throws {
         let c = try PairingFixtures.cases("pairing-vectors").first { $0.name == "hello body" }!
         let json = try JSONSerialization.jsonObject(with: Data(c.expect.object!["json"]!.string!.utf8)) as! [String: Any]
-        #expect(Set(json.keys) == ["v", "sid", "pk", "name"])
+        #expect(Set(json.keys) == ["v", "sid", "pk", "kem", "name"])
+        #expect(json["v"] as? Int == PairingCrypto.protocolVersion)
         #expect(json["pk"] as? String == Data(hex: c.input.object!["phonePublic"]!.string!).base64URL)
+        let phone = try PairingKeypair(privateKey: Data(hex: "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"), kemSeed: Data(hex: c.input.object!["phoneKemSeed"]!.string!))
+        #expect(json["kem"] as? String == phone.kemPublic.base64URL)
+    }
+
+    @Test func readsTheMacsKEMFrame() throws {
+        let c = try PairingFixtures.cases("pairing-vectors").first { $0.name == "kem frame" }!
+        var decoder = FrameDecoder()
+        let frames = try decoder.push(Data(hex: c.expect.object!["frame"]!.string!))
+        #expect(frames.map(\.type) == [PairingFrameType.kem])
+        #expect(frames.first?.body.hex == c.input.object!["kemCipherText"]!.string!)
     }
 }

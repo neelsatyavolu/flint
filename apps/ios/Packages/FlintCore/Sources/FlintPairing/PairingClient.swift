@@ -1,5 +1,5 @@
 // The iPhone's half of the handshake, independent of the network: it speaks to a `PairingTransport`.
-// connect() sends HELLO and returns the six-digit code; receiveBundle() waits for the Mac's approval and the sealed
+// connect() sends HELLO, reads the Mac's ML-KEM ciphertext and returns the six-digit code; receiveBundle() waits for the Mac's approval and the sealed
 // bundle; acknowledge() reports counts. Any failure closes the transport and leaves nothing behind.
 
 import Foundation
@@ -42,6 +42,8 @@ public actor PairingClient {
 
     /// The Mac gives up after 180 s, so the iPhone waits a little longer than that for the approval and the bundle.
     public static let defaultReceiveTimeout: Duration = .seconds(200)
+    /// The Mac answers HELLO at once with its ML-KEM ciphertext; it shows nothing to the user first.
+    public static let kemTimeout: Duration = .seconds(15)
 
     public init(
         offer: PairingOffer, deviceName: String, connector: @escaping PairingConnector, keypair: PairingKeypair = .generate(),
@@ -54,16 +56,26 @@ public actor PairingClient {
         self.keypair = keypair
     }
 
-    /// Connects, sends HELLO, derives the keys. Returns the code to compare with the Mac's.
+    /// Connects, sends HELLO, reads the Mac's ML-KEM ciphertext and derives the keys. Returns the code to compare with the Mac's.
     public func connect() async throws -> String {
-        try await guarded {
+        let deadline = Task { [receiveTimeout] in
+            try await Task.sleep(for: min(receiveTimeout, PairingClient.kemTimeout))
+            self.expire()
+        }
+        defer { deadline.cancel() }
+        return try await guarded {
             let transport = try await connector(offer.addrs, offer.port)
             self.transport = transport
             let shared = try PairingCrypto.sharedSecret(privateKey: keypair.privateKey, peerPublic: offer.macPublic)
-            let keys = PairingCrypto.deriveSession(shared: shared, sid: offer.sid, macPublic: offer.macPublic, phonePublic: keypair.publicKey)
+            try await transport.send(try encodeFrame(type: PairingFrameType.hello, body: helloBody()))
+            let frame = try await nextFrame()
+            guard frame.type == PairingFrameType.kem else { throw PairingError.unexpectedFrame }
+            let kemShared = try PairingCrypto.decapsulate(frame.body, with: keypair.kem)
+            let keys = PairingCrypto.deriveSession(
+                shared: shared, kemShared: kemShared, kemPublic: keypair.kemPublic, kemCipherText: frame.body,
+                sid: offer.sid, macPublic: offer.macPublic, phonePublic: keypair.publicKey)
             opener = FrameOpener(key: keys.macToPhone, sid: offer.sid, direction: .macToPhone)
             sealer = FrameSealer(key: keys.phoneToMac, sid: offer.sid, direction: .phoneToMac)
-            try await transport.send(try encodeFrame(type: PairingFrameType.hello, body: helloBody()))
             return keys.sas
         }
     }
@@ -120,7 +132,10 @@ public actor PairingClient {
     }
 
     private func helloBody() throws -> Data {
-        try JSONSerialization.data(withJSONObject: ["v": PairingCrypto.protocolVersion, "sid": offer.sid.base64URL, "pk": keypair.publicKey.base64URL, "name": deviceName])
+        try JSONSerialization.data(withJSONObject: [
+            "v": PairingCrypto.protocolVersion, "sid": offer.sid.base64URL, "pk": keypair.publicKey.base64URL,
+            "kem": keypair.kemPublic.base64URL, "name": deviceName,
+        ])
     }
 
     private func open(_ frame: PairingFrame) throws -> Data {
