@@ -747,6 +747,7 @@ export type Settings = {
     provider: AiProvider | null;
     model: string | null;
     autoSummarize: boolean;       // summary card on long threads
+    autoTranslate: boolean;       // translate opened threads that are clearly in another language
     smartReplies: boolean;
     autoCategorize: boolean;      // AI second opinion when heuristics are unsure
     writingStyle: string;         // personalization: free text "how I write"

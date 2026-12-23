@@ -98,4 +98,10 @@ describe("thread translation", () => {
     expect(a.cacheKey).toMatch(/^ai:translate:1:50:/);
     expect(a.cacheKey).not.toBe(b.cacheKey);
   });
+  it("leaves out what is already in the target language", async () => {
+    const ctx = makeContext({ getThreadForAi: async () => ({ subject: "Hola", messages: [{ from: { name: "A", address: "a@x.com" }, to: [], date: 50, text: "Hola" }] }) });
+    const plan = await planTask({ kind: "translate", threadId: 1, language: "English" }, ctx);
+    expect(plan.system).toContain("Leave out messages already written in English");
+    expect(plan.system).not.toContain("return it unchanged");
+  });
 });

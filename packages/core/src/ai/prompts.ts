@@ -120,13 +120,17 @@ export function rewritePrompt(style: string): string {
 }
 
 export function translatePrompt(language: string, isThread: boolean): string {
+  const target = language.slice(0, 64);
   return [
-    `You translate into ${language.slice(0, 64)}.`,
+    `You translate into ${target}.`,
     UNTRUSTED,
     isThread
       ? "The material is an email thread. Translate each message body. Keep each message's From and Date lines as written, translate nothing else in them, and keep the order and the --- separators."
       : "Translate the text.",
-    "Keep names, numbers, dates, links and paragraph breaks. Do not add, omit or explain anything. If the text is already in the target language, return it unchanged.",
+    isThread
+      ? `Leave out messages already written in ${target}. When a message gives the same text both in another language and in ${target}, give it once, in ${target}.`
+      : `If the text is already in ${target}, return it unchanged.`,
+    "Keep names, numbers, dates, links and paragraph breaks. Do not add, omit or explain anything else.",
     "Output only the translation, as plain text with paragraphs separated by one blank line. No markdown, no preface.",
   ].filter(Boolean).join("\n\n");
 }

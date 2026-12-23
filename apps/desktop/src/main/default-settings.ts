@@ -6,7 +6,7 @@ export const MOCK_DEFAULT_SETTINGS: Settings = {
   compose: { undoSendSeconds: 10, defaultSignatureByAccount: {}, defaultReplySignatureByAccount: {}, plainTextOnly: false },
   receipts: { enabled: true, defaultOn: false, endpoint: "", notifyOnOpen: true },
   notifications: { enabled: true, scope: "people", sound: true, soundName: "default", preview: "sender_subject", badge: "unified_unread", disabledAccounts: [] },
-  ai: { enabled: true, provider: null, model: null, autoSummarize: true, smartReplies: true, autoCategorize: false, writingStyle: "", replyLanguage: "" },
+  ai: { enabled: true, provider: null, model: null, autoSummarize: true, autoTranslate: true, smartReplies: true, autoCategorize: false, writingStyle: "", replyLanguage: "" },
   agents: { enabled: true, modify: "allow", send: "ask" },
   sync: { initialDays: 90, bodiesForRecentDays: 14 },
   google: { clientId: "", clientSecret: "" },

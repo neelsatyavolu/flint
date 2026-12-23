@@ -2,15 +2,22 @@
 // another language. Scripts first, then stop-word counts for common Latin-script languages.
 // It returns null when unsure: offering nothing is better than offering the wrong thing.
 
+/** `confident` is what automatic translation needs; anything less only gets the offer. */
+export type DetectedLanguage = { name: string; confident: boolean };
+
 const SCRIPTS: { name: string; test: RegExp }[] = [
-  { name: "Japanese", test: /[぀-ヿ]/g },
-  { name: "Korean", test: /[가-힯]/g },
-  { name: "Chinese", test: /[一-鿿]/g },
   { name: "Hindi", test: /[ऀ-ॿ]/g },
   { name: "Telugu", test: /[ఀ-౿]/g },
   { name: "Russian", test: /[Ѐ-ӿ]/g },
   { name: "Arabic", test: /[؀-ۿ]/g },
 ];
+const KANA = /[぀-ヿ]/g;
+const HAN = /[一-鿿]/g;
+const HANGUL = /[가-힯]/g;
+/** One of these characters says about as much as two letters, so a message that repeats itself in English counts as half and half. */
+const CJK_WEIGHT = 2;
+/** Japanese mixes kana into its kanji; Chinese has next to none. */
+const MIN_KANA_SHARE = 0.1;
 
 const STOPWORDS: Record<string, string> = {
   English: "the and is of to in that for you with are this have will can not your from please thanks would about just been",
@@ -27,20 +34,42 @@ const MIN_WORDS = 20;
 const MIN_HIT_RATE = 0.12;
 const MIN_LEAD = 1.5;
 const SAMPLE_CHARS = 3000;
+const MIN_LETTERS = 20;
+const MIN_SCRIPT_SHARE = 0.3;
+const CONFIDENT_SCRIPT_SHARE = 0.4;
+const CONFIDENT_HIT_RATE = 0.2;
+const CONFIDENT_LEAD = 2;
 
-/** The language name of `text` ("English", "Spanish", ...), or null when it is too short or unclear. */
-export function detectLanguage(text: string): string | null {
+const count = (text: string, test: RegExp): number => text.match(test)?.length ?? 0;
+
+/** The language whose own script makes up enough of `sample`, if any. */
+function detectScript(sample: string): DetectedLanguage | null {
+  const kana = count(sample, KANA);
+  const han = count(sample, HAN);
+  const hangul = count(sample, HANGUL);
+  const total = count(sample, /\p{L}/gu) + (kana + han + hangul) * (CJK_WEIGHT - 1);
+  if (total < MIN_LETTERS) return null;
+  const sizes = [
+    { name: kana >= (kana + han) * MIN_KANA_SHARE ? "Japanese" : "Chinese", size: (kana + han) * CJK_WEIGHT },
+    { name: "Korean", size: hangul * CJK_WEIGHT },
+    ...SCRIPTS.map((s) => ({ name: s.name, size: count(sample, s.test) })),
+  ];
+  const top = sizes.reduce((a, b) => (b.size > a.size ? b : a));
+  const share = top.size / total;
+  return share >= MIN_SCRIPT_SHARE ? { name: top.name, confident: share >= CONFIDENT_SCRIPT_SHARE } : null;
+}
+
+/** The language of `text` ("English", "Spanish", ...), or null when it is too short or unclear. */
+export function detectLanguage(text: string): DetectedLanguage | null {
   const sample = text.slice(0, SAMPLE_CHARS);
-  const letters = sample.match(/\p{L}/gu)?.length ?? 0;
-  if (letters < 20) return null;
-  for (const s of SCRIPTS) {
-    if ((sample.match(s.test)?.length ?? 0) / letters >= 0.3) return s.name;
-  }
+  const script = detectScript(sample);
+  if (script) return script;
   const words = sample.toLowerCase().match(/\p{L}+/gu) ?? [];
   if (words.length < MIN_WORDS) return null;
   const scored = SETS.map(([name, set]) => [name, words.filter((w) => set.has(w)).length / words.length] as const).sort((a, b) => b[1] - a[1]);
   const [best, second] = scored;
   if (!best || best[1] < MIN_HIT_RATE) return null;
-  if (second && second[1] > 0 && best[1] / second[1] < MIN_LEAD) return null;
-  return best[0];
+  const lead = second && second[1] > 0 ? best[1] / second[1] : Infinity;
+  if (lead < MIN_LEAD) return null;
+  return { name: best[0], confident: best[1] >= CONFIDENT_HIT_RATE && lead >= CONFIDENT_LEAD };
 }

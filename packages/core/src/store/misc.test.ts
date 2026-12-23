@@ -13,6 +13,7 @@ describe("settings", () => {
     store.updateSettings({ compose: { defaultSignatureByAccount: { a2: null } } });
     expect(store.getSettings().compose.defaultSignatureByAccount).toEqual({ a1: 3, a2: null });
     expect(store.getSettings().appearance.theme).toBe("dark");
+    expect(store.getSettings().ai.autoTranslate).toBe(true);
     store.updateSettings({ ai: { provider: "codex", model: "gpt-x" }, agents: { send: "allow" } });
     expect(store.getSettings()).toMatchObject({ ai: { provider: "codex", model: "gpt-x" }, agents: { send: "allow", modify: "allow" } });
   });

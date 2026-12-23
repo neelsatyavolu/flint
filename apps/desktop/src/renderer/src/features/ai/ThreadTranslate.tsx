@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type JSX } from "react";
 import { ChevronDown, ChevronRight, Languages } from "lucide-react";
+import { useSettings } from "../../lib/hooks";
 import { Button } from "../../ui/Button";
 import { Skeleton } from "../../ui/Skeleton";
 import { splitQuoted } from "../mail/quotedText";
@@ -32,23 +33,25 @@ export function languageSample(messages: { text: string | null; html: string | n
 const readable = (text: string): string => text.replace(/^\s*-{3,}\s*$/gm, "");
 
 /**
- * Offers to translate the open thread when it looks to be in another language than the user's.
- * Renders nothing otherwise. The translation streams in under the offer and can be hidden.
+ * Translates the open thread when it is clearly in another language than the user's, and offers to when it only
+ * looks to be, or when automatic translation is off.
+ * Renders nothing otherwise. The translation streams in above the messages and can be hidden.
  */
 export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element | null {
-  const [probe, setProbe] = useState(false);
-  const { thread } = useThreadWhen(threadId, probe);
+  /** The thread that has been open long enough to look at. An id, so moving to another thread starts the wait again. */
+  const [probedId, setProbedId] = useState<number | null>(null);
+  const { thread } = useThread(probedId === threadId ? threadId : null);
+  const { settings } = useSettings();
   const { state, start, reset } = useAiRun();
   const [open, setOpen] = useState(true);
   const [requested, setRequested] = useState<string | null>(null);
   const target = userLanguage();
 
   useEffect(() => {
-    setProbe(false);
     setRequested(null);
     setOpen(true);
     reset();
-    const timer = setTimeout(() => setProbe(true), TRANSLATE_PROBE_DELAY_MS);
+    const timer = setTimeout(() => setProbedId(threadId), TRANSLATE_PROBE_DELAY_MS);
     return () => clearTimeout(timer);
     // reset is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,18 +62,29 @@ export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element
   const cached = cache.get(cacheKey);
 
   useEffect(() => {
-    if (state.status === "done" && state.text.trim() && cacheKey) cache.set(cacheKey, state.text);
-  }, [state.status, state.text, cacheKey]);
+    if (state.status === "done" && state.text.trim() && cacheKey && requested === cacheKey) cache.set(cacheKey, state.text);
+  }, [state.status, state.text, cacheKey, requested]);
 
-  if (!thread || !detected || detected.toLowerCase() === target.toLowerCase()) return null;
-
-  const shown = requested === cacheKey ? (cached ?? state.text) : cached;
-  const busy = isBusy(state);
+  const foreign = detected !== null && detected.name.toLowerCase() !== target.toLowerCase();
   const translate = () => {
     setRequested(cacheKey);
     setOpen(true);
     if (!cached) void start({ kind: "translate", threadId, language: target });
   };
+
+  const auto = foreign && detected.confident && settings?.ai.autoTranslate === true;
+  useEffect(() => {
+    // Once per thread and newest message: a failure waits for the button.
+    if (auto && requested !== cacheKey) translate();
+    // translate is rebuilt every render from the values listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, cacheKey]);
+
+  if (!thread || !foreign) return null;
+
+  const shown = requested === cacheKey ? (cached ?? state.text) : cached;
+  const busy = isBusy(state);
+  const working = busy && requested === cacheKey;
 
   // First in both branches, so React keeps the same live region when the offer turns into the translation.
   const announcer = (
@@ -83,10 +97,10 @@ export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element
       {announcer}
       <div className={styles.offer}>
         <Languages size={14} strokeWidth={1.5} aria-hidden />
-        <span className={`t-body ${styles.hint}`}>This looks like {detected}.</span>
-        <Button size="sm" variant="ghost" onClick={translate} disabled={busy}>Translate to {target}</Button>
+        <span className={`t-body ${styles.hint}`}>{working ? `Translating from ${detected.name}` : `This looks like ${detected.name}.`}</span>
+        {working ? null : <Button size="sm" variant="ghost" onClick={translate} disabled={busy}>Translate to {target}</Button>}
         {state.status === "error" && requested === cacheKey ? <span className={`t-body ${styles.hint}`}>Couldn't translate. Try again.</span> : null}
-        {busy && requested === cacheKey ? <Skeleton width={120} height={12} /> : null}
+        {working ? <Skeleton width={120} height={12} /> : null}
       </div>
       </>
     );
@@ -100,7 +114,7 @@ export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element
       <div className={styles.head}>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
           <Chevron size={12} strokeWidth={1.5} aria-hidden />
-          <span className="t-label">Translation · {detected} to {target}</span>
+          <span className="t-label">Translation · {detected.name} to {target}</span>
         </button>
       </div>
       {open ? (
@@ -112,10 +126,4 @@ export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element
     </section>
     </>
   );
-}
-
-/** useThread, but only once `enabled`, so the probe waits for the dwell time. */
-function useThreadWhen(id: number, enabled: boolean) {
-  const { thread } = useThread(enabled ? id : null);
-  return { thread };
 }

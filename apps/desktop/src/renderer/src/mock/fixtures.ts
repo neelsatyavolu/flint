@@ -20,7 +20,7 @@ export const defaultSettings = (): Settings => ({
   compose: { undoSendSeconds: 10, defaultSignatureByAccount: { [ACCOUNT_IDS.northwind]: 2, [ACCOUNT_IDS.orbit]: 3, [ACCOUNT_IDS.gmail]: 1 }, defaultReplySignatureByAccount: { [ACCOUNT_IDS.northwind]: null, [ACCOUNT_IDS.orbit]: 3, [ACCOUNT_IDS.gmail]: 1 }, plainTextOnly: false },
   receipts: { enabled: true, defaultOn: true, endpoint: "https://receipts.flint.example", notifyOnOpen: true },
   notifications: { enabled: true, scope: "people", sound: false, soundName: "default", preview: "sender_subject", badge: "unified_unread", disabledAccounts: [] },
-  ai: { enabled: true, provider: "codex", model: "gpt-5.5", autoSummarize: true, smartReplies: true, autoCategorize: false, writingStyle: "Short, warm, direct. No filler.", replyLanguage: "" },
+  ai: { enabled: true, provider: "codex", model: "gpt-5.5", autoSummarize: true, autoTranslate: true, smartReplies: true, autoCategorize: false, writingStyle: "Short, warm, direct. No filler.", replyLanguage: "" },
   agents: { enabled: true, modify: "allow", send: "ask" },
   sync: { initialDays: 90, bodiesForRecentDays: 14 },
   google: { clientId: "", clientSecret: "" },

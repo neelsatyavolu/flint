@@ -88,7 +88,7 @@ function AiHome({ onOpen }: { onOpen: (p: AiPage) => void }) {
         <LinkRow icon={<UserRound size={18} strokeWidth={1.5} />} title="Personalization" description="How you write" onClick={() => onOpen("personalization")} />
         <LinkRow icon={<MessageSquareReply size={18} strokeWidth={1.5} />} title="Writing and replies" description="Smart replies, reply language" onClick={() => onOpen("writing")} />
         <LinkRow icon={<ListChecks size={18} strokeWidth={1.5} />} title="Inbox automation" description="Categorization and summaries" onClick={() => onOpen("automation")} />
-        <LinkRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translation" description="Default language" onClick={() => onOpen("translation")} />
+        <LinkRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translation" description="Automatic translation and default language" onClick={() => onOpen("translation")} />
         <LinkRow icon={<Sparkles size={18} strokeWidth={1.5} />} title="Assistant" description="Ask anything about your mail" onClick={() => onOpen("assistant")} />
       </div>
     </SectionPage>

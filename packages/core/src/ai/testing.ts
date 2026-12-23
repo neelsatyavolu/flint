@@ -15,7 +15,7 @@ export const textEvents = (...parts: string[]): object[] => [
 
 export function baseSettings(ai: Partial<Settings["ai"]> = {}): Settings {
   return {
-    ai: { enabled: true, provider: null, model: null, autoSummarize: true, smartReplies: true, autoCategorize: true, writingStyle: "", replyLanguage: "", ...ai },
+    ai: { enabled: true, provider: null, model: null, autoSummarize: true, autoTranslate: true, smartReplies: true, autoCategorize: true, writingStyle: "", replyLanguage: "", ...ai },
   } as Settings;
 }
 

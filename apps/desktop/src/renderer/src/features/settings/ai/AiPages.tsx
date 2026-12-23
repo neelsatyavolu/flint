@@ -57,6 +57,7 @@ export function AutomationPage() {
 }
 
 export function TranslationPage() {
+  const { settings: s, save } = useSettingsStore();
   const [lang, setLang] = useState(() => readStored(TRANSLATE_LANGUAGE_KEY) ?? "");
   const choose = (v: string) => {
     setLang(v);
@@ -64,6 +65,7 @@ export function TranslationPage() {
   };
   return (
     <SectionPage title="Translation">
+      <ToggleRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate automatically" description="When you open a thread that is clearly in another language, translate it above the messages. If Flint isn't sure, it asks first." checked={s.ai.autoTranslate} onChange={(v) => void save({ ai: { autoTranslate: v } })} />
       <SettingsRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate to" description="The language the Translate action uses by default. Remembered on this computer.">
         <ChoiceSelect label="Translate to" value={lang} choices={languageChoices(lang, "Ask each time")} onChange={choose} />
       </SettingsRow>
