@@ -138,7 +138,7 @@ export class ThreadListRepo {
       if (s.excludeTrashSpam && !opts.keepTrashSpam) parts.push(`NOT ${roleMember("trash")} AND NOT ${roleMember("spam")}`);
     }
     if (query.accountId) { parts.push("m.account_id = ?"); params.push(query.accountId); }
-    else if (query.view !== "folder" && query.view !== "blocked") parts.push(inUnified("m.account_id"));
+    else if (query.view !== "folder" && query.view !== "project" && query.view !== "blocked") parts.push(inUnified("m.account_id"));
     const cat = categoryClause(query);
     if (cat) { parts.push("t.category = ?"); params.push(cat.category); }
     return { sql: parts.map((p) => `(${p})`).join(" AND "), params, excludedTrashSpam };

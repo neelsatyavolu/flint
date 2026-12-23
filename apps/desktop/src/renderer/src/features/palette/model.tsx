@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, Archive, Bell, BellOff, Ban, CalendarClock, Clock, Eye, FileText, Folder, FolderInput, Forward, Home, Inbox, Keyboard, LayoutPanelLeft, Mail, Monitor, Moon,
+  Activity, Archive, Bell, BellOff, Briefcase, Ban, CalendarClock, Clock, Eye, FileText, Folder, FolderInput, Forward, Home, Inbox, Keyboard, LayoutPanelLeft, Mail, Monitor, Moon,
   Newspaper, PanelLeft, PenSquare, Pin, RefreshCw, Reply, ReplyAll, Search, Send, Settings as SettingsIcon, ShieldAlert, Sparkles, Sun, Trash2, Undo2, UserRound, Users,
 } from "lucide-react";
 import type { Account, Category, DeepPartial, Folder as FolderRow, Settings, SidebarData, Template } from "@flint/core";
@@ -62,7 +62,7 @@ const CATEGORIES: Category[] = ["people", "notifications", "newsletters"];
 const CATEGORY_ICON: Record<Category, ReactNode> = { people: <Users {...I} />, notifications: <Bell {...I} />, newsletters: <Newspaper {...I} /> };
 
 export const PAGE_TITLES: Record<PageId, string> = {
-  snooze: "Snooze until", move: "Move to folder", category: "Move to category", template: "Insert template", from: "Send from", theme: "Theme", layout: "Layout",
+  snooze: "Snooze until", move: "Move to folder or project", category: "Move to category", template: "Insert template", from: "Send from", theme: "Theme", layout: "Layout",
 };
 
 const VIEWS: { label: string; target: NavTarget; icon: ReactNode; shortcut?: string; keywords?: string }[] = [
@@ -180,6 +180,9 @@ function navigationEntries(env: PaletteEnv): Entry[] {
   for (const c of CATEGORIES) {
     out.push({ id: `cat:${c}`, label: `Inbox: ${CATEGORY_TITLES[c]}`, group: "Categories", kind: "folder", icon: CATEGORY_ICON[c], quiet: true, keywords: "category bundle", run: () => n().openCategory(c) });
   }
+  for (const p of env.sidebar?.projects ?? []) {
+    out.push({ id: `project:${p.id}`, label: p.name, group: "Projects", kind: "folder", icon: <Briefcase {...I} />, quiet: true, keywords: "project", run: () => n().go({ view: "project", projectId: p.id }) });
+  }
   for (const a of env.sidebar?.accounts ?? []) {
     for (const f of moreFolders(a.folders)) {
       out.push({
@@ -211,11 +214,13 @@ export function pageEntries(page: PageId, env: PaletteEnv): Entry[] {
         opt("pick", "Pick date and time", () => env.cmds.snooze(), { icon: <CalendarClock {...I} />, keywords: "custom" }),
       ];
     case "move":
-      return env.moveFolders.map((f) =>
+      return [...(env.sidebar?.projects ?? []).map((p) =>
+        opt(`p${p.id}`, p.name, () => env.run({ type: "project", projectId: p.id, projectName: p.name }), { icon: <Briefcase {...I} />, hint: "project" }),
+      ), ...env.moveFolders.map((f) =>
         opt(String(f.id), f.name, () => env.run(f.role === "inbox" ? { type: "inbox" } : { type: "move", folderId: f.id, folderName: f.name }), {
           icon: f.role === "inbox" ? <Inbox {...I} /> : f.role === "archive" ? <Archive {...I} /> : f.role === "trash" ? <Trash2 {...I} /> : <Folder {...I} />,
         }),
-      );
+      )];
     case "category":
       return CATEGORIES.map((c) => opt(c, CATEGORY_TITLES[c], () => env.run({ type: "category", category: c }), { icon: CATEGORY_ICON[c], checked: env.category === c }));
     case "template":

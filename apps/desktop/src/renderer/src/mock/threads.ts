@@ -107,10 +107,14 @@ export function matchesSearch(state: MockState, t: MThread, terms: SearchTerms):
   return true;
 }
 
+/** Filed under a project with nothing unread: kept out of the inbox. */
+export const filedInProject = (t: MThread): boolean => t.projectId != null && unreadCount(t) === 0;
+
 function inView(state: MockState, t: MThread, q: ThreadQuery, now: number): boolean {
   const snoozed = t.snoozedUntil !== null && t.snoozedUntil > now;
   switch (q.view) {
-    case "inbox": return t.location === "inbox" && !t.blocked && !snoozed;
+    case "inbox": return t.location === "inbox" && !t.blocked && !snoozed && !filedInProject(t);
+    case "project": return q.projectId !== undefined && t.projectId === q.projectId && t.location !== "trash" && t.location !== "spam";
     case "pinned": return t.pinned && t.location !== "trash" && t.location !== "spam";
     case "drafts": return liveDrafts(state).some((d) => t.draftIds.includes(d.id));
     case "sent": return t.messages.some((m) => m.isFromMe) && t.location !== "trash" && t.location !== "spam";
@@ -143,7 +147,7 @@ export const hiddenAccounts = (state: MockState): Set<string> => new Set(state.a
 
 export function queryThreads(state: MockState, q: ThreadQuery, now: number): ThreadPage {
   const hidden = hiddenAccounts(state);
-  const allAccounts = !q.accountId && q.view !== "folder" && q.view !== "blocked";
+  const allAccounts = !q.accountId && q.view !== "folder" && q.view !== "project" && q.view !== "blocked";
   let list = state.threads.filter((t) => (q.accountId ? t.accountId === q.accountId : true) && !(allAccounts && hidden.has(t.accountId)) && inView(state, t, q, now));
   const bundled = q.view === "inbox" && q.focused ? bundles(state, list) : [];
   if (q.view === "inbox" && q.category) list = list.filter((t) => t.category === q.category);

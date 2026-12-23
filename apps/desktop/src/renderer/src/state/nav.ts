@@ -1,12 +1,12 @@
 import { createStore, useStore, type StoreApi } from "zustand";
-import type { AccountId, Category, FolderId, Settings, ThreadId, ThreadQuery, View } from "@flint/core";
+import type { AccountId, Category, FolderId, ProjectId, Settings, ThreadId, ThreadQuery, View } from "@flint/core";
 import { readStored, writeStored } from "../lib/storage";
 import { bundleKey, threadKey } from "./grouping";
 
 export type NavView = Exclude<View, "search">;
 export type Overlay = "palette" | "shortcuts" | "snooze" | "move" | null;
 export type Recent = { id: string; label: string; view: NavView; accountId?: AccountId; folderId?: FolderId };
-export type NavTarget = { view: NavView; accountId?: AccountId; folderId?: FolderId; category?: Category };
+export type NavTarget = { view: NavView; accountId?: AccountId; folderId?: FolderId; projectId?: ProjectId; category?: Category };
 /** Quick filter over the list in view. Not saved: every view opens on "all". */
 export type ListFilter = "all" | "unread" | "attachments";
 
@@ -80,6 +80,7 @@ export function createNavStore(): NavStore {
     view: "inbox",
     accountId: undefined,
     folderId: undefined,
+    projectId: undefined,
     category: undefined,
     search: "",
     searchOpen: false,
@@ -101,7 +102,7 @@ export function createNavStore(): NavStore {
       const recents = recentLabel ? pushRecent(get().recents, { id: recentId(target), label: recentLabel, view: target.view, accountId: target.accountId, folderId: target.folderId }) : get().recents;
       if (recents !== get().recents) writeStored(RECENTS_KEY, JSON.stringify(recents));
       set({
-        view: target.view, accountId: target.accountId, folderId: target.folderId, category: target.category,
+        view: target.view, accountId: target.accountId, folderId: target.folderId, projectId: target.projectId, category: target.category,
         search: "", searchOpen: false, settingsOpen: false, openId: null, cursorKey: null, selected: [], recents, listFilter: "all",
       });
     },
@@ -128,7 +129,7 @@ export function createNavStore(): NavStore {
     },
     openThread(id, opts) {
       if (opts?.fromOutside && id !== null) {
-        set({ view: "inbox", accountId: undefined, folderId: undefined, category: undefined, search: "", searchOpen: false, settingsOpen: false, openId: id, cursorKey: threadKey(id), selected: [], listFilter: "all" });
+        set({ view: "inbox", accountId: undefined, folderId: undefined, projectId: undefined, category: undefined, search: "", searchOpen: false, settingsOpen: false, openId: id, cursorKey: threadKey(id), selected: [], listFilter: "all" });
         return;
       }
       set({ openId: id, cursorKey: id === null ? get().cursorKey : threadKey(id), selected: [] });
@@ -184,11 +185,11 @@ export function useNav<T>(selector: (s: NavState) => T): T {
   return useStore(navStore, selector);
 }
 
-type QueryNav = Pick<NavState, "view" | "accountId" | "folderId" | "category" | "search" | "searchOpen"> & { listFilter?: ListFilter };
+type QueryNav = Pick<NavState, "view" | "accountId" | "folderId" | "projectId" | "category" | "search" | "searchOpen"> & { listFilter?: ListFilter };
 
 /** Views that offer the quick filter (account views are the inbox scoped to one account). */
 export function filterable(nav: Pick<NavState, "view" | "searchOpen" | "search">): boolean {
-  return (nav.view === "inbox" || nav.view === "folder") && !(nav.searchOpen && nav.search.trim());
+  return (nav.view === "inbox" || nav.view === "folder" || nav.view === "project") && !(nav.searchOpen && nav.search.trim());
 }
 
 /** Whether "Has attachments" is offered: in the views the quick filter covers, outside an open bundle. */
@@ -222,6 +223,8 @@ function viewQuery(nav: QueryNav, settings: Pick<Settings, "inbox"> | undefined,
       return { view: "inbox", accountId: nav.accountId, focused: nav.category ? undefined : settings?.inbox.focused ?? true, category: nav.category, sort };
     case "folder":
       return nav.folderId === undefined ? null : { view: "folder", accountId: nav.accountId, folderId: nav.folderId, sort };
+    case "project":
+      return nav.projectId === undefined ? null : { view: "project", projectId: nav.projectId, sort };
     default:
       return { view: nav.view, accountId: nav.accountId, sort };
   }

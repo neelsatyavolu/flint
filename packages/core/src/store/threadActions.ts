@@ -1,8 +1,9 @@
 import { tx } from "../db/open";
-import { FlintError, type FolderId, type MailboxRole, type MessageRowId, type ThreadId } from "../types";
+import { FlintError, type FolderId, type MailboxRole, type MessageRowId, type ProjectId, type ThreadId } from "../types";
 import type { AccountsRepo } from "./accounts";
 import type { FoldersRepo } from "./folders";
 import type { MessagesRepo } from "./messages";
+import type { ProjectsRepo } from "./projects";
 import { recomputeThreads } from "./rollup";
 import { bool, chunks, Sql } from "./sql";
 import type { ActionResult, MoveTarget, ThreadSnapshot } from "./types";
@@ -11,19 +12,19 @@ type MsgState = { id: number; thread_id: number; account_id: string; seen: numbe
 
 /** Local (optimistic) thread state changes. Each returns an undo snapshot and the locations of messages the mail engine must update on the server. */
 export class ThreadActionsRepo {
-  constructor(protected q: Sql, private accounts: AccountsRepo, private folders: FoldersRepo, private messages: MessagesRepo) {}
+  constructor(protected q: Sql, private accounts: AccountsRepo, private folders: FoldersRepo, private messages: MessagesRepo, private projects: ProjectsRepo) {}
 
   /** Serializable copy of the thread state, message flags and folder membership. Pass to restoreSnapshot to undo. */
   snapshotThreads(threadIds: ThreadId[]): ThreadSnapshot {
     const threads: ThreadSnapshot["threads"] = [];
     for (const part of chunks(threadIds)) {
       const marks = Sql.marks(part.length);
-      const rows = this.q.all<{ id: number; pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null }>(`SELECT id, pinned, muted, snoozed_until, resurfaced_at FROM threads WHERE id IN (${marks})`, ...part);
+      const rows = this.q.all<{ id: number; pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null; project_id: number | null }>(`SELECT id, pinned, muted, snoozed_until, resurfaced_at, project_id FROM threads WHERE id IN (${marks})`, ...part);
       const msgs = this.q.all<MsgState>(`SELECT id, thread_id, account_id, seen, flagged, answered, draft, folder_id, uid, category, category_source FROM messages WHERE thread_id IN (${marks}) ORDER BY id`, ...part);
       const members = this.#members(msgs.map((m) => m.id));
       for (const t of rows) {
         threads.push({
-          id: t.id, pinned: bool(t.pinned), muted: bool(t.muted), snoozedUntil: t.snoozed_until, resurfacedAt: t.resurfaced_at,
+          id: t.id, pinned: bool(t.pinned), muted: bool(t.muted), snoozedUntil: t.snoozed_until, resurfacedAt: t.resurfaced_at, projectId: t.project_id,
           messages: msgs.filter((m) => m.thread_id === t.id).map((m) => ({
             id: m.id, folderId: m.folder_id, uid: m.uid, seen: bool(m.seen), flagged: bool(m.flagged), answered: bool(m.answered),
             memberFolderIds: members.get(m.id) ?? [], category: m.category, categorySource: m.category_source,
@@ -44,6 +45,8 @@ export class ThreadActionsRepo {
       for (const t of snapshot.threads) {
         if (!this.q.get("SELECT 1 FROM threads WHERE id = ?", t.id)) continue;
         this.q.run("UPDATE threads SET pinned = ?, muted = ?, snoozed_until = ?, resurfaced_at = ? WHERE id = ?", t.pinned, t.muted, t.snoozedUntil, t.resurfacedAt, t.id);
+        // The project may have been deleted since the snapshot.
+        this.q.run("UPDATE threads SET project_id = (SELECT id FROM projects WHERE id = ?) WHERE id = ?", t.projectId, t.id);
         for (const m of t.messages) {
           if (!this.q.get("SELECT 1 FROM messages WHERE id = ?", m.id)) continue;
           this.q.run("UPDATE messages SET seen = ?, flagged = ?, answered = ? WHERE id = ?", m.seen, m.flagged, m.answered, m.id);
@@ -97,6 +100,15 @@ export class ThreadActionsRepo {
     });
   }
 
+  /** Files the threads under a project, or takes them out of theirs (null). */
+  setProject(threadIds: ThreadId[], projectId: ProjectId | null): ActionResult {
+    if (projectId !== null) this.projects.requireProject(projectId);
+    return this.#apply(threadIds, () => {
+      this.#assignProject(threadIds, projectId);
+      return [];
+    });
+  }
+
   /** Threads whose snooze has expired. */
   listDueSnoozes(now: number): ThreadId[] {
     return this.q.all<{ id: number }>("SELECT id FROM threads WHERE snoozed_until IS NOT NULL AND snoozed_until <= ? ORDER BY snoozed_until", now).map((r) => r.id);
@@ -143,6 +155,8 @@ export class ThreadActionsRepo {
       const roles = this.#roleMap();
       const providers = new Map(this.accounts.listAccounts().map((a) => [a.id, a.provider]));
       const targetFolder = target.kind === "folder" ? this.folders.requireFolder(target.folderId) : null;
+      if (target.kind === "inbox" && !target.keepProject) this.#assignProject(threadIds, null);
+      if (targetFolder?.role === "inbox") this.#assignProject(msgs.filter((m) => m.account_id === targetFolder.accountId).map((m) => m.thread_id), null);
       const changed: MessageRowId[] = [];
       for (const m of msgs) {
         const cur = members.get(m.id) ?? [];
@@ -190,6 +204,10 @@ export class ThreadActionsRepo {
   }
 
   // ---- internals
+
+  #assignProject(threadIds: ThreadId[], projectId: ProjectId | null): void {
+    for (const part of chunks(threadIds)) this.q.run(`UPDATE threads SET project_id = ? WHERE id IN (${Sql.marks(part.length)})`, projectId, ...part);
+  }
 
   #apply(threadIds: ThreadId[], change: (msgs: MsgState[]) => MessageRowId[]): ActionResult {
     return tx(this.q.db, () => {

@@ -15,6 +15,7 @@ import { LibraryRepo, RemindersRepo } from "./library";
 import { MessagesRepo } from "./messages";
 import { PendingOpsRepo } from "./pendingOps";
 import { RecategorizeRepo } from "./recategorize";
+import { ProjectsRepo } from "./projects";
 import { ReceiptsRepo } from "./receipts";
 import { RulesRepo } from "./rulesRepo";
 import { SettingsRepo } from "./settings";
@@ -27,7 +28,7 @@ type Pub<T> = { [K in keyof T]: T[K] };
 export interface Store extends
   Pub<ConnectorsRepo>, Pub<PorchlightRepo>, Pub<AccountsRepo>, Pub<FoldersRepo>, Pub<ContactsRepo>, Pub<RulesRepo>, Pub<ReceiptsRepo>, Pub<IngestRepo>, Pub<MessagesRepo>,
   Pub<ThreadListRepo>, Pub<ThreadActionsRepo>, Pub<SettingsRepo>, Pub<KvRepo>, Pub<ActivityRepo>, Pub<DraftsRepo>, Pub<ScheduledRepo>,
-  Pub<LibraryRepo>, Pub<RemindersRepo>, Pub<DashboardRepo>, Pub<RecategorizeRepo>, Pub<PendingOpsRepo>, Pub<InvitesRepo>, Pub<CalendarAccountsRepo> {}
+  Pub<LibraryRepo>, Pub<RemindersRepo>, Pub<DashboardRepo>, Pub<RecategorizeRepo>, Pub<PendingOpsRepo>, Pub<InvitesRepo>, Pub<CalendarAccountsRepo>, Pub<ProjectsRepo> {}
 
 /**
  * The data layer. Synchronous (node:sqlite) and the only place SQL lives besides the schema.
@@ -47,10 +48,11 @@ export class Store {
     const receipts = new ReceiptsRepo(q);
     const messages = new MessagesRepo(q, accounts);
     const lists = new ThreadListRepo(q, accounts, receipts, rules);
+    const projects = new ProjectsRepo(q);
     const repos: object[] = [
-      accounts, folders, contacts, rules, receipts, messages, lists, new ConnectorsRepo(q), new PorchlightRepo(q),
+      accounts, folders, contacts, rules, receipts, messages, lists, projects, new ConnectorsRepo(q), new PorchlightRepo(q),
       new IngestRepo(q, accounts, folders, contacts, rules, receipts),
-      new ThreadActionsRepo(q, accounts, folders, messages),
+      new ThreadActionsRepo(q, accounts, folders, messages, projects),
       new SettingsRepo(q), new KvRepo(q), new ActivityRepo(q), new DraftsRepo(q), new ScheduledRepo(q),
       new LibraryRepo(q), new RemindersRepo(q, accounts), new RecategorizeRepo(q), new PendingOpsRepo(q), new InvitesRepo(q), new CalendarAccountsRepo(q),
       new DashboardRepo(q, accounts, folders, lists, receipts, rules),

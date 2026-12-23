@@ -92,6 +92,10 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "unsnooze": return `Unsnoozed ${threads(n)}`;
     case "setMuted": return `${params[1] === false ? "Unmuted" : "Muted"} ${threads(n)}`;
     case "setCategory": return `Moved ${threads(n)} to ${String(params[1])}`;
+    case "setProject": return params[1] === null ? `Took ${threads(n)} out of their project` : `Moved ${threads(n)} to a project`;
+    case "createProject": return `Created project ${clip(String(p0))}`;
+    case "renameProject": return `Renamed a project to ${clip(String(params[1]))}`;
+    case "deleteProject": return "Deleted a project";
     case "undo": return "Undid an action";
     case "unsubscribe": return `Unsubscribed from a sender${isObj(result) && str(result.method) ? ` (${String(result.method)})` : ""}`;
     case "blockSender": return `Blocked sender ${clip(String(p0))}`;

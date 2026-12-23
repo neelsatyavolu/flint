@@ -2,7 +2,7 @@ import type {
   AutoconfigResult, ConnectorConnection, ConnectorPreview, PorchlightPackage, PorchlightStatus,
   Account, AccountId, AddAccountInput, Category, AgentActivity, AgentSkillStatus, AiProvider, AiRun, AiStatus, AiTask, Contact,
   DeepPartial, Draft, DraftInit, DraftPatch, FlintEvent, Folder, FolderId, HomeData, MessageRowId,
-  MessageView, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
+  MessageView, Project, ProjectId, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
   Invite, InviteConflicts, InviteListItem, RsvpResponse,
   CalendarAccount, AddCalDavAccountInput, AddGoogleCalendarInput,
   Signature, SyncStatus, VerificationCode, BrowserHelperStatus, AutofillStatus, Template, ThreadDetail, ThreadId, ThreadPage, ThreadQuery, LoadOlderResult, ServerSearchResult, TrackedMessage,
@@ -84,8 +84,15 @@ export interface FlintApi {
    * and their mail already in the inbox moves as well.
    */
   setCategory(threadIds: ThreadId[], category: Category, opts?: { sender?: boolean }): Promise<{ undoToken: string }>;
+  /** Files threads under a project, or takes them out of theirs (null). Read ones then stay out of the inbox until new mail arrives. */
+  setProject(threadIds: ThreadId[], projectId: ProjectId | null): Promise<{ undoToken: string }>;
   undo(undoToken: string): Promise<void>;
   unsubscribe(messageId: MessageRowId): Promise<{ method: "one_click" | "mailto" | "browser" }>;
+
+  // Projects (listed in getSidebar). Deleting one keeps its mail.
+  createProject(name: string): Promise<Project>;
+  renameProject(id: ProjectId, name: string): Promise<Project>;
+  deleteProject(id: ProjectId): Promise<void>;
 
   // Blocked senders (Gatekeeper-style: their mail goes to the Blocked view, never the inbox)
   blockSender(pattern: string): Promise<void>;
@@ -253,7 +260,8 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   getSidebar: "read", getHome: "read", listThreads: "read", loadOlder: "read", searchServer: "read", getThread: "read", getMessage: "read",
   allowRemoteImages: "modify", listFolders: "read", saveAttachment: "read", openAttachment: "admin", suggestContacts: "read",
   markRead: "modify", setPinned: "modify", archive: "modify", trash: "modify", markSpam: "modify",
-  moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", undo: "modify",
+  moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", setProject: "modify", undo: "modify",
+  createProject: "modify", renameProject: "modify", deleteProject: "modify",
   unsubscribe: "send",
   blockSender: "modify", unblockSender: "modify", listBlocked: "read",
   createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify",

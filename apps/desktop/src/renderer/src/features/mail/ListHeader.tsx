@@ -73,12 +73,12 @@ const FILTER_LABELS: Record<Filter, string> = { all: "All conversations", unread
 export function ListHeader() {
   const { accounts, sidebar, settings, updateSettings } = useApp();
   const nav = useNav(useShallow((s) => ({
-    view: s.view, accountId: s.accountId, folderId: s.folderId, category: s.category, search: s.search, searchOpen: s.searchOpen, listFilter: s.listFilter,
+    view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, search: s.search, searchOpen: s.searchOpen, listFilter: s.listFilter,
   })));
   const { triage, dialog } = useBundleTriage();
   const folders = sidebar?.accounts.flatMap((a) => a.folders) ?? [];
   const focused = settings.inbox.focused;
-  const title = viewTitle(nav, folders);
+  const title = viewTitle(nav, folders, sidebar?.projects);
   const subtitle = viewSubtitle(nav, focused, accounts);
   const scoped = accounts.length > 1 && SCOPED_VIEWS.has(nav.view) && !(nav.searchOpen && nav.search.trim());
   const bundle = isBundleCategory(nav.category) ? nav.category : null;

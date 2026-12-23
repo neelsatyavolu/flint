@@ -1,7 +1,7 @@
-import type { Account, Category, Folder } from "@flint/core";
+import type { Account, Category, Folder, Project } from "@flint/core";
 import type { NavState } from "./nav";
 
-type MetaInput = Pick<NavState, "view" | "accountId" | "folderId" | "category" | "search" | "searchOpen">;
+type MetaInput = Pick<NavState, "view" | "accountId" | "folderId" | "projectId" | "category" | "search" | "searchOpen">;
 
 export const CATEGORY_TITLES: Record<Category, string> = { people: "People", notifications: "Notifications", newsletters: "Newsletters" };
 
@@ -10,10 +10,11 @@ const TITLES: Record<string, string> = {
   snoozed: "Snoozed", scheduled: "Scheduled", blocked: "Blocked", receipts: "Read receipts", agent_activity: "Agent activity",
 };
 
-export function viewTitle(nav: MetaInput, folders: Folder[] = []): string {
+export function viewTitle(nav: MetaInput, folders: Folder[] = [], projects: Project[] = []): string {
   if (nav.searchOpen && nav.search.trim()) return "Search";
   if (nav.view === "inbox" && nav.category) return CATEGORY_TITLES[nav.category];
   if (nav.view === "folder") return folders.find((f) => f.id === nav.folderId)?.name ?? "Folder";
+  if (nav.view === "project") return projects.find((p) => p.id === nav.projectId)?.name ?? "Project";
   return TITLES[nav.view] ?? "Mail";
 }
 
@@ -39,6 +40,7 @@ export function emptyCopy(nav: MetaInput): { title: string; description?: string
     case "snoozed": return { title: "Nothing snoozed.", description: "Press H on a conversation to bring it back later." };
     case "blocked": return { title: "No blocked mail." };
     case "folder": return { title: "This folder is empty." };
+    case "project": return { title: "Nothing in this project yet.", description: "Drag conversations onto it in the sidebar, or press V on one." };
     default: return { title: "Nothing here." };
   }
 }

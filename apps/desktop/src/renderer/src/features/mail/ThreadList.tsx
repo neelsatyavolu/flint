@@ -90,7 +90,7 @@ function openRowMenu(cursorKey: string | null): boolean {
 export function ThreadList() {
   const { settings, accounts, sidebar } = useApp();
   const nav = useNav(useShallow((s) => ({
-    view: s.view, accountId: s.accountId, folderId: s.folderId, category: s.category, search: s.search, searchOpen: s.searchOpen,
+    view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, search: s.search, searchOpen: s.searchOpen,
     openId: s.openId, cursorKey: s.cursorKey, selected: s.selected, listFilter: s.listFilter,
   })));
   const entries = useList((s) => s.entries);

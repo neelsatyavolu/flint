@@ -24,6 +24,10 @@ export const COVERED_BY_LOCAL_DRAFT = `EXISTS (SELECT 1 FROM drafts xd WHERE xd.
   (xd.server_message_id IS NOT NULL AND xd.server_message_id = m.message_id)
   OR (xd.server_uid IS NOT NULL AND xd.server_uid = m.uid AND m.folder_id IN (SELECT xdf.id FROM folders xdf WHERE xdf.role = 'drafts'))))`;
 
+/** A read thread in a project stays out of the inbox. It shows there only while the inbox holds an unread message of it. */
+const NOT_FILED_IN_PROJECT = `(t.project_id IS NULL OR EXISTS (SELECT 1 FROM messages pm JOIN message_folders pf ON pf.message_id = pm.id
+  JOIN folders pr ON pr.id = pf.folder_id WHERE pm.thread_id = t.id AND pm.seen = 0 AND pm.draft = 0 AND pr.role = 'inbox'))`;
+
 const notTrashOrSpam = `NOT ${roleMember("trash")} AND NOT ${roleMember("spam")}`;
 
 /** Base predicate for a view, without account, category, unread or search filters. Returns null when the view can never match anything. */
@@ -31,7 +35,7 @@ export function viewPredicate(query: ThreadQuery, now: number, blocked: Readonly
   const blockedSql = blockedClause(blocked);
   switch (query.view) {
     case "inbox": {
-      const parts = [roleMember("inbox"), "(t.snoozed_until IS NULL OR t.snoozed_until <= ?)"];
+      const parts = [roleMember("inbox"), "(t.snoozed_until IS NULL OR t.snoozed_until <= ?)", NOT_FILED_IN_PROJECT];
       const params: (string | number)[] = [now];
       if (blockedSql) { parts.push(`NOT ${blockedSql.sql}`); params.push(...blockedSql.params); }
       return { sql: parts.join(" AND "), params };
@@ -45,6 +49,8 @@ export function viewPredicate(query: ThreadQuery, now: number, blocked: Readonly
     case "snoozed": return { sql: `t.snoozed_until IS NOT NULL AND t.snoozed_until > ? AND ${notTrashOrSpam}`, params: [now] };
     case "folder":
       return query.folderId === undefined ? null : { sql: "m.id IN (SELECT xf.message_id FROM message_folders xf WHERE xf.folder_id = ?)", params: [query.folderId] };
+    case "project":
+      return query.projectId === undefined ? null : { sql: `t.project_id = ? AND ${notTrashOrSpam}`, params: [query.projectId] };
     case "blocked":
       return blockedSql ? { sql: `${roleMember("trash")} AND ${blockedSql.sql}`, params: blockedSql.params } : null;
     case "search":

@@ -16,7 +16,7 @@ import { PRINT_EVENT } from "./printThread";
 import styles from "./Reader.module.css";
 
 const ICON = { size: 18, strokeWidth: 1.5 } as const;
-export const OUT_OF_INBOX = new Set(["archive", "trash", "spam", "blocked", "folder"]);
+export const OUT_OF_INBOX = new Set(["archive", "trash", "spam", "blocked", "folder", "project"]);
 
 export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) {
   const { settings } = useApp();
@@ -71,7 +71,7 @@ export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) 
           <IconButton label="Archive" shortcut="e" disabled={!thread} onClick={() => void run({ type: "archive" }, ids)}><Archive {...ICON} /></IconButton>
         )}
         <IconButton label="Trash" shortcut="#" disabled={!thread} onClick={() => void run({ type: "trash" }, ids)}><Trash2 {...ICON} /></IconButton>
-        <IconButton label="Move to folder" shortcut="v" disabled={!thread} onClick={() => openMovePicker(ids)}><FolderInput {...ICON} /></IconButton>
+        <IconButton label="Move to folder or project" shortcut="v" disabled={!thread} onClick={() => openMovePicker(ids)}><FolderInput {...ICON} /></IconButton>
         <IconButton label="Snooze" shortcut="h" data-snooze-anchor disabled={!thread} onClick={() => openSnooze(ids)}><Clock {...ICON} /></IconButton>
         <IconButton label={thread?.pinned ? "Unpin" : "Pin"} shortcut="s" disabled={!thread} onClick={() => void run({ type: "pin", pinned: !thread?.pinned }, ids)}>
           {thread?.pinned ? <PinOff {...ICON} /> : <Pin {...ICON} />}

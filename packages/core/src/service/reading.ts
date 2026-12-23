@@ -89,6 +89,7 @@ export function readingApi(ctx: ServiceContext): ReadingApi {
       const data = store.getSidebarData(ctx.now());
       return {
         counts: data.counts,
+        projects: data.projects,
         accounts: data.accounts.map((a) => ({ ...a, sync: ctx.syncs.status(a.account.id) })),
       };
     },

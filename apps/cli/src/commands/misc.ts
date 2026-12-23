@@ -58,7 +58,7 @@ export async function ask(ctx: Ctx, question: string): Promise<void> {
   emit(ctx, r, (x) => x.text);
 }
 
-export const EVENT_TYPES: FlintEvent["type"][] = ["sync", "mail_changed", "new_mail", "receipt", "send", "ai", "agent_activity", "settings", "toast"];
+export const EVENT_TYPES: FlintEvent["type"][] = ["sync", "mail_changed", "projects", "new_mail", "receipt", "send", "ai", "agent_activity", "settings", "toast"];
 const RECONNECT_START_MS = 500;
 const RECONNECT_MAX_MS = 15_000;
 

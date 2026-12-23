@@ -10,12 +10,13 @@ import { mockConflicts, mockListInvites, mockRsvp } from "./invites";
 import { ALL_CONTACTS } from "./people";
 import { mockAvatarApi } from "./avatars";
 import { mockCategoryApi } from "./categories";
+import { mockProjectApi } from "./projects";
 import { mockSparkApi } from "./spark";
 import { mockConnectorApi } from "./connectors";
 import { mockPorchlightApi } from "./porchlight";
 import { buildState } from "./seed";
 import { deepMerge, liveDrafts, nextId, type MThread, type MockState } from "./state";
-import { hiddenAccounts, isQueuedDraft, matchesSearch, parseSearch, queryThreads, sortedOlder, unreadCount, withCode } from "./threads";
+import { filedInProject, hiddenAccounts, isQueuedDraft, matchesSearch, parseSearch, queryThreads, sortedOlder, unreadCount, withCode } from "./threads";
 
 export type MockOptions = { now?: number; seed?: number; latencyMs?: number };
 
@@ -157,7 +158,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     // Navigation and reading
     async getSidebar(): Promise<SidebarData> {
       await delay();
-      const inboxThreads = state.threads.filter((t) => t.location === "inbox" && !t.blocked && !(t.snoozedUntil && t.snoozedUntil > now()));
+      const inboxThreads = state.threads.filter((t) => t.location === "inbox" && !t.blocked && !(t.snoozedUntil && t.snoozedUntil > now()) && !filedInProject(t));
       const hidden = hiddenAccounts(state);
       const shown = (t: { accountId: string }) => !hidden.has(t.accountId);
       const accounts = [...state.accounts].sort((a, b) => a.sortOrder - b.sortOrder).map((account) => ({
@@ -168,6 +169,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       }));
       return {
         accounts,
+        projects: [...state.projects].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ ...p, unread: state.threads.filter((t) => t.projectId === p.id && t.location !== "trash" && t.location !== "spam" && unreadCount(t) > 0).length })),
         counts: {
           inbox: inboxThreads.filter((t) => shown(t) && unreadCount(t) > 0).length,
           pinned: state.threads.filter((t) => shown(t) && t.pinned && t.location !== "trash").length,
@@ -310,11 +312,12 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       if (folder.role === "archive" || folder.role === "trash" || folder.role === "spam") return setLocation(ids, folder.role);
       return mutate(ids, (t) => ({ ...t, location: "archive", folderIds: [...new Set([...t.folderIds, folderId])] }));
     },
-    async moveToInbox(ids) { return setLocation(ids, "inbox"); },
+    async moveToInbox(ids) { return mutate(ids, (t) => ({ ...t, location: "inbox", projectId: null })); },
     async snooze(ids, until) { return mutate(ids, (t) => ({ ...t, snoozedUntil: until })); },
     async unsnooze(ids) { return mutate(ids, (t) => ({ ...t, snoozedUntil: null, resurfacedAt: now() })); },
     async setMuted(ids, muted) { return mutate(ids, (t) => ({ ...t, muted })); },
     ...mockCategoryApi({ state, mutate }),
+    ...mockProjectApi({ state, mutate, changed, emit }),
     async undo(token) {
       const fn = undo.get(token);
       if (!fn) throw new FlintError("not_found", "Too late to undo that.");

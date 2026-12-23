@@ -103,6 +103,7 @@ Secret keys: `account:<id>` → JSON `{ password }` or `{ accessToken, refreshTo
 
 One timer wheel in the service (tick ≤ 1s granularity using a single setTimeout to the next due item, re-armed on change):
 - `scheduled_sends`: `pending` rows due → send. Undo window = `settings.compose.undoSendSeconds`. Retries with backoff 3 times, then `failed` + toast. Agent-requested sends land as `awaiting_approval` when `settings.agents.send = 'ask'`.
+- Projects: named groups of conversations (`projects`, `threads.project_id`), local to this computer like snooze and mute; nothing changes on the server. A thread is in one project; a project can span accounts. The inbox (and its counts) leaves out a thread in a project unless the inbox holds an unread message of it, so filed mail leaves once read and comes back with new mail. Moving a thread to the inbox takes it out of its project. Deleting a project keeps its mail.
 - Snooze: at `snoozed_until`, clear it, set `resurfaced_at = now`, mark the latest message unread, notify.
 - Reminders: at `remind_at`, if no message from someone other than the user arrived in the thread after the sent message, set `resurfaced_at`, notify "No reply from Carla yet", status `fired`; else `replied`.
 - Receipts polling: every 60s while any tracked message is younger than 30 days (every 10s for the first 10 minutes after a send).

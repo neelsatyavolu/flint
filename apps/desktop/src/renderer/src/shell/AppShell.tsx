@@ -57,9 +57,9 @@ function MainView() {
  */
 function useViewAnnouncement(): string {
   const { sidebar } = useApp();
-  const nav = useNav(useShallow((s) => ({ view: s.view, accountId: s.accountId, folderId: s.folderId, category: s.category, settingsOpen: s.settingsOpen })));
+  const nav = useNav(useShallow((s) => ({ view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, settingsOpen: s.settingsOpen })));
   const folders = useMemo(() => (sidebar?.accounts ?? []).flatMap((a) => a.folders), [sidebar]);
-  const name = nav.settingsOpen ? "Settings" : viewTitle({ ...nav, search: "", searchOpen: false }, folders);
+  const name = nav.settingsOpen ? "Settings" : viewTitle({ ...nav, search: "", searchOpen: false }, folders, sidebar?.projects);
   const [said, setSaid] = useState("");
   const first = useRef(true);
   useEffect(() => {

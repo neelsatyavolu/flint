@@ -30,6 +30,7 @@ export function createMockService(dataDir: string): FlintService {
   const emptyPage: ThreadPage = { items: [], bundles: [], nextCursor: null };
   const sidebar: SidebarData = {
     accounts: [],
+    projects: [],
     counts: { inbox: 0, pinned: 0, drafts: 0, snoozed: 0, scheduled: 0, awaitingApproval: 0, spam: 0 },
   };
   const home: HomeData = {
@@ -117,6 +118,10 @@ export function createMockService(dataDir: string): FlintService {
     async moveToInbox() { return undo; },
     async snooze() { return undo; },
     async unsnooze() { return undo; },
+    async setProject() { return undo; },
+    async createProject() { throw new FlintError("invalid", "Projects are unavailable in the empty desktop mock."); },
+    async renameProject() { throw notFound("Project"); },
+    async deleteProject() {},
     async setMuted() { return undo; },
     async setCategory() { return undo; },
     async undo() {},

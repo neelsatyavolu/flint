@@ -20,6 +20,7 @@ function setup(over: { view?: "inbox" | "pinned"; failWith?: Error; afterArchive
     moveToFolder: vi.fn(async () => ({ undoToken: "u9" })),
     moveToInbox: vi.fn(async () => ({ undoToken: "u10" })),
     setCategory: vi.fn(async () => ({ undoToken: "u11" })),
+    setProject: vi.fn(async () => ({ undoToken: "u12" })),
     undo: vi.fn(async () => undefined),
   };
   if (over.failWith) for (const k of Object.keys(api) as (keyof typeof api)[]) if (k !== "undo") api[k].mockRejectedValue(over.failWith);
@@ -53,6 +54,10 @@ describe("removesFromView / actionMessage", () => {
     expect(removesFromView({ type: "unsnooze" }, { view: "snoozed" })).toBe(true);
     expect(removesFromView({ type: "spam", spam: false }, { view: "spam" })).toBe(true);
     expect(removesFromView({ type: "inbox" }, { view: "archive" })).toBe(true);
+    expect(removesFromView({ type: "inbox" }, { view: "project", projectId: 1 })).toBe(true);
+    expect(removesFromView({ type: "archive" }, { view: "project", projectId: 1 })).toBe(false);
+    expect(removesFromView({ type: "project", projectId: null, projectName: "X" }, { view: "project", projectId: 1 })).toBe(true);
+    expect(removesFromView({ type: "project", projectId: 1, projectName: "X" }, { view: "project", projectId: 1 })).toBe(false);
     expect(removesFromView({ type: "read", read: true }, { view: "inbox" })).toBe(false);
   });
 
@@ -96,6 +101,38 @@ describe("performAction", () => {
     expect(s.notes[0]?.message).toBe("Archived");
     s.notes[0]?.action?.onClick();
     await vi.waitFor(() => expect(s.api.undo).toHaveBeenCalledWith("u1"));
+  });
+
+  it("filing under a project takes only read rows out of the inbox and says so", async () => {
+    const s = setup();
+    await loaded(s);
+    s.nav.getState().openThread(1);
+    const p = performAction(s.deps, { type: "project", projectId: 7, projectName: "Japan trip" }, [1, 2]);
+    expect(s.list.getState().items.map((i) => i.id)).toEqual([2, 3]);
+    expect(s.nav.getState().openId).toBe(2);
+    await p;
+    expect(s.api.setProject).toHaveBeenCalledWith([1, 2], 7);
+    expect(s.notes[0]?.message).toBe("Moved to Japan trip. Unread mail stays in the inbox until you read it.");
+    await performAction(s.deps, { type: "project", projectId: 7, projectName: "Japan trip" }, [3]);
+    expect(s.notes[1]?.message).toBe("Moved to Japan trip");
+  });
+
+  it("filing a search result leaves it in the results", async () => {
+    const s = setup();
+    s.list.getState().setQuery({ view: "search", search: "subject" });
+    await vi.waitFor(() => expect(s.list.getState().status).toBe("ready"));
+    const p = performAction(s.deps, { type: "project", projectId: 7, projectName: "Japan trip" }, [1]);
+    expect(s.list.getState().items.map((i) => i.id)).toEqual([1, 2, 3]);
+    await p;
+    expect(s.notes[0]?.message).toBe("Moved to Japan trip");
+  });
+
+  it("puts rows back when filing under a project fails", async () => {
+    const s = setup({ failWith: new Error("no") });
+    await loaded(s);
+    await performAction(s.deps, { type: "project", projectId: 7, projectName: "Japan trip" }, [1]);
+    expect(s.list.getState().items.map((i) => i.id)).toEqual([1, 2, 3]);
+    expect(s.notes[0]?.level).toBe("error");
   });
 
   it("moves the keyboard cursor to the neighbour when its row leaves", async () => {

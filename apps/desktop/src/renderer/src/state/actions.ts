@@ -1,4 +1,4 @@
-import type { Bundle, Category, FlintApi, FolderId, Settings, ThreadId, ThreadListItem } from "@flint/core";
+import type { Bundle, Category, FlintApi, FolderId, ProjectId, Settings, ThreadId, ThreadListItem } from "@flint/core";
 import { formatPresetTime } from "../lib/time";
 import type { ListStore } from "./listStore";
 import type { NavStore, NavView } from "./nav";
@@ -16,6 +16,8 @@ export type ThreadAction =
   | { type: "unsnooze" }
   | { type: "move"; folderId: FolderId; folderName: string }
   | { type: "inbox" }
+  /** Files the conversations under a project; a null id takes them out of the one named. */
+  | { type: "project"; projectId: ProjectId | null; projectName: string }
   /** Files the conversations under People, Notifications or Newsletters. `sender` also remembers it for their senders. */
   | { type: "category"; category: Category; sender?: boolean };
 
@@ -23,7 +25,7 @@ type ToastButton = { label: string; onClick: () => void };
 export type NotifyInput = { message: string; action?: ToastButton; secondaryAction?: ToastButton; level?: "info" | "error" };
 
 export type ActionDeps = {
-  api: Pick<FlintApi, "archive" | "trash" | "markSpam" | "setPinned" | "markRead" | "setMuted" | "setCategory" | "snooze" | "unsnooze" | "moveToFolder" | "moveToInbox" | "undo">;
+  api: Pick<FlintApi, "archive" | "trash" | "markSpam" | "setPinned" | "markRead" | "setMuted" | "setCategory" | "snooze" | "unsnooze" | "moveToFolder" | "moveToInbox" | "setProject" | "undo">;
   list: ListStore;
   nav: NavStore;
   notify: (t: NotifyInput) => void;
@@ -34,6 +36,7 @@ export type ActionDeps = {
 type ViewInfo = {
   view: NavView;
   folderId?: FolderId;
+  projectId?: ProjectId;
   /** The category list that is open (the inbox filtered to one category). */
   category?: Category;
   /** The inbox shows only People plus bundle rows. */
@@ -59,7 +62,9 @@ export function removesFromView(action: ThreadAction, v: ViewInfo): boolean {
       if (v.view === "folder") return v.folderId !== action.folderId;
       return ["inbox", "snoozed", "trash", "spam", "blocked", "archive"].includes(v.view);
     case "inbox":
-      return ["archive", "trash", "spam", "blocked", "folder"].includes(v.view);
+      return ["archive", "trash", "spam", "blocked", "folder", "project"].includes(v.view);
+    case "project":
+      return v.view === "project" && v.projectId !== action.projectId;
     case "category":
       if (v.view !== "inbox") return false;
       return v.category ? v.category !== action.category : v.focused !== false && action.category !== "people";
@@ -80,6 +85,7 @@ export function actionMessage(action: ThreadAction, count: number, now: number =
     case "unsnooze": return "Snooze removed";
     case "move": return `Moved to ${action.folderName}`;
     case "inbox": return "Moved to Inbox";
+    case "project": return action.projectId === null ? `Removed from ${action.projectName}` : `Moved to ${action.projectName}`;
     case "category":
       return action.sender
         ? `Mail from ${count === 1 ? "this sender" : "these senders"} will go to ${CATEGORY_TITLES[action.category]}`
@@ -101,6 +107,7 @@ const FAILURE: Record<ThreadAction["type"], string> = {
   unsnooze: "Couldn't remove the snooze. Try again.",
   move: "Couldn't move. Try again.",
   inbox: "Couldn't move to Inbox. Try again.",
+  project: "Couldn't change the project. Try again.",
   category: "Couldn't change the category. Try again.",
 };
 
@@ -125,6 +132,7 @@ function call(api: ActionDeps["api"], action: ThreadAction, ids: ThreadId[]): Pr
     case "unsnooze": return api.unsnooze(ids);
     case "move": return api.moveToFolder(ids, action.folderId);
     case "inbox": return api.moveToInbox(ids);
+    case "project": return api.setProject(ids, action.projectId);
     case "category": return api.setCategory(ids, action.category, action.sender ? { sender: true } : undefined);
   }
 }
@@ -176,25 +184,30 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
   const { api, list, nav, notify } = deps;
   const before = list.getState();
   const navState = nav.getState();
-  const removes = removesFromView(action, { view: navState.view, folderId: navState.folderId, category: navState.category, focused: deps.getSettings()?.inbox.focused ?? true });
+  // Filing a search result changes nothing about whether it matches.
+  const filingResult = action.type === "project" && before.query?.view === "search";
+  const removes = !filingResult && removesFromView(action, { view: navState.view, folderId: navState.folderId, projectId: navState.projectId, category: navState.category, focused: deps.getSettings()?.inbox.focused ?? true });
   const originals = new Map(before.raw.filter((i) => ids.includes(i.id)).map((i) => [i.id, i]));
+  // Filing under a project takes read rows out of the inbox; unread ones stay there until they are read.
+  const filing = action.type === "project" && action.projectId !== null && navState.view === "inbox" && !filingResult;
+  const gone = removes ? ids : filing ? ids.filter((id) => originals.get(id)?.unreadCount === 0) : [];
   const patch = optimisticPatch(action);
 
-  if (removes) {
+  if (gone.length > 0) {
     const open = navState.openId;
-    if (open !== null && ids.includes(open)) {
+    if (open !== null && gone.includes(open)) {
       const mode = deps.getSettings()?.inbox.afterArchive ?? "next";
-      const next = pickAdvance(before.items, open, ids, mode);
+      const next = pickAdvance(before.items, open, gone, mode);
       nav.getState().openThread(next);
       if (next === null) nav.getState().setCursor(null);
-    } else if (navState.cursorKey && ids.some((id) => threadKey(id) === navState.cursorKey)) {
+    } else if (navState.cursorKey && gone.some((id) => threadKey(id) === navState.cursorKey)) {
       // The cursor steps to the row that takes its place, so the list never loses its active row.
-      const at = ids.find((id) => threadKey(id) === navState.cursorKey)!;
-      const next = pickAdvance(before.items, at, ids, "next");
+      const at = gone.find((id) => threadKey(id) === navState.cursorKey)!;
+      const next = pickAdvance(before.items, at, gone, "next");
       nav.getState().setCursor(next === null ? null : threadKey(next));
     }
-    if (navState.selected.length) nav.getState().setSelected(navState.selected.filter((id) => !ids.includes(id)));
-    list.getState().hide(ids);
+    if (navState.selected.length) nav.getState().setSelected(navState.selected.filter((id) => !gone.includes(id)));
+    list.getState().hide(gone);
     if (action.type === "category" && action.category !== "people" && !navState.category) {
       const moved = [...originals.values()].filter((i) => i.category === "people");
       if (moved.length > 0) list.getState().patchBundles((b) => withMoved(b, action.category as Exclude<Category, "people">, moved));
@@ -206,7 +219,9 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
   try {
     const { undoToken } = await call(api, action, ids);
     nav.getState().setLastUndo(undoToken);
-    const message = actionMessage(action, ids.length, deps.now?.());
+    const staying = filing && gone.length < ids.length;
+    const done = actionMessage(action, ids.length, deps.now?.());
+    const message = staying ? `${done}. Unread mail stays in the inbox until you read it.` : done;
     if (message) {
       const sender = action.type === "category" && !action.sender ? senderLabel([...originals.values()]) : null;
       notify({
@@ -230,7 +245,7 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
     if (!removes && patch) list.getState().patchItems(ids, (i) => originals.get(i.id) ?? i);
     notify({ message: FAILURE[action.type], level: "error" });
   } finally {
-    if (removes) list.getState().unhide(ids);
+    if (gone.length > 0) list.getState().unhide(gone);
   }
 }
 

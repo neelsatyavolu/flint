@@ -11,6 +11,7 @@ const acct = (id: string, unread: number, sync: SyncStatus["state"], error?: str
 });
 const data = (accounts: ReturnType<typeof acct>[]): SidebarData => ({
   accounts,
+  projects: [],
   counts: { inbox: 9, pinned: 1, drafts: 2, snoozed: 3, scheduled: 4, awaitingApproval: 5, spam: 0 },
 });
 

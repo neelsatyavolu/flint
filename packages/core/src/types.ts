@@ -78,6 +78,10 @@ export type Folder = {
   total: number;
 };
 
+/** A named group of conversations (a trip, a move), kept on this computer. */
+export type ProjectId = number;
+export type Project = { id: ProjectId; name: string };
+
 export type Category = "people" | "notifications" | "newsletters";
 
 export type SyncState = "idle" | "syncing" | "error" | "offline" | "auth_error";
@@ -93,12 +97,13 @@ export type SyncStatus = {
 
 export type View =
   | "home" | "inbox" | "pinned" | "drafts" | "sent" | "trash" | "spam" | "archive"
-  | "snoozed" | "scheduled" | "folder" | "blocked" | "search" | "receipts" | "agent_activity";
+  | "snoozed" | "scheduled" | "folder" | "project" | "blocked" | "search" | "receipts" | "agent_activity";
 
 export type ThreadQuery = {
   view: Exclude<View, "home" | "receipts" | "agent_activity" | "scheduled">;
   accountId?: AccountId;   // undefined = unified across accounts
   folderId?: FolderId;     // view 'folder'
+  projectId?: ProjectId;   // view 'project'
   search?: string;         // view 'search'; supports from: to: subject: has:attachment is:unread is:pinned before: after: in:
   focused?: boolean;       // inbox only: people threads listed, others folded into bundles
   category?: Category;     // inbox only: open one bundle
@@ -228,6 +233,8 @@ export type OutgoingSend = { scheduledId: number; draftId: number; sendAt: numbe
 export type SidebarAccount = { account: Account; inboxUnread: number; folders: Folder[]; sync: SyncStatus };
 export type SidebarData = {
   accounts: SidebarAccount[];
+  /** By name. `unread` counts conversations with unread mail. */
+  projects: (Project & { unread: number })[];
   counts: { inbox: number; pinned: number; drafts: number; snoozed: number; scheduled: number; awaitingApproval: number; spam: number };
 };
 
@@ -783,6 +790,7 @@ export type DeepPartial<T> = { [K in keyof T]?: T[K] extends Record<string, unkn
 export type FlintEvent =
   | { type: "sync"; status: SyncStatus }
   | { type: "mail_changed"; accountId: AccountId; threadIds: ThreadId[] } // list/sidebar should refetch
+  | { type: "projects" } // a project was created, renamed or deleted (sidebar should refetch)
   | { type: "new_mail"; accountId: AccountId; threadId: ThreadId; from: Address; subject: string; category: Category; snippet?: string; forced?: boolean } // snippet: first line of the body when known; forced: a rule asked for an alert
   | { type: "receipt"; trackedId: number; email: string; status: ReceiptStatus; at: number }
   | { type: "send"; scheduled: ScheduledSend }

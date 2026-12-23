@@ -9,9 +9,10 @@ import { unsubscribe } from "./unsubscribe";
 
 export type ActionsApi = Pick<FlintApi,
   "markRead" | "setPinned" | "archive" | "trash" | "markSpam" | "moveToFolder" | "moveToInbox" | "snooze" | "unsnooze" |
-  "setMuted" | "setCategory" | "undo" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
+  "setMuted" | "setCategory" | "setProject" | "createProject" | "renameProject" | "deleteProject" | "undo" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
 
 const threadIds = z.array(z.number().int().positive()).max(5000);
+const projectIdSchema = z.number().int().positive();
 
 export function actionsApi(ctx: ServiceContext): ActionsApi {
   const { store } = ctx;
@@ -46,7 +47,7 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
       if (spam) ensureRoleFolders(ctx, t, "spam");
       return run(spam
         ? { label: "mark as spam", local: () => store.moveThreads(t, { kind: "spam" }), server: (a, l) => a.spam(l), op: { kind: "spam" }, inverse: move }
-        : { label: "mark as not spam", local: () => store.moveThreads(t, { kind: "inbox" }), server: (a, l) => a.unspam(l), op: { kind: "unspam" }, inverse: move });
+        : { label: "mark as not spam", local: () => store.moveThreads(t, { kind: "inbox", keepProject: true }), server: (a, l) => a.unspam(l), op: { kind: "unspam" }, inverse: move });
     },
 
     async moveToFolder(ids, folderId) {
@@ -76,6 +77,30 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
     async setMuted(ids, muted) {
       const t = threadIds.parse(ids);
       return run({ label: muted ? "mute" : "unmute", local: () => store.setMuted(t, muted) });
+    },
+
+    async setProject(ids, projectId) {
+      const t = threadIds.parse(ids);
+      const project = projectIdSchema.nullable().parse(projectId);
+      return run({ label: project === null ? "remove from the project" : "move to the project", local: () => store.setProject(t, project) });
+    },
+
+    async createProject(name) {
+      const project = store.createProject(z.string().parse(name), ctx.now());
+      ctx.emit({ type: "projects" });
+      return project;
+    },
+
+    async renameProject(id, name) {
+      const project = store.renameProject(projectIdSchema.parse(id), z.string().parse(name));
+      ctx.emit({ type: "projects" });
+      return project;
+    },
+
+    async deleteProject(id) {
+      const threads = store.deleteProject(projectIdSchema.parse(id));
+      ctx.emit({ type: "projects" });
+      ctx.optimistic.changed(ctx.optimistic.accountsOf(threads));
     },
 
     async undo(token) {

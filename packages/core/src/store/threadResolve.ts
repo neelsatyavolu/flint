@@ -50,22 +50,23 @@ function findBySubject(q: Sql, accountId: AccountId, msg: IngestMessage, own: Re
   return null;
 }
 
-/** Moves everything from `others` into `primary`, carrying pin, mute and snooze state, then deletes the empty threads. */
+/** Moves everything from `others` into `primary`, carrying pin, mute, snooze and project state, then deletes the empty threads. */
 export function mergeThreads(q: Sql, primary: ThreadId, others: ThreadId[]): void {
   if (others.length === 0) return;
   const marks = Sql.marks(others.length);
-  const state = q.all<{ pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null }>(
-    `SELECT pinned, muted, snoozed_until, resurfaced_at FROM threads WHERE id IN (${marks})`, ...others,
+  const state = q.all<{ pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null; project_id: number | null }>(
+    `SELECT pinned, muted, snoozed_until, resurfaced_at, project_id FROM threads WHERE id IN (${marks})`, ...others,
   );
   for (const table of ["messages", "drafts", "reminders", "tracked_messages"]) {
     q.run(`UPDATE ${table} SET thread_id = ? WHERE thread_id IN (${marks})`, primary, ...others);
   }
   const max = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
-  const cur = q.get<{ muted: number; snoozed_until: number | null; resurfaced_at: number | null }>("SELECT muted, snoozed_until, resurfaced_at FROM threads WHERE id = ?", primary)!;
+  const cur = q.get<{ muted: number; snoozed_until: number | null; resurfaced_at: number | null; project_id: number | null }>("SELECT muted, snoozed_until, resurfaced_at, project_id FROM threads WHERE id = ?", primary)!;
   const muted = cur.muted === 1 || state.some((s) => s.muted === 1);
   const snoozed = state.reduce<number | null>((acc, s) => max(acc, s.snoozed_until), cur.snoozed_until);
   const resurfaced = state.reduce<number | null>((acc, s) => max(acc, s.resurfaced_at), cur.resurfaced_at);
-  q.run("UPDATE threads SET muted = ?, snoozed_until = ?, resurfaced_at = ? WHERE id = ?", muted, snoozed, resurfaced, primary);
+  const project = cur.project_id ?? state.find((s) => s.project_id !== null)?.project_id ?? null;
+  q.run("UPDATE threads SET muted = ?, snoozed_until = ?, resurfaced_at = ?, project_id = ? WHERE id = ?", muted, snoozed, resurfaced, project, primary);
   q.run(`DELETE FROM threads WHERE id IN (${marks})`, ...others);
 }
 

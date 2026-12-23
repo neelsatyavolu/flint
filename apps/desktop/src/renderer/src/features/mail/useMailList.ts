@@ -15,6 +15,7 @@ export function useMailList(enabled: boolean): void {
   const view = useNav((s) => s.view);
   const accountId = useNav((s) => s.accountId);
   const folderId = useNav((s) => s.folderId);
+  const projectId = useNav((s) => s.projectId);
   const category = useNav((s) => s.category);
   const search = useNav((s) => s.search);
   const searchOpen = useNav((s) => s.searchOpen);
@@ -24,10 +25,10 @@ export function useMailList(enabled: boolean): void {
 
   useEffect(() => {
     if (!enabled) return;
-    const query = buildQuery({ view, accountId, folderId, category, search, searchOpen, listFilter }, { inbox: { ...settings.inbox, focused, sort } });
+    const query = buildQuery({ view, accountId, folderId, projectId, category, search, searchOpen, listFilter }, { inbox: { ...settings.inbox, focused, sort } });
     listStore.getState().setQuery(query);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, view, accountId, folderId, category, search, searchOpen, focused, sort, listFilter]);
+  }, [enabled, view, accountId, folderId, projectId, category, search, searchOpen, focused, sort, listFilter]);
 
   useEffect(() => {
     if (!enabled || !searchOpen || !search.trim()) return;

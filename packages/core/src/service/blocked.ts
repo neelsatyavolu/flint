@@ -60,7 +60,7 @@ export function blockedApi(ctx: ServiceContext) {
       if (restore.length > 0) {
         await ctx.optimistic.run({
           label: "move mail back to the inbox",
-          local: () => store.moveThreads(restore, { kind: "inbox" }),
+          local: () => store.moveThreads(restore, { kind: "inbox", keepProject: true }),
           server: (actions, locs) => actions.moveToInbox(locs),
           inverse: inverseMove(store),
         });

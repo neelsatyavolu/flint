@@ -69,7 +69,7 @@ export function BatchBar() {
         {anyUnread ? <MailOpen {...icon} /> : <Mail {...icon} />}
       </IconButton>
       <IconButton label="Snooze" shortcut="h" onClick={() => openSnooze(selected)}><Clock {...icon} /></IconButton>
-      <IconButton label="Move to folder" shortcut="v" onClick={() => openMovePicker(selected)}><FolderInput {...icon} /></IconButton>
+      <IconButton label="Move to folder or project" shortcut="v" onClick={() => openMovePicker(selected)}><FolderInput {...icon} /></IconButton>
       {moreItems.length > 0 ? <Menu items={moreItems} placement="bottom-end" trigger={<IconButton label="More"><MoreHorizontal {...icon} /></IconButton>} /> : null}
       {clear}
     </PaneHeader>

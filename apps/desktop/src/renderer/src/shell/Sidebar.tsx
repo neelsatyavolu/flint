@@ -13,6 +13,8 @@ import { navStore, useNav, type NavTarget } from "../state/nav";
 import { useThreadActions } from "../state/useActions";
 import { isActiveTarget, moreFolders, sidebarCounts, syncSummary } from "../state/sidebarModel";
 import { NavItem } from "./NavItem";
+import { SidebarProjects } from "./SidebarProjects";
+import { Section } from "./SidebarSection";
 import { SyncButton } from "./SyncButton";
 import styles from "./Sidebar.module.css";
 
@@ -23,24 +25,12 @@ function AccountChip({ account }: { account: Account }) {
   return <Avatar address={account.email} name={account.name} accountId={account.id} size={16} className={styles.chip} />;
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <div className={styles.section}>
-      <div className={clsx("t-label", styles.sectionHead)}>
-        <span>{title}</span>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 type Props = { rail: boolean; onNavigated?: () => void };
 
 export function Sidebar({ rail, onNavigated }: Props) {
   const { sidebar, accounts, narrow } = useApp();
   const nav = useNav(
-    useShallow((s) => ({ view: s.view, accountId: s.accountId, folderId: s.folderId, category: s.category, settingsOpen: s.settingsOpen, settingsSection: s.settingsSection, expanded: s.expanded, recents: s.recents })),
+    useShallow((s) => ({ view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, settingsOpen: s.settingsOpen, settingsSection: s.settingsSection, expanded: s.expanded, recents: s.recents })),
   );
   const { run } = useThreadActions();
   /** Drop handler for a row that files dragged conversations. */
@@ -63,7 +53,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
     navStore.getState().go(target, label);
     onNavigated?.();
   };
-  const active = (t: { view: string; accountId?: string; folderId?: number }) => !nav.settingsOpen && isActiveTarget(nav, t) && !nav.category;
+  const active = (t: { view: string; accountId?: string; folderId?: number; projectId?: number }) => !nav.settingsOpen && isActiveTarget(nav, t) && !nav.category;
   const openSettings = (section?: string) => {
     navStore.getState().openSettings(section);
     onNavigated?.();
@@ -151,6 +141,15 @@ export function Sidebar({ rail, onNavigated }: Props) {
           {showTrashChildren ? accountChildren("trash", false) : null}
           {item("spam", "Spam", <ShieldAlert {...ICON} />, counts.spam, { onDropThreads: dropAs({ type: "spam", spam: true }) })}
         </div>
+
+        {rail && sidebar?.projects.length ? <div className={styles.railRule} /> : null}
+        <SidebarProjects
+          projects={sidebar?.projects ?? []}
+          rail={rail}
+          isActive={active}
+          go={go}
+          onDropThreads={(p, ids) => void run({ type: "project", projectId: p.id, projectName: p.name }, ids)}
+        />
 
         {rail ? <div className={styles.railRule} /> : null}
         <Section title="Folders">

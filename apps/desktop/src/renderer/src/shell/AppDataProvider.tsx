@@ -25,7 +25,7 @@ export function useNarrow(): boolean {
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const { settings, update, error: settingsError, reload: reloadSettings } = useSettings();
   const accounts = useFlintQuery((api) => api.listAccounts(), [], { refetchOn: ["settings"], mail: false });
-  const sidebar = useFlintQuery((api) => api.getSidebar(), [], { refetchOn: ["sync"] });
+  const sidebar = useFlintQuery((api) => api.getSidebar(), [], { refetchOn: ["sync", "projects"] });
   const narrow = useNarrow();
 
   const selfAddresses = useMemo(() => (accounts.data ? selfAddressesOf(accounts.data) : []), [accounts.data]);

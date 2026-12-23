@@ -70,7 +70,7 @@ describe("snapshots", () => {
 
   it("ignores threads that no longer exist", () => {
     const { store } = thread();
-    expect(store.restoreSnapshot({ version: 1, threads: [{ id: 9999, pinned: true, muted: false, snoozedUntil: null, resurfacedAt: null, messages: [] }] })).toEqual([]);
+    expect(store.restoreSnapshot({ version: 1, threads: [{ id: 9999, pinned: true, muted: false, snoozedUntil: null, resurfacedAt: null, projectId: null, messages: [] }] })).toEqual([]);
   });
 });
 

@@ -430,4 +430,14 @@ export const MIGRATIONS: readonly string[] = [
   /* 13: the Porchlight account a pairing link was confirmed for, masked by Porchlight ("n•••@xanom.co"). Display only. */ `
   ALTER TABLE porchlight_connection ADD COLUMN account TEXT;
   `,
+  /* 14: projects (a trip, a move): conversations the user groups on this computer. A read conversation in a project stays out
+        of the inbox and comes back while it has unread inbox mail. */ `
+  CREATE TABLE projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused, so undo can't restore into a newer project
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  ALTER TABLE threads ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL;
+  CREATE INDEX threads_project ON threads (project_id) WHERE project_id IS NOT NULL;
+  `,
 ];

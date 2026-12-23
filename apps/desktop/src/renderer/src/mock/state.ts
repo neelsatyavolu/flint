@@ -1,6 +1,6 @@
 import type {
   AgentSkillStatus,
-  Account, AccountId, AgentActivity, CalendarAccount, BrowserHelperStatus, AutofillStatus, VerificationCode, AiStatus, Category, Draft, Folder, FolderId, MessageView, Rule, ReceiptDetail,
+  Account, AccountId, AgentActivity, CalendarAccount, BrowserHelperStatus, AutofillStatus, VerificationCode, AiStatus, Category, Draft, Folder, FolderId, MessageView, Project, ProjectId, Rule, ReceiptDetail,
   ScheduledSend, Settings, Signature, SyncStatus, Template, ThreadId, TrackedMessage,
 } from "@flint/core";
 
@@ -17,6 +17,8 @@ export type MThread = {
   resurfacedAt: number | null;
   location: ThreadLocation;
   folderIds: FolderId[];
+  /** The project it is filed under. */
+  projectId?: ProjectId | null;
   blocked: boolean;
   messages: MessageView[];
   draftIds: number[];
@@ -27,6 +29,7 @@ export type MockState = {
   /** Calendar accounts the user added (Settings > Calendars). Gmail sign-ins with the calendar scope are derived from `accounts`. */
   calendars: CalendarAccount[];
   folders: Folder[];
+  projects: Project[];
   threads: MThread[];
   drafts: Draft[];
   scheduled: ScheduledSend[];

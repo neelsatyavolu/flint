@@ -1,5 +1,5 @@
 import type {
-  AccountId, Address, AttachmentInfo, Category, FolderId, MailboxRole, MessageRowId, OutgoingSend, Provider, RuleAction, ThreadId,
+  AccountId, Address, AttachmentInfo, Category, FolderId, MailboxRole, MessageRowId, OutgoingSend, ProjectId, Provider, RuleAction, ThreadId,
 } from "../types";
 
 export type IngestAttachment = {
@@ -157,6 +157,7 @@ export type ThreadSnapshot = {
     muted: boolean;
     snoozedUntil: number | null;
     resurfacedAt: number | null;
+    projectId: ProjectId | null;
     messages: { id: MessageRowId; folderId: FolderId; uid: number; seen: boolean; flagged: boolean; answered: boolean; memberFolderIds: FolderId[];
       /** Category and who set it, so undoing a category change can put both back (absent in snapshots that predate it). */
       category?: string | null; categorySource?: string | null }[];
@@ -166,7 +167,9 @@ export type ThreadSnapshot = {
 export type ActionResult = { snapshot: ThreadSnapshot; locations: MessageLocation[] };
 
 export type MoveTarget =
-  | { kind: "archive" } | { kind: "trash" } | { kind: "spam" } | { kind: "inbox" }
+  | { kind: "archive" } | { kind: "trash" } | { kind: "spam" }
+  /** Takes the threads out of their project, or they would stay hidden once read; `keepProject` leaves them in it. */
+  | { kind: "inbox"; keepProject?: boolean }
   | { kind: "folder"; folderId: FolderId };
 
 export type FolderSyncState = {

@@ -28,7 +28,7 @@ export class DashboardRepo {
    * Accounts with folder counts, plus badge counts. inbox and inboxUnread count threads with an unread message
    * in the inbox (snoozed and blocked excluded); spam counts threads with unread spam; pinned and snoozed count threads.
    */
-  getSidebarData(now: number = Date.now()): { accounts: SidebarAccountData[]; counts: SidebarCounts } {
+  getSidebarData(now: number = Date.now()): { accounts: SidebarAccountData[]; projects: SidebarData["projects"]; counts: SidebarCounts } {
     const accounts = this.accounts.listAccounts();
     const inboxWhere = viewPredicate({ view: "inbox" }, now, this.rulesRepo.blockedPatterns())!;
     const unread = new Map(
@@ -52,6 +52,7 @@ export class DashboardRepo {
     ).map((r) => [r.account_id, r.n]));
     return {
       accounts: sidebarAccounts,
+      projects: this.#projects(),
       counts: {
         inbox: onEnabled(unread), pinned, drafts: one(`SELECT COUNT(*) AS n FROM drafts WHERE ${inUnified("account_id")} AND ${NOT_QUEUED_DRAFT}`)
           + one(`SELECT COUNT(DISTINCT m.thread_id) AS n FROM messages m JOIN threads t ON t.id = m.thread_id WHERE ${serverDrafts.sql} AND ${inUnified("m.account_id")}`, ...serverDrafts.params), snoozed,
@@ -59,6 +60,14 @@ export class DashboardRepo {
         awaitingApproval: one("SELECT COUNT(*) AS n FROM scheduled_sends WHERE status = 'awaiting_approval'"), spam,
       },
     };
+  }
+
+  #projects(): SidebarData["projects"] {
+    return this.q.all<SidebarData["projects"][number]>(
+      `SELECT p.id, p.name, (SELECT COUNT(DISTINCT t.id) FROM threads t JOIN messages m ON m.thread_id = t.id
+         WHERE t.project_id = p.id AND m.seen = 0 AND m.draft = 0 AND NOT ${roleMember("trash")} AND NOT ${roleMember("spam")}) AS unread
+       FROM projects p ORDER BY p.name COLLATE NOCASE, p.id`,
+    );
   }
 
   /** Home screen data: up to five of each list. */
