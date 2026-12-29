@@ -227,6 +227,20 @@ describe.skipIf(!gm)("agent API and flint CLI against a real FlintService", { ti
       expect((await inboxOf("rcpt")).some((m) => m.subject === "Will be denied")).toBe(false);
     });
 
+    it("send with 'ask' goes straight out for an agent the user exempted", async (ctx) => {
+      await service.updateSettings({ agents: { send: "ask", sendWithoutAsking: ["trusted"] } });
+      const d = await sendFixture("From a trusted agent", ctx);
+      const result = await json<SendResult>(["send", String(d.id), "--as", "trusted"]);
+      expect(result.status).toBe("pending");
+      await waitFor(async () => (await inboxOf("rcpt")).some((m) => m.subject === "From a trusted agent"), "exempt send delivered", 30_000);
+      const other = await sendFixture("From another agent", ctx);
+      const held = await json<SendResult>(["send", String(other.id), "--as", "claude"]);
+      expect(held.status).toBe("awaiting_approval");
+      await service.approveSend(held.scheduledId, false);
+      await service.updateSettings({ agents: { sendWithoutAsking: [] } });
+      expect((await service.agentInfo()).knownAgents).toEqual(expect.arrayContaining(["trusted", "claude"]));
+    });
+
     it("send with 'deny' is rejected with exit code 1", async (ctx) => {
       const d = await sendFixture("Blocked send", ctx);
       await service.updateSettings({ agents: { send: "deny" } });

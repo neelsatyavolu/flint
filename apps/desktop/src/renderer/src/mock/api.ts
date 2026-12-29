@@ -1,3 +1,4 @@
+import { canExempt } from "@flint/core/agent/policy";
 import { FlintError } from "@flint/core/types";
 import type {
   Account, AccountId, AddAccountInput, DeepPartial, FlintApi, FlintEvent, Folder, HomeData, Signature,
@@ -473,7 +474,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       const list = [...state.activity].sort((a, b) => b.at - a.at).filter((a) => (opts?.before ? a.at < opts.before : true) && (opts?.status ? a.status === opts.status : true));
       return list.slice(0, opts?.limit ?? 50);
     },
-    async agentInfo() { return { socketPath: "/Users/alex/Library/Application Support/Flint/agent.sock", tokenPath: "/Users/alex/Library/Application Support/Flint/agent-token", cliInstalled: false, cliPath: null }; },
+    async agentInfo() { return { socketPath: "/Users/alex/Library/Application Support/Flint/agent.sock", tokenPath: "/Users/alex/Library/Application Support/Flint/agent-token", cliInstalled: false, cliPath: null, knownAgents: [...new Set([...state.activity].sort((a, b) => b.at - a.at).map((a) => a.agent))].filter(canExempt) }; },
     async installCli() { return { path: "/usr/local/bin/flint" }; },
     async agentSkillStatus() { return state.skill; },
     async installAgentSkill() {

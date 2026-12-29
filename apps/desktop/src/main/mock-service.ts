@@ -186,7 +186,7 @@ export function createMockService(dataDir: string): FlintService {
 
     async listAgentActivity() { return []; },
     async agentInfo() {
-      return { ...agentPaths(dataDir), cliInstalled: false, cliPath: null };
+      return { ...agentPaths(dataDir), cliInstalled: false, cliPath: null, knownAgents: [] };
     },
     async installCli() { throw new FlintError("invalid", "The command line tool is unavailable in mock mode"); },
     async agentSkillStatus() { return { targets: [], installed: false }; },

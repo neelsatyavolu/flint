@@ -52,6 +52,10 @@ describe.skipIf(!gm)("agents cannot change what the person approved", { timeout:
 
   it("unsubscribe is a send, so an agent needs send=allow", async () => {
     await expect(runAsAgent("evil", () => svc().unsubscribe(999999))).rejects.toMatchObject({ code: "permission" });
+    await svc().updateSettings({ agents: { sendWithoutAsking: ["trusted"] } });
+    await expect(runAsAgent("trusted", () => svc().unsubscribe(999999))).rejects.toMatchObject({ code: "not_found" });
+    await expect(runAsAgent("evil", () => svc().unsubscribe(999999))).rejects.toMatchObject({ code: "permission" });
+    await svc().updateSettings({ agents: { sendWithoutAsking: [] } });
     await svc().updateSettings({ agents: { send: "allow" } });
     await expect(runAsAgent("evil", () => svc().unsubscribe(999999))).rejects.toMatchObject({ code: "not_found" });
     await svc().updateSettings({ agents: { send: "ask" } });

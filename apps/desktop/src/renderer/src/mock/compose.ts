@@ -1,3 +1,4 @@
+import { sendRule } from "@flint/core/agent/policy";
 import { FlintError } from "@flint/core/types";
 import type { Address, Draft, DraftInit, DraftPatch, FlintEvent, MessageView, ScheduledSend, SendResult } from "@flint/core";
 import { defaultSignatureFor } from "../features/compose/signature";
@@ -151,7 +152,7 @@ export function sendDraft(ctx: Ctx, id: number, opts?: { sendAt?: number }): Sen
   const undoMs = ctx.state.settings.compose.undoSendSeconds * 1000;
   const sendAt = opts?.sendAt ?? now + undoMs;
   const agent = draft.createdBy !== "user";
-  const status: ScheduledSend["status"] = agent && ctx.state.settings.agents.send === "ask" ? "awaiting_approval" : "pending";
+  const status: ScheduledSend["status"] = agent && sendRule(ctx.state.settings.agents, draft.createdBy) === "ask" ? "awaiting_approval" : "pending";
   const job: ScheduledSend = { id: nextId(ctx.state, "scheduled"), draftId: id, subject: draft.subject, to: draft.to, sendAt, status, error: null, requestedBy: draft.createdBy };
   ctx.state.scheduled = [...ctx.state.scheduled, job];
   if (status === "pending") arm(ctx, job);

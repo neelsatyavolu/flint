@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sendRule } from "../agent/policy";
 import type { FlintApi } from "../api";
 import type { ScheduledSendRow } from "../store";
 import { FlintError, type ScheduledSend } from "../types";
@@ -49,10 +50,11 @@ export function queueApi(ctx: ServiceContext): QueueApi {
       if (store.findOpenScheduledForDraft(draft.id)) throw new FlintError("conflict", "This message is already queued to send.");
       const settings = ctx.getSettings();
       const agent = ctx.caller();
-      if (agent && settings.agents.send === "deny") throw new FlintError("permission", "Agents can't send mail right now. Allow sending in Settings, Agents.");
+      const rule = agent ? sendRule(settings.agents, agent) : "allow";
+      if (rule === "deny") throw new FlintError("permission", "Agents can't send mail right now. Allow sending in Settings, Agents.");
       const now = ctx.now();
       const sendAt = Math.max(opts.sendAt ?? now + undoWindowMs(), now);
-      const status = agent && settings.agents.send === "ask" ? "awaiting_approval" : "pending";
+      const status = rule === "ask" ? "awaiting_approval" : "pending";
       const row = store.createScheduledSend({ draftId: draft.id, sendAt, status, requestedBy: agent ? `agent:${agent}` : "user" }, now);
       announce(row);
       return { scheduledId: row.id, sendAt, undoUntil: sendAt, status };

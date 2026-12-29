@@ -5,6 +5,7 @@ import { flint } from "../../../lib/api";
 import { useFlintQuery } from "../../../lib/hooks";
 import { Button, SectionLabel, SettingsRow } from "../../../ui";
 import { CopyButton } from "../CopyButton";
+import { ExemptAgents } from "./ExemptAgents";
 import { SectionPage, SelectRow, ToggleRow } from "../fields";
 import { useSettingsStore } from "../settingsStore";
 import { errorText } from "../useAccounts";
@@ -76,6 +77,9 @@ export function AgentsSection() {
         choices={[{ value: "allow", label: "Allow" }, { value: "ask", label: "Ask me first" }, { value: "deny", label: "Deny" }]}
         onChange={(v) => void save({ agents: { send: v } })}
       />
+      {a.enabled && a.send === "ask" ? (
+        <ExemptAgents names={a.sendWithoutAsking} known={d?.knownAgents ?? []} onChange={(names) => void save({ agents: { sendWithoutAsking: names } })} />
+      ) : null}
       <SettingsRow icon={<Terminal size={18} strokeWidth={1.5} />} title="flint command" description={d ? (d.cliInstalled ? `Installed${d.cliPath ? ` at ${d.cliPath}` : ""}.` : "Not installed. Installing links it into your path.") : "Checking…"}>
         <Button variant={d?.cliInstalled ? "ghost" : "accent"} onClick={() => void install()} disabled={installing || !d}>
           {d?.cliInstalled ? "Reinstall" : "Install flint command"}

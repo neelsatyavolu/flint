@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { sendRule } from "../agent/policy";
 import { parseUnsubscribe } from "../store";
 import { logger } from "../log";
 import { FlintError, type MessageRowId } from "../types";
@@ -101,7 +102,7 @@ function parseMailto(raw: string): { to: string; subject: string; body: string }
 /** RFC 8058 one-click POST, else a mailto through the compose hook, else the system browser. */
 export async function unsubscribe(ctx: ServiceContext, messageId: MessageRowId): Promise<{ method: Method }> {
   const agent = ctx.caller();
-  if (agent && ctx.getSettings().agents.send !== "allow") {
+  if (agent && sendRule(ctx.getSettings().agents, agent) !== "allow") {
     throw new FlintError("permission", "Unsubscribing sends a request or an email from your account, so agents need sending set to Allow in Settings, Agents.");
   }
   const msg = ctx.store.getMessage(messageId);

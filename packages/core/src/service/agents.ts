@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { FlintApi } from "../api";
 import { agentPaths } from "../agent/paths";
+import { canExempt } from "../agent/policy";
 import { installSkill, removeSkill, skillStatus } from "../agent/skill";
 import { logger } from "../log";
 import { FlintError, type AgentActivity } from "../types";
@@ -63,7 +64,7 @@ export function agentsApi(ctx: ServiceContext): AgentsApi {
 
     async agentInfo() {
       const cliPath = installedAt(ctx);
-      return { ...agentPaths(ctx.platform.dataDir), cliInstalled: cliPath !== null, cliPath };
+      return { ...agentPaths(ctx.platform.dataDir), cliInstalled: cliPath !== null, cliPath, knownAgents: ctx.store.listAgentNames().filter(canExempt) };
     },
 
     async installCli() {

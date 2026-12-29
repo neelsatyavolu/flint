@@ -11,7 +11,7 @@ export function tempDir(): string {
 }
 
 export function settings(agents: Partial<Settings["agents"]> = {}): Settings {
-  return { agents: { enabled: true, modify: "allow", send: "ask", ...agents } } as Settings;
+  return { agents: { enabled: true, modify: "allow", send: "ask", sendWithoutAsking: [], ...agents } } as Settings;
 }
 
 export type FakeApi = FlintApi & { emit(e: FlintEvent): void; calls: { method: string; params: unknown[] }[]; listeners: number };

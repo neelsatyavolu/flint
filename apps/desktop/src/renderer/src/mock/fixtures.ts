@@ -21,7 +21,7 @@ export const defaultSettings = (): Settings => ({
   receipts: { enabled: true, defaultOn: true, endpoint: "https://receipts.flint.example", notifyOnOpen: true },
   notifications: { enabled: true, scope: "people", sound: false, soundName: "default", preview: "sender_subject", badge: "unified_unread", disabledAccounts: [] },
   ai: { enabled: true, provider: "codex", model: "gpt-5.5", autoSummarize: true, autoTranslate: true, smartReplies: true, autoCategorize: false, writingStyle: "Short, warm, direct. No filler.", replyLanguage: "" },
-  agents: { enabled: true, modify: "allow", send: "ask" },
+  agents: { enabled: true, modify: "allow", send: "ask", sendWithoutAsking: [] },
   sync: { initialDays: 90, bodiesForRecentDays: 14 },
   google: { clientId: "", clientSecret: "" },
   updates: { mode: "ask" },

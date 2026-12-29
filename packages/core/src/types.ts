@@ -764,6 +764,7 @@ export type Settings = {
     enabled: boolean;             // CLI / agent API on
     modify: "allow" | "deny";     // archive, move, flags, drafts
     send: "allow" | "ask" | "deny"; // 'ask' queues for approval in Agent Activity
+    sendWithoutAsking: string[];    // agent names that skip 'ask'. Names are self-reported, so this is trust, not proof
   };
   sync: { initialDays: number; bodiesForRecentDays: number };
   // user-supplied OAuth client (Desktop app type). builtIn is reported by getSettings, never stored: true when

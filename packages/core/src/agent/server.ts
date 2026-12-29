@@ -7,6 +7,7 @@ import { FLINT_METHODS, METHOD_TIERS, type FlintApi, type FlintMethod } from "..
 import { logger } from "../log";
 import { FlintError, type AgentActivity, type Draft, type FlintEvent, type Settings } from "../types";
 import { runAsAgent } from "./context";
+import { sendRule } from "./policy";
 import { redactParams } from "./redact";
 import { summarize, summarizeFailure } from "./summarize";
 import { SOCKET_POINTER_FILE } from "./paths";
@@ -109,22 +110,23 @@ function authorized(req: IncomingMessage, token: string): boolean {
 
 type Gate = { ok: true } | { ok: false; message: string };
 
-function gate(tier: (typeof METHOD_TIERS)[FlintMethod], settings: Settings, method?: FlintMethod): Gate {
+function gate(tier: (typeof METHOD_TIERS)[FlintMethod], settings: Settings, agent: string, method?: FlintMethod): Gate {
   const a = settings.agents;
+  const send = sendRule(a, agent);
   if (!a.enabled) return { ok: false, message: "Agent access is off. Turn it on in Settings, Agents." };
   if (tier === "admin") return { ok: false, message: "Agents can't do this. It's only available in the Flint app." };
   if (tier === "modify" && a.modify === "deny") {
     return { ok: false, message: "Agents can only read mail right now. Allow changes in Settings, Agents." };
   }
-  if (tier === "send" && a.send === "deny") {
+  if (tier === "send" && send === "deny") {
     return { ok: false, message: "Agents can't send mail right now. Allow sending in Settings, Agents." };
   }
   // unsubscribe can send mail straight from the account (mailto), and only sendDraft knows how to wait for approval.
-  if (method === "unsubscribe" && a.send === "ask") {
+  if (method === "unsubscribe" && send === "ask") {
     return { ok: false, message: "Agents can't unsubscribe while sending needs your approval. Unsubscribe in the Flint app, or allow sending in Settings, Agents." };
   }
   // rsvp sends a reply from the account (or answers on the calendar) and, like unsubscribe, has no approval step.
-  if (method === "rsvp" && a.send === "ask") {
+  if (method === "rsvp" && send === "ask") {
     return { ok: false, message: "Agents can't answer invitations while sending needs your approval. Answer in the Flint app, or allow sending in Settings, Agents." };
   }
   return { ok: true };
@@ -177,7 +179,7 @@ export async function startAgentServer(opts: AgentServerOptions): Promise<AgentS
     const m = method as FlintMethod;
 
     const settings = await getSettings();
-    const allowed = gate(METHOD_TIERS[m], settings, m);
+    const allowed = gate(METHOD_TIERS[m], settings, agent, m);
     if (!allowed.ok) {
       if (settings.agents.enabled) {
         await record({ agent, method: m, summary: `Blocked: ${summarize(m, params, undefined)}`, status: "denied", detail: { params: redactParams(params) } });
@@ -235,10 +237,10 @@ export async function startAgentServer(opts: AgentServerOptions): Promise<AgentS
 
   async function handleEvents(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const settings = await getSettings();
-    const allowed = gate("read", settings);
-    if (!allowed.ok) return fail(res, "permission", allowed.message);
     const url = new URL(req.url ?? "/", "http://flint.local");
     const agent = agentName(url.searchParams.get("agent"));
+    const allowed = gate("read", settings, agent);
+    if (!allowed.ok) return fail(res, "permission", allowed.message);
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(": connected\n\n");
     streams.add(res);
@@ -253,7 +255,7 @@ export async function startAgentServer(opts: AgentServerOptions): Promise<AgentS
         if (closed) return;
         let stillAllowed = !disabled;
         if (stillAllowed) {
-          try { stillAllowed = gate("read", await getSettings()).ok; } catch { stillAllowed = false; }
+          try { stillAllowed = gate("read", await getSettings(), agent).ok; } catch { stillAllowed = false; }
         }
         if (!stillAllowed) {
           res.end();

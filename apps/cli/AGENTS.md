@@ -43,6 +43,8 @@ Approval flow
   cancel it with "flint cancel <scheduledId>"). With "deny", send fails with code permission.
   "flint unsubscribe" and "flint rsvp" are refused while sending is "ask" or "deny", because they send mail
   (or change the user's calendar) without an approval step.
+  The user can let agents they name send without asking. For those agents "ask" works like "allow".
+  Flint goes by the name you pass with --as, so always pass your own, never another agent's.
   With modify on "deny", only read commands work.
 
 Search operators ("flint search <query>")

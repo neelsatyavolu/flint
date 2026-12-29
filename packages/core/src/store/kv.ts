@@ -72,6 +72,11 @@ export class ActivityRepo {
     return rows.map(toActivity);
   }
 
+  /** Every agent name in the activity log, most recently active first. */
+  listAgentNames(): string[] {
+    return this.q.all<{ agent: string }>("SELECT agent FROM agent_activity GROUP BY agent ORDER BY MAX(at) DESC, agent").map((r) => r.agent);
+  }
+
   /** Updates status and, when given, merges `detail` over the stored detail. */
   updateActivity(id: number, patch: { status?: AgentActivity["status"]; summary?: string; detail?: Record<string, unknown> }): AgentActivity {
     const cur = this.#requireActivity(id);

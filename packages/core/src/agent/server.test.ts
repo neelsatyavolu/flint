@@ -286,6 +286,20 @@ describe("agent server", () => {
     expect((await deny.call({ method: "rsvp", params: [5, "accepted"] })).status).toBe(403);
   });
 
+  it("lets exempt agents unsubscribe and rsvp while sending needs approval, but not when it is denied", async () => {
+    const ask = await boot({
+      api: fakeApi({ unsubscribe: () => ({ method: "one_click" }), rsvp: () => ({ uid: "u" }) }),
+      settings: settings({ send: "ask", sendWithoutAsking: ["Chief of Staff", "agent"] }),
+    });
+    expect((await ask.call({ method: "unsubscribe", params: [5], agent: "Chief of Staff" })).status).toBe(200);
+    expect((await ask.call({ method: "rsvp", params: [5, "accepted"], agent: "Chief of Staff" })).status).toBe(200);
+    expect((await ask.call({ method: "unsubscribe", params: [5], agent: "codex" })).status).toBe(403);
+    expect((await ask.call({ method: "unsubscribe", params: [5] })).status).toBe(403);
+    await ask.h.close();
+    const deny = await boot({ settings: settings({ send: "deny", sendWithoutAsking: ["Chief of Staff"] }) });
+    expect((await deny.call({ method: "sendDraft", params: [5], agent: "Chief of Staff" })).status).toBe(403);
+  });
+
   it("removes the socket on close", async () => {
     const { h } = await boot();
     await h.close();

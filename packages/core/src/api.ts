@@ -156,7 +156,8 @@ export interface FlintApi {
 
   // Agents
   listAgentActivity(opts?: { limit?: number; before?: number; status?: AgentActivity["status"] }): Promise<AgentActivity[]>;
-  agentInfo(): Promise<{ socketPath: string; tokenPath: string; cliInstalled: boolean; cliPath: string | null }>;
+  /** `knownAgents`: names from the activity log that can be exempted from send approval, most recently active first. */
+  agentInfo(): Promise<{ socketPath: string; tokenPath: string; cliInstalled: boolean; cliPath: string | null; knownAgents: string[] }>;
   installCli(): Promise<{ path: string }>;
   /** Where the "flint" Agent Skill is (or could be) installed for each coding agent on this Mac. */
   agentSkillStatus(): Promise<AgentSkillStatus>;
