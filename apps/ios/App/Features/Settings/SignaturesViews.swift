@@ -16,7 +16,8 @@ struct SignaturesPage: View {
                 }
                 if library.isLoaded, library.signatures.isEmpty {
                     Text("No signatures yet.", tableName: "Settings").flintText(.body, color: FlintColor.fg3)
-                        .padding(FlintMetrics.Space.s4)
+                        .padding(.horizontal, FlintMetrics.Size.gutter)
+                        .padding(.vertical, FlintMetrics.Space.s3)
                 }
                 SettingsLinkRow(icon: .plus, title: sl("New signature"), destination: SettingsDestination.signature(nil), identifier: "settings.signature.new")
             }
@@ -75,7 +76,7 @@ struct SignatureEditorView: View {
         SettingsTextBox(label: sl("Signature"), text: binding.text, identifier: "settings.signature.text")
         Text(String(format: sl("Formatting from the Mac app is kept until you change the text here. Editing on %@ saves plain text."), ThisDevice.name))
             .flintText(.body, color: FlintColor.fg3)
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.top, FlintMetrics.Space.s2)
         SettingsGroup(title: sl("Default")) {
             SettingsToggleRow(title: sl("Use for new mail"), isOn: binding.defaultNew, identifier: "settings.signature.defaultNew")
@@ -108,7 +109,8 @@ struct SignatureEditorView: View {
                 }
             }
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
         .padding(.top, FlintMetrics.Space.s2)
     }
 }
@@ -126,7 +128,8 @@ struct TemplatesView: View {
                 }
                 if library.isLoaded, library.templates.isEmpty {
                     Text("No templates yet.", tableName: "Settings").flintText(.body, color: FlintColor.fg3)
-                        .padding(FlintMetrics.Space.s4)
+                        .padding(.horizontal, FlintMetrics.Size.gutter)
+                        .padding(.vertical, FlintMetrics.Space.s3)
                 }
                 SettingsLinkRow(icon: .plus, title: sl("New template"), destination: SettingsDestination.template(nil), identifier: "settings.template.new")
             }
@@ -177,7 +180,8 @@ struct TemplateEditorView: View {
                 }
             }
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
         .padding(.top, FlintMetrics.Space.s2)
     }
 }

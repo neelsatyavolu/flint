@@ -8,7 +8,8 @@ final class SidebarTests: XCTestCase {
     func testSidebarListsMailboxesAndSwitchesAccount() {
         let app = ShellTests.launchSeeded(route: "sidebar")
         XCTAssertTrue(app.otherElements["sidebar.root"].waitForExistence(timeout: 20))
-        for id in ["inbox", "pinned", "drafts", "sent", "scheduled", "snoozed", "trash", "spam", "archive"] {
+        app.buttons["sidebar.more"].tap()
+        for id in ["inbox", "pinned", "snoozed", "drafts", "sent", "scheduled", "archive", "trash", "spam"] {
             XCTAssertTrue(app.buttons["sidebar.row.\(id)"].exists, "missing row \(id)")
         }
         XCTAssertTrue(app.buttons["sidebar.settings"].exists)

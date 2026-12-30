@@ -28,9 +28,9 @@ private struct AccountRow: View {
         let status = AccountStatus.describe(sync: model.syncStatus(for: account.id), enabled: account.enabled)
         NavigationLink(value: SettingsDestination.account(account.id)) {
             HStack(spacing: FlintMetrics.Space.s3) {
-                FlintAvatar(address: account.email, name: account.name, size: .s32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.name.isEmpty ? account.email : account.name).flintText(.bodyMedium)
+                FlintAvatar(address: account.email, name: account.name, size: .s40)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(account.name.isEmpty ? account.email : account.name).flintText(.senderRead)
                     Text(account.email).flintText(.data, color: FlintColor.fg3)
                     Text(status.text).flintText(.data, color: AccountStatusColor.color(status.tone))
                 }
@@ -40,10 +40,9 @@ private struct AccountRow: View {
                 }
                 FlintIconView(icon: .chevronRight, size: 16, color: FlintColor.fg3)
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.vertical, FlintMetrics.Space.s3)
             .frame(maxWidth: .infinity, minHeight: FlintMetrics.Size.rowCompact, alignment: .leading)
-            .overlay(alignment: .bottom) { FlintHairline() }
             .contentShape(Rectangle())
         }
         .buttonStyle(FlintPressStyle(radius: 0))
@@ -60,7 +59,8 @@ struct AccountsPage: View {
         SettingsPage(title: sl("Accounts"), identifier: "accounts") {
             Text("Mail accounts Flint syncs. Changes apply at once.", tableName: "Settings")
                 .flintText(.body, color: FlintColor.fg3)
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
             AccountsGroup()
             SettingsGroup(title: sl("Sync")) {
                 SettingsChoiceRow(
@@ -103,7 +103,7 @@ struct ColorSwatches: View {
                 .accessibilityIdentifier("settings.color.\(hex.dropFirst())")
             }
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.vertical, FlintMetrics.Space.s2)
     }
 }
@@ -131,7 +131,7 @@ struct AliasEditor: View {
                     .submitLabel(.done)
                 Button(action: add) { Text("Add", tableName: "Settings") }
                     .buttonStyle(FlintButtonStyle(kind: .ghost))
-                    .padding(.trailing, FlintMetrics.Space.s4)
+                    .padding(.trailing, FlintMetrics.Size.gutter)
                     .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("settings.alias.add")
             }

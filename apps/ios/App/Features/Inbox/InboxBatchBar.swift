@@ -18,7 +18,7 @@ struct InboxBatchBar: View {
         }
         .padding(.horizontal, FlintMetrics.Space.s2)
         .frame(minHeight: FlintMetrics.Size.bar)
-        .background(FlintColor.plane2)
+        .background(FlintColor.plane1.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { FlintHairline() }
         .disabled(count == 0)
         .opacity(count == 0 ? 0.5 : 1)
@@ -27,45 +27,74 @@ struct InboxBatchBar: View {
     }
 }
 
-/// The quick filter: All, Unread, Attachments as flat segments under the bar.
-struct InboxFilterBar: View {
+/// Says that a filter is on, and takes it off. The filters themselves are in the list's menu.
+struct InboxFilterChip: View {
     @Binding var filter: InboxFilter
 
     var body: some View {
-        // Scrolls sideways when large text makes the segments wider than the screen; a segment never wraps.
-        ScrollView(.horizontal, showsIndicators: false) { segments }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .background(FlintColor.plane1)
-            .overlay(alignment: .bottom) { FlintHairline() }
-    }
-
-    private var segments: some View {
-        HStack(spacing: FlintMetrics.Space.s2) {
-            ForEach(InboxFilter.allCases) { option in
-                Button { filter = option } label: {
-                    Text(option.title)
-                        .flintText(.label, color: filter == option ? FlintColor.accentFg : FlintColor.fg2)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, FlintMetrics.Space.s3)
-                        .frame(minHeight: 32)
-                        .background(filter == option ? FlintColor.accent : .clear, in: shape)
-                        .overlay(shape.stroke(filter == option ? .clear : FlintColor.lineStrong, lineWidth: 1))
-                        .contentShape(shape)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(filter == option ? .isSelected : [])
-                .accessibilityIdentifier("inbox.filter.\(option.rawValue)")
+        Button { filter = .all } label: {
+            HStack(spacing: FlintMetrics.Space.s1) {
+                Text(filter.title).flintText(.label, color: FlintColor.fg).lineLimit(1)
+                FlintIconView(icon: .close, size: 13, color: FlintColor.fg2)
             }
+            .padding(.horizontal, FlintMetrics.Space.s3)
+            .frame(minHeight: 32)
+            .background(FlintColor.active, in: Capsule())
+            .frame(minHeight: FlintMetrics.Size.touch)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "Showing \(filter.title). Show all", table: "Inbox"))
+        .accessibilityIdentifier("inbox.filter.clear")
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Search and Compose at the bottom of the list, under the thumb.
+struct InboxBottomBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: FlintMetrics.Space.s3) {
+            Button { model.navigate(to: .search(nil)) } label: {
+                HStack(spacing: FlintMetrics.Space.s2) {
+                    FlintIconView(icon: .search, size: 18, color: FlintColor.fg3)
+                    Text("Search mail", tableName: "Inbox").flintText(.body, color: FlintColor.fg3).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, FlintMetrics.Space.s4)
+                .frame(minHeight: 48)
+                .background(FlintColor.active, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "Search", table: "Inbox"))
+            .accessibilityIdentifier("inbox.search")
+            Button { model.startCompose() } label: {
+                HStack(spacing: FlintMetrics.Space.s2) {
+                    FlintIconView(icon: .compose, size: 18, color: FlintColor.plane1)
+                    if !typeSize.isAccessibilitySize {
+                        Text("Compose", tableName: "Inbox").flintText(.bodyStrong, color: FlintColor.plane1).lineLimit(1).fixedSize()
+                    }
+                }
+                .padding(.horizontal, FlintMetrics.Space.s4)
+                .frame(minWidth: 48, minHeight: 48)
+                .background(FlintColor.fg, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "New message", table: "Inbox"))
+            .accessibilityIdentifier("inbox.compose")
         }
         .padding(.horizontal, FlintMetrics.Space.s4)
         .padding(.vertical, FlintMetrics.Space.s2)
+        .background(FlintColor.plane1.ignoresSafeArea(edges: .bottom))
     }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control) }
 }
 
-/// A date group label in the list: Geist Mono, upper case.
+/// The label above a group: Needs you, Today, Yesterday.
 struct InboxSectionHeader: View {
     let label: String
 
@@ -73,7 +102,7 @@ struct InboxSectionHeader: View {
         Text(label)
             .flintText(.label)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.top, FlintMetrics.Space.s3)
             .padding(.bottom, FlintMetrics.Space.s1)
             .background(FlintColor.plane1)
@@ -112,13 +141,13 @@ struct InboxFooter: View {
             Text(text).flintText(.body, color: FlintColor.fg3)
             if let action, let run {
                 Button(action: run) {
-                    Text(action).flintText(.bodyStrong, color: FlintColor.accent).frame(minHeight: FlintMetrics.Size.touch)
+                    Text(action).flintText(.bodyStrong, color: FlintColor.fg).frame(minHeight: FlintMetrics.Size.touch)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("inbox.footer.action")
             }
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .frame(minHeight: FlintMetrics.Size.touch)
     }
 }

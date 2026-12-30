@@ -10,13 +10,13 @@ struct SearchRoot: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: String(localized: "Search", table: "Search"), identifier: "search") { model.navigate(to: .dismiss) }
             if let viewModel {
                 content(viewModel)
             } else {
                 Spacer()
             }
         }
+        .padding(.top, FlintMetrics.Space.s3)
         .background(FlintColor.plane1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("search.root")
@@ -35,18 +35,21 @@ struct SearchRoot: View {
     private func content(_ vm: SearchViewModel) -> some View {
         @Bindable var vm = vm
         return VStack(spacing: 0) {
-            SearchField(text: $vm.text, focused: $focused) { model.recordSearch(vm.text) }
-                .padding(.horizontal, FlintMetrics.Space.s4)
-                .padding(.top, FlintMetrics.Space.s3)
-            SearchChips(text: vm.text) { vm.text = SearchText.toggling($0, in: vm.text) }
-                .padding(.vertical, FlintMetrics.Space.s1)
+            HStack(spacing: FlintMetrics.Space.s1) {
+                SearchField(text: $vm.text, focused: $focused) { model.recordSearch(vm.text) }
+                FlintIconButton(icon: .close, label: String(localized: "Close", table: "Shared"), identifier: "search.close") { model.navigate(to: .dismiss) }
+            }
+            .padding(.leading, FlintMetrics.Space.s4)
+            .padding(.trailing, FlintMetrics.Space.s2)
+            // While the field is empty the same filters are listed below, with what they do.
+            if !vm.isEmptyQuery { SearchChips(text: vm.text) { vm.text = SearchText.toggling($0, in: vm.text) } }
             if let error = vm.error { ErrorBanner(error: error, identifier: "search.error") }
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(vm.suggestions) { suggestion in
                         SearchLine(
                             icon: suggestion.kind == .person ? .user : .search, title: suggestion.title, detail: suggestion.detail,
-                            monoTitle: suggestion.kind != .person, identifier: "search.suggestion.\(suggestion.title)"
+                            identifier: "search.suggestion.\(suggestion.title)"
                         ) { vm.text = suggestion.replacement }
                     }
                     if vm.isEmptyQuery {

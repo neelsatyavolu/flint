@@ -42,14 +42,13 @@ struct InboxMoveSheet: View {
                     ForEach(folders) { folder in
                         Button { choose(folder) } label: {
                             HStack(spacing: FlintMetrics.Space.s3) {
-                                FlintIconView(icon: .folder, size: 16, color: FlintColor.fg3)
+                                FlintIconView(icon: .folder, size: 20, color: FlintColor.fg3)
                                 Text(folder.name).flintText(.body)
                                 Spacer()
                             }
-                            .padding(.horizontal, FlintMetrics.Space.s4)
-                            .frame(minHeight: FlintMetrics.Size.touch)
+                            .padding(.horizontal, FlintMetrics.Size.gutter)
+                            .frame(minHeight: 48)
                             .contentShape(Rectangle())
-                            .overlay(alignment: .bottom) { FlintHairline() }
                         }
                         .buttonStyle(FlintPressStyle(radius: 0))
                         .accessibilityIdentifier("inbox.move.folder.\(folder.id)")

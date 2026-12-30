@@ -21,14 +21,14 @@ struct ComposerEditor: View {
                 .accessibilityIdentifier("composer.body.lockedNote")
             Button { viewModel.editBodyAsPlainText() } label: {
                 Text("Edit as plain text", tableName: "Composer")
-                    .flintText(.label, color: FlintColor.accent)
+                    .flintText(.label, color: FlintColor.fg)
                     .frame(minHeight: FlintMetrics.Size.touch)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("composer.body.unlock")
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.top, FlintMetrics.Space.s2)
     }
 
@@ -40,7 +40,8 @@ struct ComposerEditor: View {
             .tint(FlintColor.accent)
             .scrollContentBackground(.hidden)
             .scrollDisabled(true)
-            .padding(.horizontal, FlintMetrics.Space.s3)
+            .padding(.horizontal, FlintMetrics.Size.gutter - 5)
+            .padding(.top, FlintMetrics.Space.s2)
             .frame(minHeight: sizeClass == .regular ? 280 : 200)
             .onChange(of: viewModel.body) { _, _ in viewModel.bodyChanged() }
             .accessibilityLabel(String(localized: "Message", table: "Composer"))
@@ -81,7 +82,7 @@ struct ComposerSignatureBlock: View {
                         .accessibilityIdentifier("composer.signature")
                 }
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.bottom, FlintMetrics.Space.s3)
         }
     }
@@ -100,7 +101,7 @@ struct ComposerQuoted: View {
                         .flintText(.label, color: FlintColor.fg2)
                         .padding(.horizontal, FlintMetrics.Space.s3)
                         .frame(minHeight: 32)
-                        .background(FlintColor.active, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+                        .background(FlintColor.active, in: Capsule())
                         .frame(minHeight: FlintMetrics.Size.touch)
                         .contentShape(Rectangle())
                 }
@@ -113,7 +114,7 @@ struct ComposerQuoted: View {
                         .accessibilityIdentifier("composer.quoted")
                 }
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.bottom, FlintMetrics.Space.s6)
         }
     }
@@ -126,9 +127,10 @@ struct ComposerQuoted: View {
     }
 }
 
-/// Bold, italic, link and bullets on the left; read receipt and discard on the right. Sits above the keyboard.
+/// Bold, italic, link and bullets on the left; templates, read receipt, reminder and discard on the right. Sits above the keyboard.
 struct ComposerFormatBar: View {
     @Bindable var viewModel: ComposerViewModel
+    let onReminder: () -> Void
     @State private var showLink = false
     @State private var linkText = ""
 
@@ -140,20 +142,25 @@ struct ComposerFormatBar: View {
             toggleButton("I", label: String(localized: "Italic", table: "Composer"), id: "composer.format.italic", active: isActive(.italic), italic: true) {
                 RichTextFormatting.toggle(.italic, text: &viewModel.body, selection: &viewModel.selection)
             }
-            toggleButton("Link", label: String(localized: "Link", table: "Composer"), id: "composer.format.link", active: currentLink != nil, wide: true) {
+            toggleButton(icon: .link, label: String(localized: "Link", table: "Composer"), id: "composer.format.link", active: currentLink != nil) {
                 linkText = currentLink?.absoluteString ?? ""
                 showLink = true
             }
-            toggleButton("List", label: String(localized: "Bulleted list", table: "Composer"), id: "composer.format.list", active: false, wide: true) {
+            toggleButton(icon: .list, label: String(localized: "Bulleted list", table: "Composer"), id: "composer.format.list", active: false) {
                 RichTextFormatting.toggleBullets(text: &viewModel.body, selection: &viewModel.selection)
             }
             Spacer(minLength: 0)
             templatesMenu
             FlintIconButton(
                 icon: .eye, label: String(localized: "Read receipt", table: "Composer"),
-                color: viewModel.fields.track ? FlintColor.accent : FlintColor.fg2, identifier: "composer.receipt"
+                color: viewModel.fields.track ? FlintColor.fg : FlintColor.fg3, identifier: "composer.receipt"
             ) { viewModel.toggleTrack() }
             .accessibilityValue(viewModel.fields.track ? String(localized: "On", table: "Composer") : String(localized: "Off", table: "Composer"))
+            .background(viewModel.fields.track ? FlintColor.active : .clear, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+            FlintIconButton(
+                icon: .bell, label: viewModel.fields.remindAt == nil ? String(localized: "Remind me if no reply", table: "Scheduling") : String(localized: "Reminder set", table: "Scheduling"),
+                color: viewModel.fields.remindAt == nil ? FlintColor.fg3 : FlintColor.fg, identifier: "composer.reminder", action: onReminder)
+            .background(viewModel.fields.remindAt == nil ? .clear : FlintColor.active, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
             FlintIconButton(
                 icon: .trash, label: String(localized: "Discard draft", table: "Composer"), identifier: "composer.discard"
             ) { viewModel.confirmDiscard = true }
@@ -185,7 +192,7 @@ struct ComposerFormatBar: View {
                 }
             }
         } label: {
-            FlintIconView(icon: .fileText, size: 18, color: FlintColor.fg2)
+            FlintIconView(icon: .fileText, size: 20, color: FlintColor.fg2)
                 .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
                 .contentShape(Rectangle())
         }
@@ -212,20 +219,22 @@ struct ComposerFormatBar: View {
     }
 
     private func toggleButton(
-        _ title: String, label: String, id: String, active: Bool, bold: Bool = false, italic: Bool = false, wide: Bool = false,
+        _ title: String = "", icon: FlintIcon? = nil, label: String, id: String, active: Bool, bold: Bool = false, italic: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title)
-                .flintText(.label, color: active ? FlintColor.accent : FlintColor.fg2)
-                .textCase(nil)
-                .fontWeight(bold ? .bold : nil)
-                .italic(italic)
-                .lineLimit(1)
-                .padding(.horizontal, wide ? FlintMetrics.Space.s2 : 0)
-                .frame(minWidth: wide ? 52 : FlintMetrics.Size.touch, minHeight: FlintMetrics.Size.touch)
-                .background(active ? FlintColor.accentSoft : .clear, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
-                .contentShape(Rectangle())
+            Group {
+                if let icon {
+                    FlintIconView(icon: icon, size: 20, color: active ? FlintColor.fg : FlintColor.fg2)
+                } else {
+                    Text(title).flintText(.sender, color: active ? FlintColor.fg : FlintColor.fg2)
+                        .fontWeight(bold ? .bold : .medium)
+                        .italic(italic)
+                }
+            }
+            .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
+            .background(active ? FlintColor.active : .clear, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+            .contentShape(Rectangle())
         }
         .buttonStyle(FlintPressStyle())
         .disabled(viewModel.isBodyLocked)

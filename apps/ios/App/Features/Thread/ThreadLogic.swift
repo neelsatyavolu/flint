@@ -3,6 +3,13 @@ import Foundation
 
 /// Pure rules for the reader, ported from the desktop `Reader`, `MessageItem` and `state/compose`.
 enum ThreadLogic {
+    /// How many of the oldest messages hide behind "Show N earlier messages": the folded ones at the top, when there are three
+    /// or more of them.
+    static func foldedCount(_ ids: [MessageRowID], expanded: Set<MessageRowID>) -> Int {
+        let count = ids.prefix { !expanded.contains($0) }.count
+        return count >= 3 ? count : 0
+    }
+
     /// The message a reply should answer: the newest one that is not from the user, else the newest.
     static func replyTarget(_ messages: [MessageView]) -> MessageView? {
         messages.last { !$0.isFromMe } ?? messages.last

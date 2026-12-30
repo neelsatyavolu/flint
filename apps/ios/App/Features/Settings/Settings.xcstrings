@@ -56,13 +56,13 @@
         }
       }
     },
-    "1 line": {
+    "After the subject": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 line"
+            "value": "After the subject"
           }
         }
       }
@@ -78,13 +78,13 @@
         }
       }
     },
-    "2 lines": {
+    "On its own line": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "2 lines"
+            "value": "On its own line"
           }
         }
       }
@@ -870,13 +870,13 @@
         }
       }
     },
-    "Graphite is dark, Paper is light. System follows your %@.": {
+    "System follows your %@.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Graphite is dark, Paper is light. System follows your %@."
+            "value": "System follows your %@."
           }
         }
       }
@@ -1112,13 +1112,13 @@
         }
       }
     },
-    "Mail in Graphite": {
+    "Mail in dark theme": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mail in Graphite"
+            "value": "Mail in dark theme"
           }
         }
       }
@@ -1673,13 +1673,13 @@
         }
       }
     },
-    "Preview lines": {
+    "Message preview": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preview lines"
+            "value": "Message preview"
           }
         }
       }

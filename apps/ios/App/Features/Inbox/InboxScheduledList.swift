@@ -30,12 +30,12 @@ struct InboxScheduledList: View {
         let who = FlintFormat.participants(send.to)
         let time = SnoozePresets().formatTime(Date(timeIntervalSince1970: Double(send.sendAt) / 1000), now: Date())
         return HStack(alignment: .top, spacing: FlintMetrics.Space.s3) {
-            FlintAvatar(address: send.to.first?.address ?? "", name: send.to.first?.name ?? "", size: .s32)
-            VStack(alignment: .leading, spacing: 0) {
+            FlintAvatar(address: send.to.first?.address ?? "", name: send.to.first?.name ?? "", size: .s40)
+            VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: FlintMetrics.Space.s2) {
-                    Text(who.isEmpty ? String(localized: "(no recipient)", table: "Inbox") : who).flintText(.bodyMedium).lineLimit(1)
+                    Text(who.isEmpty ? String(localized: "(no recipient)", table: "Inbox") : who).flintText(.senderRead).lineLimit(1)
                     Spacer(minLength: FlintMetrics.Space.s2)
-                    FlintIconView(icon: .clock, size: 12, color: FlintColor.fg3)
+                    FlintIconView(icon: .clock, size: 13, color: FlintColor.fg3)
                     Text(time).flintText(.data, color: FlintColor.fg3).lineLimit(1)
                 }
                 Text(send.subject.isEmpty ? String(localized: "(no subject)", table: "Inbox") : send.subject)
@@ -46,9 +46,8 @@ struct InboxScheduledList: View {
             }
         }
         .padding(.vertical, FlintMetrics.Space.s3)
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .frame(maxWidth: .infinity, minHeight: FlintMetrics.Size.rowComfortable, alignment: .topLeading)
-        .overlay(alignment: .bottom) { FlintHairline() }
         .accessibilityElement(children: .combine)
     }
 }

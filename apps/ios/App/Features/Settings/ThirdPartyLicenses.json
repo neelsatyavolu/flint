@@ -52,14 +52,6 @@
    "notice": ""
   },
   {
-   "name": "Newsreader",
-   "version": "",
-   "license": "SIL Open Font License 1.1",
-   "copyright": "2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader)",
-   "textId": "ofl-1.1-4842460b",
-   "notice": ""
-  },
-  {
    "name": "swift-algorithms",
    "version": "1.2.1",
    "license": "Apache License 2.0",

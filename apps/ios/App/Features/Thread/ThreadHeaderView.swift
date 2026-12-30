@@ -9,7 +9,7 @@ struct ThreadHeaderView: View {
     let onUnsubscribe: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FlintMetrics.Space.s3) {
+        VStack(alignment: .leading, spacing: FlintMetrics.Space.s2) {
             Text(detail.subject.isEmpty ? String(localized: "(no subject)", table: "Thread") : detail.subject)
                 .flintText(.subject).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -17,7 +17,8 @@ struct ThreadHeaderView: View {
                 .accessibilityIdentifier("thread.subject")
             if hasChips { chips }
         }
-        .padding(.horizontal, FlintMetrics.Space.s1)
+        .padding(.top, FlintMetrics.Space.s2)
+        .padding(.bottom, FlintMetrics.Space.s3)
     }
 
     private var snoozed: Bool { (detail.snoozedUntil ?? 0) > Int(Date().timeIntervalSince1970 * 1000) }
@@ -43,7 +44,7 @@ struct ThreadHeaderView: View {
     }
 }
 
-/// A small mono label with a hairline outline, like the desktop `Badge`.
+/// A small filled label under the subject. The one you can press has an outline instead.
 struct ThreadChip: View {
     let text: String
     var icon: FlintIcon?
@@ -54,16 +55,17 @@ struct ThreadChip: View {
 
     var body: some View {
         HStack(spacing: FlintMetrics.Space.s1) {
-            if let icon { FlintIconView(icon: icon, size: 11, color: accent ? FlintColor.accent : FlintColor.fg3) }
+            if let icon { FlintIconView(icon: icon, size: 13, color: accent ? FlintColor.warn : FlintColor.fg2) }
             if let dot {
                 let tint = AvatarTint.color(for: dot, dark: scheme == .dark)
                 Circle().fill(Color(red: tint.r, green: tint.g, blue: tint.b)).frame(width: 8, height: 8)
             }
-            Text(text).flintText(.label, color: accent ? FlintColor.accent : (tappable ? FlintColor.fg2 : FlintColor.fg3)).lineLimit(1)
+            Text(text).flintText(.label, color: accent ? FlintColor.warn : (tappable ? FlintColor.fg : FlintColor.fg2)).lineLimit(1)
         }
-        .padding(.horizontal, FlintMetrics.Space.s2)
-        .frame(minHeight: tappable ? FlintMetrics.Size.touch - 12 : 24)
-        .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(FlintColor.line, lineWidth: 1))
+        .padding(.horizontal, 10)
+        .frame(minHeight: tappable ? 32 : 28)
+        .background(tappable ? .clear : FlintColor.hover, in: Capsule())
+        .overlay { if tappable { Capsule().stroke(FlintColor.lineStrong, lineWidth: 1) } }
         .contentShape(Rectangle())
     }
 }
@@ -79,21 +81,25 @@ struct FlowRow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let result = arrange(width: bounds.width, subviews: subviews)
         for (index, origin) in result.origins.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: ProposedViewSize(result.sizes[index]))
         }
     }
 
-    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint]) {
+    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint], sizes: [CGSize]) {
         var origins: [CGPoint] = []
+        var sizes: [CGSize] = []
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            // A child wider than the row is cut to it. Otherwise large text would push the whole page off the screen.
+            let ideal = view.sizeThatFits(.unspecified)
+            let size = ideal.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : ideal
+            sizes.append(size)
             if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
             origins.append(CGPoint(x: x, y: y))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
             maxX = max(maxX, x - spacing)
         }
-        return (CGSize(width: maxX, height: y + rowHeight), origins)
+        return (CGSize(width: maxX, height: y + rowHeight), origins, sizes)
     }
 }

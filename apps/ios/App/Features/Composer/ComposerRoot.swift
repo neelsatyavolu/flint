@@ -40,7 +40,6 @@ struct ComposerScreen: View {
     @State private var showCamera = false
     @State private var photoItems: [PhotosPickerItem] = []
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     init(model: AppModel, request: ComposeRequest) {
         self.request = request
@@ -54,7 +53,7 @@ struct ComposerScreen: View {
             switch vm.phase {
             case .loading: ComposerLoading()
             case .failed(let message): ComposerFailed(message: message) { viewModel.discardUnopened() }
-            case .ready: ComposerForm(viewModel: viewModel)
+            case .ready: ComposerForm(viewModel: viewModel, onReminder: { showReminder = true })
             }
         }
         .background(FlintColor.plane1)
@@ -96,10 +95,9 @@ struct ComposerScreen: View {
 
     // MARK: Header
 
-    /// At accessibility sizes and on narrow screens (attach, reminder, send later and Send no longer fit beside the title) the
-    /// actions move to their own line under the title, so the title is not cut to "New…".
+    /// At accessibility sizes the actions move to their own line under the title, so the title is not cut to "New…".
     @ViewBuilder private var header: some View {
-        let stacked = typeSize.isAccessibilitySize || sizeClass == .compact
+        let stacked = typeSize.isAccessibilitySize
         VStack(spacing: 0) {
             FlintBar(
                 title: viewModel.title, subtitle: saveText,
@@ -116,7 +114,6 @@ struct ComposerScreen: View {
                 }
                 .padding(.horizontal, FlintMetrics.Space.s2)
                 .background(FlintColor.plane1)
-                .overlay(alignment: .bottom) { FlintHairline() }
             }
         }
         .padding(.top, FlintMetrics.Space.s2)
@@ -136,16 +133,12 @@ struct ComposerScreen: View {
                         .accessibilityIdentifier("composer.attach.camera")
                 }
             } label: {
-                FlintIconView(icon: .paperclip, size: 18)
+                FlintIconView(icon: .paperclip, size: 20)
                     .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(String(localized: "Attach", table: "Composer"))
             .accessibilityIdentifier("composer.attach")
-            FlintIconButton(
-                icon: .bell, label: viewModel.fields.remindAt == nil ? String(localized: "Remind me if no reply", table: "Scheduling") : String(localized: "Reminder set", table: "Scheduling"),
-                color: viewModel.fields.remindAt == nil ? FlintColor.fg2 : FlintColor.accent, identifier: "composer.reminder",
-                action: { showReminder = true })
             FlintIconButton(
                 icon: .clock, label: String(localized: "Send later", table: "Composer"), identifier: "composer.schedule",
                 action: { showSchedule = true })
@@ -153,10 +146,10 @@ struct ComposerScreen: View {
             Button { Task { await viewModel.requestSend() } } label: {
                 Text("Send", tableName: "Composer")
             }
-            .buttonStyle(FlintButtonStyle(kind: .primary))
+            .buttonStyle(FlintButtonStyle(kind: .send))
             .disabled(viewModel.isSending)
             .keyboardShortcut(.return, modifiers: .command)
-            .padding(.leading, FlintMetrics.Space.s1)
+            .padding(.horizontal, FlintMetrics.Space.s1)
             .accessibilityIdentifier("composer.send")
         }
     }

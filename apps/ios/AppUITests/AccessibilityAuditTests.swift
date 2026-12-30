@@ -35,15 +35,25 @@ final class AccessibilityAuditTests: XCTestCase {
         // Each bundle row is one accessibility element whose two lines are reported again with no element (measured: two per row),
         // so that many unplaced clipping issues are explained and any further one fails.
         var unplacedBudget = id == "inbox.root" ? 2 * app.descendants(matching: .any).matching(identifier: "inbox.bundle.summary").count : 0
+        // At AX sizes the last row is cut by the bar under the list, and its text is reported once as clipped and once as low
+        // contrast, with no element (measured: both go when no row reaches the bar).
+        var cutRowBudget: [XCUIAccessibilityAuditType] = id == "inbox.root" && textSize != nil ? [.textClipped, .contrast] : []
         try app.performAccessibilityAudit(for: checksClipping ? XCUIAccessibilityAuditType.all : XCUIAccessibilityAuditType.all.subtracting(.textClipped)) { issue in
             // The keyboard may have come or gone since the screen settled, so read it again for each issue.
             let liveKeyboard = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame : keyboard
             var skip = Self.isExpected(issue, keyboard: liveKeyboard) || Self.isOutside(issue, screen: screen)
-            // iPad at AX sizes: the sidebar slides over the list, and the codes strip's "N min left" under it is still read, at the
+            // iPad: the sidebar slides over the list, and the codes strip's texts under it are still read, at the
             // sidebar's pixels (measured: only there, and `accessibilityHidden` on the list does not remove it from the audit).
-            if id == "sidebar.root", issue.auditType == .contrast, issue.element?.label.hasSuffix("min left") == true { skip = true }
+            if id == "sidebar.root", issue.auditType == .contrast, let label = issue.element?.label,
+               label.hasSuffix("min left") || label == "Pocket" { skip = true }
+            // A row cut by the bottom of the screen is measured on the pixels that show.
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > app.frame.maxY { skip = true }
             if !skip, Self.isUnplacedClipping(issue), unplacedBudget > 0 {
                 unplacedBudget -= 1
+                skip = true
+            }
+            if !skip, issue.element == nil, let at = cutRowBudget.firstIndex(of: issue.auditType) {
+                cutRowBudget.remove(at: at)
                 skip = true
             }
             let element = issue.element
@@ -106,7 +116,7 @@ final class AccessibilityAuditTests: XCTestCase {
     private static func isAvatar(_ element: XCUIElement) -> Bool {
         let frame = element.frame
         let label = element.label
-        return [16, 24, 32].contains(frame.width.rounded()) && abs(frame.width - frame.height) < 1
+        return [16, 24, 32, 40].contains(frame.width.rounded()) && abs(frame.width - frame.height) < 1
             && (1...2).contains(label.count) && label == label.uppercased()
     }
 

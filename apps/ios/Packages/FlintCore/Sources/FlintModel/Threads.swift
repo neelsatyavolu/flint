@@ -62,6 +62,24 @@ public struct DraftRef: Hashable, Sendable {
     }
 }
 
+/// The newest message of a whole conversation, sent mail included. A list row shows only the messages of its own view, so this
+/// is what tells whether the user has answered.
+public struct NewestMessage: Hashable, Sendable {
+    public var from: Address
+    public var fromMe: Bool
+    public var answered: Bool
+    public var date: EpochMs
+    public var snippet: String
+
+    public init(from: Address, fromMe: Bool, answered: Bool, date: EpochMs, snippet: String) {
+        self.from = from
+        self.fromMe = fromMe
+        self.answered = answered
+        self.date = date
+        self.snippet = snippet
+    }
+}
+
 public struct ThreadListItem: Hashable, Sendable, Identifiable {
     public var id: ThreadID
     public var accountId: AccountID
@@ -83,12 +101,14 @@ public struct ThreadListItem: Hashable, Sendable, Identifiable {
     public var verificationCode: CodeBadge?
     /// Drafts view only.
     public var draft: DraftRef?
+    /// Inbox view only.
+    public var newest: NewestMessage?
 
     public init(
         id: ThreadID, accountId: AccountID, subject: String, snippet: String, participants: [Address], lastDate: EpochMs,
         messageCount: Int, unreadCount: Int, hasAttachments: Bool = false, pinned: Bool = false, muted: Bool = false,
         snoozedUntil: EpochMs? = nil, category: MailCategory = .people, hasDraft: Bool = false, receipt: ReceiptSummary? = nil,
-        verificationCode: CodeBadge? = nil, draft: DraftRef? = nil
+        verificationCode: CodeBadge? = nil, draft: DraftRef? = nil, newest: NewestMessage? = nil
     ) {
         self.id = id
         self.accountId = accountId
@@ -107,6 +127,7 @@ public struct ThreadListItem: Hashable, Sendable, Identifiable {
         self.receipt = receipt
         self.verificationCode = verificationCode
         self.draft = draft
+        self.newest = newest
     }
 }
 

@@ -37,11 +37,12 @@ final class InboxTests: XCTestCase {
         let app = ShellTests.launchSeeded()
         XCTAssertTrue(rows(app).firstMatch.waitForExistence(timeout: 25))
 
-        app.buttons["inbox.filter.unread"].tap()
+        app.buttons["inbox.more"].tap()
+        app.buttons["Unread"].tap()
         XCTAssertTrue(rows(app).firstMatch.waitForExistence(timeout: 10))
         // The list re-renders a moment after the tap, so wait for the bundle row to go instead of reading it at once.
         XCTAssertTrue(app.descendants(matching: .any)["inbox.bundle.notifications"].waitForNonExistence(timeout: 10))
-        app.buttons["inbox.filter.all"].tap()
+        app.buttons["inbox.filter.clear"].tap()
 
         app.buttons["inbox.more"].tap()
         app.buttons["inbox.select"].tap()

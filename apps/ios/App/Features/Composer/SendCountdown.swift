@@ -35,7 +35,7 @@ struct SendCountdownBar: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: reduceMotion ? 1 : nil, paused: false)) { context in
             GeometryReader { proxy in
-                FlintColor.accent
+                FlintColor.fg
                     .frame(width: proxy.size.width * countdown.fraction(at: context.date), alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

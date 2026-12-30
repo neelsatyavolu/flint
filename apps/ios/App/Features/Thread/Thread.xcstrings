@@ -1,6 +1,15 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Reply to %@" : {
+
+    },
+    "Reply to all" : {
+
+    },
+    "Show %lld earlier messages" : {
+
+    },
     "%@: can't tell" : {
 
     },

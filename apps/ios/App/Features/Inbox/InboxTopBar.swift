@@ -1,8 +1,8 @@
 import FlintModel
 import SwiftUI
 
-/// The list's bar: menu, title, search, compose and a menu. While selecting it shows the count and Select all; inside a bundle it
-/// has a back button.
+/// The list's bar: mailboxes, title and a menu with filters and selection. While selecting it shows the count and Select all;
+/// inside a bundle it has a back button.
 struct InboxTopBar: View {
     let viewModel: InboxViewModel
     let columns: Bool
@@ -19,7 +19,7 @@ struct InboxTopBar: View {
                 },
                 trailing: {
                     Button { viewModel.selectAll() } label: {
-                        Text("Select all", tableName: "Inbox").flintText(.bodyStrong, color: FlintColor.accent)
+                        Text("Select all", tableName: "Inbox").flintText(.bodyStrong, color: FlintColor.fg)
                             .frame(minHeight: FlintMetrics.Size.touch).padding(.horizontal, FlintMetrics.Space.s2)
                     }
                     .buttonStyle(FlintPressStyle())
@@ -33,29 +33,32 @@ struct InboxTopBar: View {
                         viewModel.category = nil
                     }
                 },
-                trailing: {})
+                trailing: { moreMenu })
         } else {
             FlintBar(
-                title: viewModel.title,
+                title: viewModel.title, prominent: true,
                 leading: {
                     FlintIconButton(icon: .menu, label: String(localized: "Mailboxes", table: "Inbox"), identifier: "inbox.menu") {
                         model.toggleSidebar(columns: columns)
                     }
                 },
                 trailing: {
-                    FlintIconButton(icon: .search, label: String(localized: "Search", table: "Inbox"), identifier: "inbox.search") {
-                        model.navigate(to: .search(nil))
-                    }
-                    FlintIconButton(icon: .compose, label: String(localized: "New message", table: "Inbox"), identifier: "inbox.compose") {
-                        model.startCompose()
-                    }
                     moreMenu
                 })
         }
     }
 
     private var moreMenu: some View {
-        Menu {
+        @Bindable var viewModel = viewModel
+        return Menu {
+            if InboxFilter.isAvailable(for: model.mailbox) {
+                Picker(selection: $viewModel.filter) {
+                    ForEach(InboxFilter.allCases) { option in
+                        Text(option.title).tag(option).accessibilityIdentifier("inbox.filter.\(option.rawValue)")
+                    }
+                } label: { Text("Show", tableName: "Inbox") }
+                Divider()
+            }
             if model.mailbox != .scheduled {
                 Button { viewModel.selectMode = true } label: { Text("Select", tableName: "Inbox") }
                     .accessibilityIdentifier("inbox.select")
@@ -63,7 +66,7 @@ struct InboxTopBar: View {
             Button { viewModel.picker = .swipeSettings } label: { Text("Swipe actions", tableName: "Inbox") }
                 .accessibilityIdentifier("inbox.swipeSettings")
         } label: {
-            FlintIconView(icon: .more, size: 18, color: FlintColor.fg2)
+            FlintIconView(icon: .more, size: 20, color: FlintColor.fg2)
                 .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
                 .contentShape(Rectangle())
         }

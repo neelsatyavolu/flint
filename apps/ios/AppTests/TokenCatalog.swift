@@ -22,7 +22,7 @@ enum TokenCatalog {
     static let cssNames: [String: String] = [
         "Plane0": "--plane-0", "Plane1": "--plane-1", "Plane2": "--plane-2", "Plane3": "--plane-3",
         "Fg": "--fg", "Fg2": "--fg-2", "Fg3": "--fg-3", "Fg4": "--fg-4",
-        "Hover": "--hover", "Active": "--active", "Line": "--line", "LineStrong": "--line-strong",
+        "Hover": "--hover", "Active": "--active", "Line": "--line", "LineStrong": "--line-strong", "Field": "--field",
         "Accent": "--accent", "AccentFg": "--accent-fg", "AccentSoft": "--accent-soft", "AccentRing": "--accent-ring",
         "Danger": "--danger", "Ok": "--ok", "Warn": "--warn", "AvatarFg": "--avatar-fg",
     ]

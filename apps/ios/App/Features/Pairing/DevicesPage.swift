@@ -21,7 +21,7 @@ struct DevicesPage: View {
             }
             Text(PairingText.pl("Google accounts show up as Sign in rows because a Google login can't be copied between apps. Passwords come only if you tick that box on your Mac."))
                 .flintText(.body, color: FlintColor.fg3)
-                .padding(.horizontal, FlintMetrics.Space.s4).padding(.top, FlintMetrics.Space.s3)
+                .padding(.horizontal, FlintMetrics.Size.gutter).padding(.top, FlintMetrics.Space.s3)
         }
         .sheet(isPresented: $showing) {
             PairingFlow(model: PairingModel(services: model.pairingServices)) { _ in showing = false }

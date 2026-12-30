@@ -7,10 +7,10 @@ enum InboxFixtures {
     static func item(
         _ id: Int, subject: String = "Subject", date: EpochMs = 0, unread: Int = 0, pinned: Bool = false, attachments: Bool = false,
         from: [Address] = [Address(name: "Ana Reyes", address: "ana@example.com")], snoozedUntil: EpochMs? = nil,
-        code: CodeBadge? = nil, draft: DraftRef? = nil
+        code: CodeBadge? = nil, draft: DraftRef? = nil, snippet: String = "snippet"
     ) -> ThreadListItem {
         ThreadListItem(
-            id: id, accountId: "a1", subject: subject, snippet: "snippet", participants: from, lastDate: date, messageCount: 1,
+            id: id, accountId: "a1", subject: subject, snippet: snippet, participants: from, lastDate: date, messageCount: 1,
             unreadCount: unread, hasAttachments: attachments, pinned: pinned, snoozedUntil: snoozedUntil, verificationCode: code,
             draft: draft)
     }
@@ -69,13 +69,67 @@ struct InboxGroupingTests {
             InboxFixtures.item(3, date: ms(-86_400)), InboxFixtures.item(4, date: ms(-86_400 * 60)),
         ]
         let sections = InboxGrouping.sections(items, time: time, now: now)
-        #expect(sections.map(\.label) == ["TODAY", "YESTERDAY", time.dateGroupLabel(items[3].lastDate, now: now)])
+        #expect(sections.map(\.label) == ["Today", "Yesterday", time.dateGroupLabel(items[3].lastDate, now: now)])
         #expect(sections.map { $0.items.map(\.id) } == [[1, 2], [3], [4]])
     }
 
     @Test("empty list has no sections")
     func empty() {
         #expect(InboxGrouping.sections([]).isEmpty)
+    }
+}
+
+@Suite("Needs you")
+struct InboxNeedsYouTests {
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    private func ms(_ offset: TimeInterval) -> EpochMs { EpochMs((now.timeIntervalSince1970 + offset) * 1000) }
+    private func ask(
+        _ id: Int, ago: TimeInterval = 60, from: String = "ana@example.com", fromMe: Bool = false, answered: Bool = false,
+        text: String = "Can you send the file?"
+    ) -> ThreadListItem {
+        var item = InboxFixtures.item(id, date: ms(-ago), snippet: "Can you send the file?")
+        item.newest = NewestMessage(from: Address(name: "Ana", address: from), fromMe: fromMe, answered: answered, date: ms(-ago), snippet: text)
+        return item
+    }
+
+    @Test("picks people waiting on an answer and nothing else")
+    func picks() {
+        let items = [
+            ask(1), ask(2, text: "Thanks, all done."), ask(3, fromMe: true), ask(4, ago: 86_400 * 20), ask(5, from: "no-reply@shop.example"),
+            ask(6, answered: true),
+        ]
+        #expect(InboxNeedsYou.pick(items, now: now) == [1])
+    }
+
+    @Test("never more than five, newest first, and only among the first forty rows")
+    func limits() {
+        #expect(InboxNeedsYou.pick((1...8).map { ask($0, ago: TimeInterval($0 * 60)) }, now: now) == [1, 2, 3, 4, 5])
+        let far = (1...40).map { InboxFixtures.item($0, date: ms(-60)) } + [ask(41)]
+        #expect(InboxNeedsYou.pick(far, now: now).isEmpty)
+    }
+
+    @Test("a lifted conversation shows once, in the first section")
+    func liftedOnce() {
+        let items = [InboxFixtures.item(1, date: ms(-60)), ask(2)]
+        let sections = InboxGrouping.sections(items, needsYou: [2], time: InboxFixtures.utc, now: now)
+        #expect(sections.map { $0.items.map(\.id) } == [[2], [1]])
+        #expect(sections.first?.label == "Needs you")
+    }
+
+    @Test("a date group keeps its identity when Needs you appears")
+    func stableGroups() {
+        let items = [InboxFixtures.item(1, date: ms(-60)), ask(2)]
+        let before = InboxGrouping.sections(items, time: InboxFixtures.utc, now: now)
+        let after = InboxGrouping.sections(items, needsYou: [2], time: InboxFixtures.utc, now: now)
+        #expect(before.last?.id == after.last?.id)
+    }
+
+    @Test("a bundle sits where its newest mail falls")
+    func bundlePlace() {
+        let items = [InboxFixtures.item(1, date: ms(-60)), InboxFixtures.item(2, date: ms(-180))]
+        let bundle = InboxBundle(category: .notifications, unreadCount: 1, totalCount: 3, lastDate: ms(-120), latest: [])
+        let entries = InboxGrouping.sections(items, bundles: [bundle], time: InboxFixtures.utc, now: now).flatMap(\.entries)
+        #expect(entries.map(\.id) == ["t1", "bnotifications", "t2"])
     }
 }
 

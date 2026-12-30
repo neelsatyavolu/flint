@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// Opaque top bar that replaces the system navigation bar, which iOS 26 draws as Liquid Glass (DESIGN.md
-/// forbids glass, blur and shadows). A plane fill reaching under the status bar, a title left-aligned, a hairline
-/// below. Screens hide the system bar with `.toolbar(.hidden, for: .navigationBar)`.
+/// forbids glass and blur). A plane fill reaching under the status bar and a title left-aligned, with no line under it.
+/// `prominent` is the title of a top-level list. Screens hide the system bar with `.toolbar(.hidden, for: .navigationBar)`.
 struct FlintBar<Leading: View, Trailing: View>: View {
     let title: String
     var subtitle: String?
     var plane: Color = FlintColor.plane1
+    var prominent = false
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
@@ -15,23 +16,23 @@ struct FlintBar<Leading: View, Trailing: View>: View {
             leading
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .flintText(.title)
-                    .lineLimit(1)
+                    .flintText(prominent ? .pane : .title)
+                    .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle)
-                        .flintText(.body, color: FlintColor.fg3)
+                        .flintText(.data, color: FlintColor.fg3)
                         .lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, FlintMetrics.Space.s2)
+            // With nothing before it the title lines up with the content below.
+            .padding(.leading, Leading.self == EmptyView.self ? FlintMetrics.Space.s3 : FlintMetrics.Space.s2)
             trailing
         }
         .padding(.horizontal, FlintMetrics.Space.s2)
         .frame(minHeight: FlintMetrics.Size.bar)
         .background(plane.ignoresSafeArea(edges: .top))
-        .overlay(alignment: .bottom) { FlintHairline() }
     }
 }
 
@@ -57,7 +58,7 @@ struct FlintHairline: View {
     }
 }
 
-/// Icon-only button: 18 pt glyph in a 44 pt touch target, `--fg-2`, a flat `--active` fill while pressed.
+/// Icon-only button: 20 pt glyph in a 44 pt touch target, `--fg-2`, a flat `--active` fill while pressed.
 struct FlintIconButton: View {
     let icon: FlintIcon
     let label: String
@@ -67,7 +68,7 @@ struct FlintIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            FlintIconView(icon: icon, size: 18, color: color)
+            FlintIconView(icon: icon, size: 20, color: color)
                 .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
                 .contentShape(Rectangle())
         }

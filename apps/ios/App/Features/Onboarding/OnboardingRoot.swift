@@ -22,7 +22,7 @@ private struct OnboardingContent: View {
                     stepView
                 }
                 .frame(maxWidth: 520, alignment: .leading)
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .padding(.vertical, FlintMetrics.Space.s6)
                 .frame(maxWidth: .infinity)
             }

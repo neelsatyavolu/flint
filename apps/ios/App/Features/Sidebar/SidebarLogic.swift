@@ -40,18 +40,31 @@ enum SyncLine: Equatable, Sendable {
 
 /// Pure decisions behind the sidebar, so they can be tested without a view.
 enum SidebarLogic {
-    /// The lists above the folders, in the desktop's order.
+    /// The lists that are always visible, in the desktop's order.
     static func lists(counts: SidebarCounts) -> [SidebarList] {
         [
             SidebarList(selection: .unifiedInbox, icon: .inbox, count: counts.inbox),
             SidebarList(selection: .pinned, icon: .pin, count: counts.pinned),
+            SidebarList(selection: .snoozed, icon: .clock, count: counts.snoozed),
             SidebarList(selection: .drafts, icon: .fileText, count: counts.drafts),
             SidebarList(selection: .sent, icon: .send, count: 0),
+        ]
+    }
+
+    /// The lists under More.
+    static func moreLists(counts: SidebarCounts) -> [SidebarList] {
+        [
             SidebarList(selection: .scheduled, icon: .calendar, count: counts.scheduled),
-            SidebarList(selection: .snoozed, icon: .clock, count: counts.snoozed),
+            SidebarList(selection: .archive, icon: .archive, count: 0),
             SidebarList(selection: .trash, icon: .trash, count: 0),
             SidebarList(selection: .spam, icon: .shield, count: counts.spam),
         ]
+    }
+
+    /// True when the open mailbox has its row under More, so More starts open.
+    static func isUnderMore(_ mailbox: MailboxSelection) -> Bool {
+        if case .folder = mailbox { return true }
+        return moreLists(counts: SidebarCounts()).contains { $0.selection == mailbox }
     }
 
     static let maxRecents = 5

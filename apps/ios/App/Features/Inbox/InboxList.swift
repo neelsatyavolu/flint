@@ -2,8 +2,8 @@ import FlintModel
 import SwiftUI
 import UIKit
 
-/// The conversation list: bundles, then rows grouped under date labels, with swipe actions, a context menu, pull to refresh and
-/// paging. A `List` because swipe actions only exist there; every default look is switched off.
+/// The conversation list: who needs an answer, then rows and bundles grouped under date labels, with swipe actions, a context
+/// menu, pull to refresh and paging. A `List` because swipe actions only exist there; every default look is switched off.
 struct InboxList: View {
     let viewModel: InboxViewModel
     var onTriage: (BundleTriage.Kind, InboxBundle) -> Void = { _, _ in }
@@ -13,21 +13,14 @@ struct InboxList: View {
 
     var body: some View {
         List {
-            ForEach(viewModel.visibleBundles, id: \.category) { bundle in
-                InboxBundleRow(bundle: bundle, compact: compact) { viewModel.open(bundle) }
-                    .plainRow()
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        if bundle.unreadCount > 0 { bundleButton(.read, bundle) }
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { bundleButton(.archive, bundle) }
-            }
             ForEach(viewModel.sections) { section in
-                Section {
-                    ForEach(section.items) { item in row(item) }
-                } header: {
-                    InboxSectionHeader(label: section.label).plainRow()
+                InboxSectionHeader(label: section.label).plainRow()
+                ForEach(section.entries) { entry in
+                    switch entry {
+                    case .thread(let item): row(item)
+                    case .bundle(let bundle): bundleRow(bundle)
+                    }
                 }
-                .listSectionSeparator(.hidden)
             }
             InboxFooter(
                 hasMore: viewModel.hasMore, olderOnServer: viewModel.olderOnServer, loadingOlder: viewModel.loadingOlder,
@@ -38,13 +31,22 @@ struct InboxList: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 1)
-        .environment(\.defaultMinListHeaderHeight, 1)
         .background(FlintColor.plane1)
+        .flintSpring(value: viewModel.items.map(\.id))
         .refreshable { await viewModel.refresh() }
         .accessibilityIdentifier("inbox.list")
     }
 
     // MARK: Rows
+
+    private func bundleRow(_ bundle: InboxBundle) -> some View {
+        InboxBundleRow(bundle: bundle, compact: compact) { viewModel.open(bundle) }
+            .plainRow()
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if bundle.unreadCount > 0 { bundleButton(.read, bundle) }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) { bundleButton(.archive, bundle) }
+    }
 
     private func row(_ item: ThreadListItem) -> some View {
         InboxRow(
@@ -89,7 +91,7 @@ struct InboxList: View {
                 Image((isRead ? FlintIcon.mailOpen : FlintIcon.archive).rawValue).renderingMode(.template)
             }
         }
-        .tint(FlintColor.accent)
+        .tint(FlintColor.ok)
         .accessibilityIdentifier("inbox.bundle.\(isRead ? "read" : "archive").\(bundle.category.rawValue)")
     }
 
@@ -107,7 +109,7 @@ private extension InboxOp {
         case .trash, .deleteDraft: FlintColor.danger
         case .snooze, .unsnooze: FlintColor.warn
         case .pin, .move: FlintColor.fg4
-        case .archive, .moveToInbox, .read: FlintColor.accent
+        case .archive, .moveToInbox, .read: FlintColor.ok
         }
     }
 }

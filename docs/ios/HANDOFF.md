@@ -360,3 +360,7 @@ Requests for the shell and other owners (file | change | why):
 - Checked on the merged tree: `scripts/verify.sh --ui` (swift test 782 tests, iPhone build, FlintTests, FlintUITests on iPhone and iPad, `verify: OK`), `FLINT_INTEGRATION=1 swift test` (782 tests, GreenMail suites included), `e2e-greenmail.sh`, `pairing-e2e.sh`, desktop `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`.
 - Flake: desktop `packages/core` `history.test.ts` ("search results mix local and server mail...", 3 tests) failed once while the Mac was also building iOS; passes alone and in a second full run.
 - Still open: the iPad sidebar overlay leaving the covered codes strip readable by VoiceOver (shell owner); interactive checks of Quick Look and Google sign-in through FlintLazyWeb; App Store export with the embedded FlintLazyWeb.framework; the signed `.ipa` (O4); real-device checks (O5). Not pushed, nothing uploaded.
+
+## Quiet redesign (branch design/ios-quiet)
+
+- Contract change in `FlintModel/Threads.swift`: `ThreadListItem.newest: NewestMessage?`, additive and defaulted, filled for the inbox view only. "Needs you" needs it because a list row does not see replies filed in Sent.

@@ -52,9 +52,11 @@ enum FlintIcon: String, CaseIterable, Sendable {
     case image = "Image"
     case download = "Download"
     case arrowLeft = "ArrowLeft"
+    case link = "Link"
+    case list = "List"
 }
 
-/// A Lucide glyph at a fixed size. 16 in lists and nav, 18 in toolbars. `--fg-2` unless told otherwise.
+/// A Lucide glyph at a fixed size. 16 in lists and nav, 20 in toolbars. `--fg-2` unless told otherwise.
 struct FlintIconView: View {
     let icon: FlintIcon
     var size: CGFloat = 16

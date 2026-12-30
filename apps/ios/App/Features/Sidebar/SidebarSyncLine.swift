@@ -53,12 +53,11 @@ struct SidebarSyncLine: View {
     private func status(_ text: String, identifier: String, icon: FlintIcon? = nil) -> some View {
         HStack(spacing: FlintMetrics.Space.s2) {
             if let icon { FlintIconView(icon: icon, size: 12, color: FlintColor.fg3) }
-            Text(text).flintText(.data, color: FlintColor.fg3).lineLimit(1)
+            Text(text).flintText(.data, color: FlintColor.fg3)
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
-        .padding(.vertical, FlintMetrics.Space.s2)
+        .padding(.vertical, FlintMetrics.Space.s1)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { FlintHairline() }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }

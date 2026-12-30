@@ -199,12 +199,19 @@
         }
       }
     },
-    "Copy code": {
-
+    "Compose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose"
+          }
+        }
+      }
     },
-    "Copy code %@": {
-
-    },
+    "Copy code": {},
+    "Copy code %@": {},
     "Couldn't load folders.": {
       "extractionState": "manual",
       "localizations": {
@@ -454,6 +461,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move to folder"
+          }
+        }
+      }
+    },
+    "Needs you": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs you"
           }
         }
       }
@@ -766,6 +784,17 @@
         }
       }
     },
+    "Search mail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search mail"
+          }
+        }
+      }
+    },
     "Select": {
       "extractionState": "manual",
       "localizations": {
@@ -788,6 +817,17 @@
         }
       }
     },
+    "Show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        }
+      }
+    },
     "Show all": {
       "extractionState": "manual",
       "localizations": {
@@ -795,6 +835,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show all"
+          }
+        }
+      }
+    },
+    "Showing %@. Show all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing %@. Show all"
           }
         }
       }
@@ -953,9 +1004,7 @@
         }
       }
     },
-    "Verification code %@": {
-
-    }
+    "Verification code %@": {}
   },
   "version": "1.0"
 }

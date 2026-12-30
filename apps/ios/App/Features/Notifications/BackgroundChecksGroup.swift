@@ -17,7 +17,7 @@ struct BackgroundChecksGroup: View {
                         checking = false
                     }
                 } label: { Text(checking ? nl("Checking") : nl("Check now")) }
-                    .buttonStyle(FlintButtonStyle(kind: .secondary))
+                    .buttonStyle(FlintButtonStyle(kind: .primary))
                     .disabled(checking)
                     .accessibilityIdentifier("settings.notifications.checkNow")
             }

@@ -47,11 +47,11 @@ struct FlintTimeTests {
 
     @Test("group labels: today, yesterday, this week, last week, month, year")
     func groups() {
-        #expect(time.dateGroupLabel(ms("2026-10-21T01:00:00Z"), now: now) == "TODAY")
-        #expect(time.dateGroupLabel(ms("2026-10-20T01:00:00Z"), now: now) == "YESTERDAY")
-        #expect(time.dateGroupLabel(ms("2026-10-19T01:00:00Z"), now: now) == "THIS WEEK") // Monday
-        #expect(time.dateGroupLabel(ms("2026-10-13T01:00:00Z"), now: now) == "LAST WEEK")
-        #expect(time.dateGroupLabel(ms("2026-09-30T01:00:00Z"), now: now) == "SEPTEMBER")
+        #expect(time.dateGroupLabel(ms("2026-10-21T01:00:00Z"), now: now) == "Today")
+        #expect(time.dateGroupLabel(ms("2026-10-20T01:00:00Z"), now: now) == "Yesterday")
+        #expect(time.dateGroupLabel(ms("2026-10-19T01:00:00Z"), now: now) == "This week") // Monday
+        #expect(time.dateGroupLabel(ms("2026-10-13T01:00:00Z"), now: now) == "Last week")
+        #expect(time.dateGroupLabel(ms("2026-09-30T01:00:00Z"), now: now) == "September")
         #expect(time.dateGroupLabel(ms("2025-09-30T01:00:00Z"), now: now) == "2025")
     }
 

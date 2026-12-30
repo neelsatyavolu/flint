@@ -8,7 +8,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: FlintMetrics.Space.s2) {
-            FlintIconView(icon: .search, size: 16, color: FlintColor.fg3)
+            FlintIconView(icon: .search, size: 18, color: FlintColor.fg3)
             TextField(String(localized: "Search mail", table: "Search"), text: $text)
                 .flintText(.body)
                 .focused(focused)
@@ -31,11 +31,9 @@ struct SearchField: View {
                 .accessibilityIdentifier("search.clear")
             }
         }
-        .padding(.leading, FlintMetrics.Space.s3)
-        .frame(minHeight: FlintMetrics.Size.touch)
-        .background(FlintColor.plane2, in: shape)
-        .overlay(shape.stroke(focused.wrappedValue ? FlintColor.accent : FlintColor.lineStrong, lineWidth: 1))
+        .padding(.leading, FlintMetrics.Space.s4)
+        .frame(minHeight: 48)
+        .background(FlintColor.active, in: Capsule())
+        .tint(FlintColor.accent)
     }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control) }
 }

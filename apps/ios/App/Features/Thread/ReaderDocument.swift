@@ -49,7 +49,7 @@ struct ReaderDocument: Equatable, Sendable {
         """
         :root{--fg:\(palette.fg);--fg3:\(palette.fg3);--accent:\(palette.accent);--line:\(palette.line)}
         html{-webkit-text-size-adjust:100%;background:transparent}
-        body{margin:0;font:14.5px/1.5 Geist,-apple-system,sans-serif;color:var(--fg);background:transparent;overflow-wrap:anywhere;word-break:normal}
+        body{margin:0;font:16px/1.5 Geist,-apple-system,sans-serif;color:var(--fg);background:transparent;overflow-wrap:anywhere;word-break:normal}
         html[data-sheet=light] body{background:#fff;color:#1b1a17;padding:12px;border-radius:4px}
         html[data-sheet=light]{--accent:#1f5fd6}
         img{max-width:100%;height:auto}

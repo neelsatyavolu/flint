@@ -27,7 +27,7 @@ struct AccountDetailView: View {
         let status = AccountStatus.describe(sync: model.syncStatus(for: account.id), enabled: account.enabled)
         return SettingsPage(title: account.email, identifier: "account") {
             Text(status.text).flintText(.data, color: AccountStatusColor.color(status.tone))
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .padding(.top, FlintMetrics.Space.s3)
                 .accessibilityIdentifier("settings.account.status")
             SettingsField(label: sl("Name"), text: $name, prompt: sl("Your name"), identifier: "settings.account.name")
@@ -49,12 +49,13 @@ struct AccountDetailView: View {
             }
             SettingsGroup(title: sl("Servers")) {
                 Text(servers(account)).flintText(.data, color: FlintColor.fg2)
-                    .padding(FlintMetrics.Space.s4)
+                    .padding(.horizontal, FlintMetrics.Size.gutter)
+                    .padding(.vertical, FlintMetrics.Space.s3)
                     .accessibilityIdentifier("settings.account.servers")
             }
             reauthSection(account, needsSignIn: status.needsSignIn)
             SettingsButton(title: sl("Remove account"), kind: .danger, disabled: busy, identifier: "settings.account.remove") { confirmRemove = true }
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .padding(.top, FlintMetrics.Space.s6)
         }
         .onAppear {
@@ -77,14 +78,16 @@ struct AccountDetailView: View {
                 SettingsButton(title: sl("Sign in with Google again"), kind: needsSignIn ? .primary : .ghost, disabled: busy, identifier: "settings.account.reauth") {
                     reauthGoogle(account)
                 }
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
             } else if showsPassword {
                 passwordForm(account)
             } else {
                 SettingsButton(title: sl("Sign in again"), kind: needsSignIn ? .primary : .ghost, disabled: busy, identifier: "settings.account.reauth") {
                     showsPassword = true
                 }
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
             }
         }
     }
@@ -105,7 +108,8 @@ struct AccountDetailView: View {
                 reauthPassword(account)
             }
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
     }
 
     private func servers(_ account: Account) -> String {
@@ -164,7 +168,7 @@ struct AccountDetailView: View {
 enum AccountStatusColor {
     static func color(_ tone: AccountStatus.Tone) -> Color {
         switch tone {
-        case .ok: FlintColor.ok
+        case .ok: FlintColor.fg3
         case .warn: FlintColor.warn
         case .error: FlintColor.danger
         case .muted: FlintColor.fg3

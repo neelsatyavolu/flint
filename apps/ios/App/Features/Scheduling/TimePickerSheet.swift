@@ -35,8 +35,8 @@ struct TimePickerSheet: View {
                     if let footnote = kind.footnote {
                         Text(footnote).flintText(.body, color: FlintColor.fg2)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(FlintMetrics.Space.s4)
-                            .overlay(alignment: .bottom) { FlintHairline() }
+                            .padding(.horizontal, FlintMetrics.Size.gutter)
+                            .padding(.vertical, FlintMetrics.Space.s3)
                             .accessibilityIdentifier("\(identifier).note")
                     }
                     ForEach(kind.options(now: now)) { option in
@@ -65,13 +65,14 @@ struct TimePickerSheet: View {
             DatePicker("", selection: $custom, in: kind.earliest(now: now)..., displayedComponents: [.date, .hourAndMinute])
                 .datePickerStyle(.graphical)
                 .labelsHidden()
-                .tint(FlintColor.accent)
+                .tint(FlintColor.fg)
                 .accessibilityIdentifier("\(identifier).date")
             Button { choose(custom) } label: { Text(kind.confirmTitle).frame(maxWidth: .infinity) }
                 .buttonStyle(FlintButtonStyle(kind: .primary))
                 .accessibilityIdentifier("\(identifier).confirm")
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
     }
 
     private func row(_ title: String, time: String?, id: String, expanded: Bool? = nil, action: @escaping () -> Void) -> some View {
@@ -82,10 +83,9 @@ struct TimePickerSheet: View {
                 if let time { Text(time).flintText(.data, color: FlintColor.fg3) }
                 if let expanded { FlintIconView(icon: expanded ? .chevronDown : .chevronRight, size: 14, color: FlintColor.fg3) }
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
-            .frame(minHeight: FlintMetrics.Size.touch)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
+            .frame(minHeight: 52)
             .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { FlintHairline() }
         }
         .buttonStyle(FlintPressStyle(radius: 0))
         .accessibilityIdentifier("\(identifier).\(id)")
