@@ -23,7 +23,7 @@ const MAX_RANGE = 800 * DAY;
 const LIMITED = "Flint can only see your main calendar. Sign in to Google again to see the others.";
 
 export type CalendarApi = Pick<FlintApi,
-  | "listCalendars" | "updateCalendar" | "listEvents" | "searchEvents" | "createEvent" | "updateEvent" | "deleteEvent" | "respondToEvent" | "refreshCalendars"
+  | "listCalendars" | "updateCalendar" | "listEvents" | "searchEvents" | "createEvent" | "updateEvent" | "deleteEvent" | "setEventAlerts" | "respondToEvent" | "refreshCalendars"
   | "pendingInvitations" | "saveReminder" | "deleteReminder" | "macCalendarAccess" | "requestMacCalendarAccess">;
 
 export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: CalendarApi; start(): void; stop(): Promise<void> } {
@@ -201,6 +201,14 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
     if (notify === false && cal.provider === "caldav" && guests.some((g) => !g.isYou)) throw new FlintError("invalid", "This calendar's server always emails guests, so this can't be done without telling them.");
   };
 
+  /** After alerts were saved at the provider, that is what counts, except that macOS can't store "none". */
+  const keepAlerts = (cal: StoredCalendar, uid: string, alerts: number[] | null, one?: string): void => {
+    const lost = cal.provider === "mac" && alerts?.length === 0;
+    if (one) ctx.store.setAlerts(one, lost || ctx.store.hasAlerts(uid) ? alerts ?? "usual" : null);
+    else ctx.store.setSeriesAlerts(uid, lost ? [] : null);
+    changed();
+  };
+
   const api: CalendarApi = {
     listCalendars: async () => ctx.store.calendarRows().map(publicOf),
     async updateCalendar(id, patch) {
@@ -234,6 +242,8 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
       checkQuiet(cal, input.guests, opts?.notify);
       const source = sourceOf(cal);
       await write(source, cal, () => source.create(cal.key, input, opts?.notify !== false));
+      const made = input.alerts ? ctx.store.eventAt(cal.id, input.start, input.title) : null;
+      if (made) keepAlerts(cal, made.uid, input.alerts);
     },
     async updateEvent(id, patch, opts) {
       const { event, ref, cal, source } = requireEvent(id);
@@ -242,6 +252,17 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
       checkGuests(cal, patch);
       checkQuiet(cal, [...event.guests, ...(patch.guests ?? [])], opts?.notify);
       await write(source, cal, () => source.update(cal.key, event, ref, patch, { scope: opts?.scope ?? "this", notify: opts?.notify !== false }));
+      if (patch.alerts === undefined) return;
+      const scope = opts?.scope ?? "this";
+      // "This and following" makes a new series of its own.
+      const from = scope === "following" ? ctx.store.eventAt(cal.id, patch.start ?? event.start, patch.title ?? event.title) : null;
+      keepAlerts(cal, from?.uid ?? event.uid, patch.alerts, event.repeats && scope === "this" ? event.id : undefined);
+    },
+    async setEventAlerts(id, minutes) {
+      const { event } = requireEvent(id);
+      if (minutes && (minutes.length > 5 || minutes.some((m) => !Number.isInteger(m) || m < 0 || m > 40_320))) throw new FlintError("invalid", "An event can have up to five alerts, at most four weeks before.");
+      ctx.store.setSeriesAlerts(event.uid, minutes ?? "usual");
+      changed();
     },
     async deleteEvent(id, opts) {
       const { event, ref, cal, source } = requireEvent(id);

@@ -88,6 +88,7 @@ const flintHost: FlintHost = {
     hide: () => ipcRenderer.invoke(CHANNELS.panelHide) as Promise<void>,
     open: (action, arg) => ipcRenderer.invoke(CHANNELS.panelOpen, action, arg) as Promise<void>,
     later: (eventId, minutes) => ipcRenderer.invoke(CHANNELS.alertLater, eventId, minutes) as Promise<void>,
+    small: (on) => ipcRenderer.invoke(CHANNELS.alertSmall, on === true) as Promise<void>,
     onShown: (cb) => listen<[]>(CHANNELS.panelShown, cb),
   },
   updates: {

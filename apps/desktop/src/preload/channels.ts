@@ -23,6 +23,7 @@ export const CHANNELS = {
   panelOpen: "flint:panel-open",
   panelShown: "flint:panel-shown",
   alertLater: "flint:alert-later",
+  alertSmall: "flint:alert-small",
   /** App updates: the window reads the status once, then main pushes changes. */
   updateStatus: "flint:update-status",
   updateEvent: "flint:update-event",

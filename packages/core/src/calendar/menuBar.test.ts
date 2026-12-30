@@ -30,9 +30,14 @@ describe("menu bar", () => {
 });
 
 describe("alerts", () => {
-  const s = { alertStyle: "notification" as const, alertMinutes: 5, alertMeetingsOnly: false };
+  const s = { alertStyle: "notification" as const, alertMinutes: [5], alertMeetingsOnly: false };
   it("uses the event's own alerts, then the usual one", () => {
     expect(alertsFor([ev("a", 30, 60), ev("b", 60, 90, { alerts: [10, 0] }), ev("c", 40, 50, { alerts: [] })], s, NOW).map((a) => [a.event.id, (a.at - NOW) / MIN])).toEqual([["a", 25], ["b", 50], ["b", 60]]);
+  });
+  it("alerts once for each usual time, and for an all-day event only when it has its own", () => {
+    const all = { ...s, alertMinutes: [30, 5, 5] };
+    expect(alertsFor([ev("a", 60, 90), ev("day", 60, 1500, { allDay: true }), ev("trip", 60, 1500, { allDay: true, alerts: [15] })], all, NOW).map((a) => [a.event.id, (a.at - NOW) / MIN])).toEqual([["a", 30], ["trip", 45], ["a", 55]]);
+    expect(alertsFor([ev("a", 60, 90)], { ...s, alertMinutes: [] }, NOW)).toEqual([]);
   });
   it("keeps to meetings when asked, and skips old, declined and unanswered ones", () => {
     const only = { ...s, alertMeetingsOnly: true };

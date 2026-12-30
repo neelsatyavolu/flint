@@ -57,7 +57,7 @@ export type CalendarEvent = {
   rrule: string | null;
   /** "Weekly on Tuesday", when known. */
   repeatText: string | null;
-  /** Minutes before the start. Null: the calendar's own default applies. */
+  /** Minutes before the start; empty is none. Null: the user's usual alerts apply. */
   alerts: number[] | null;
   /** The user may change or delete it. */
   editable: boolean;
@@ -159,9 +159,10 @@ export type CalendarSettings = {
   hideEmptyDays: boolean;
   /** Read the calendars and reminders set up in macOS. */
   macCalendars: boolean;
+  /** "window" is the bar at the bottom of the screen. */
   alertStyle: "off" | "notification" | "window";
-  /** Minutes before the start. */
-  alertMinutes: number;
+  /** The usual alerts, in minutes before the start. An event with its own alerts keeps those. */
+  alertMinutes: number[];
   /** Only events with a video link or other people. */
   alertMeetingsOnly: boolean;
   menuBar: boolean;
@@ -183,7 +184,7 @@ export type CalendarSettings = {
 
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   weekStart: "system", defaultCalendarId: null, defaultMinutes: 30, weekNumbers: false, showDeclined: false, hideEmptyDays: true, macCalendars: false,
-  alertStyle: "notification", alertMinutes: 5, alertMeetingsOnly: false, menuBar: false, menuBarItems: ["icon", "event", "countdown"],
+  alertStyle: "window", alertMinutes: [5], alertMeetingsOnly: false, menuBar: false, menuBarItems: ["icon", "event", "countdown"],
   menuBarIcon: "day", panelParts: [...PANEL_PARTS], panelDays: 14,
   joinShortcut: "Command+Shift+J", panelShortcut: "", zones: [], markers: [],
 };

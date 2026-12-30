@@ -15,6 +15,7 @@ import { Agenda } from "./Agenda";
 import { AskDialog } from "./AskDialog";
 import { calendarStore, closeRail, draftOf, editDraft, ensureDays, goDay, newDraft, openEvent, patchOf, setCalendar, setMode, startCalendar, startDraft, useCalendar, type CalendarMode, type EventDraft, type NewEvent } from "./calendarStore";
 import { Composer } from "./Composer";
+import { useMacCalendars } from "../settings/calendars/useMacCalendars";
 import { CalendarList } from "./CalendarList";
 import { addDays, addMonths, at, dayOf, daysOf, dayText, firstWeekday, range, timeText, weekOf, weeksOf } from "./dates";
 import { EventDetails } from "./EventDetails";
@@ -92,6 +93,7 @@ function SearchBox({ onClose, onPick }: { onClose: () => void; onPick: (e: Calen
 export function CalendarView() {
   const { settings } = useAppCore();
   const prefs = settings.calendar;
+  const mac = useMacCalendars();
   const { mode, day, calendars, events, reminders, problems, pending, ready, loaded, openId, draft } = useCalendar((c) => c);
   const actions = useCalendarActions();
   const now = useNow();
@@ -207,13 +209,14 @@ export function CalendarView() {
           </div>
           {rail ? (
             <aside className={clsx(styles.rail, narrow && styles.over)} aria-label={open ? "Event" : "Calendars"}>
-              {open ? <EventDetails key={open.id} event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={close} onEdit={() => edit(open)} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} onMail={() => relatedMail(open)} />
+              {open ? <EventDetails key={open.id} event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={close} onEdit={() => edit(open)} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} onAlerts={(m) => void actions.alerts(open, m)} usualAlerts={prefs.alertMinutes} onMail={() => relatedMail(open)} />
                 : (
                   <div className={styles.side}>
                     <MiniMonth day={day} today={today} first={first} events={shown} colors={colors} days={mode === "month" ? undefined : days} markers={prefs.markers} weekNumbers={prefs.weekNumbers} onPick={(d) => to(d)} onDouble={(d) => goDay(d, "day")} />
                     <Pending list={pending} onAnswer={(p, r) => void actions.answerPending(p, r)} onOpen={showPending} />
                     {problems.map((p) => <p key={p.sourceId} className={styles.problem}>{p.name}: {p.message} {p.signIn ? <button type="button" onClick={() => navStore.getState().openSettings("calendars")}>Sign in again</button> : null}</p>)}
                     <CalendarList calendars={calendars} onChange={(id, patch) => void setCalendar(id, patch)} />
+                    {mac.available && !mac.blocked && !prefs.macCalendars ? <button type="button" className={styles.addMac} onClick={() => void mac.turnOn()}><Plus size={14} strokeWidth={1.5} />Show this Mac's calendars</button> : null}
                     {reminders.some((r) => r.due === null && !r.done) ? <section><h3 className={styles.sideHead}>To do, no date</h3>{reminders.filter((r) => r.due === null && !r.done).map((r) => <label key={r.id} className={styles.todo}><input type="checkbox" checked={false} onChange={() => void actions.check(r, true)} style={{ borderColor: colors.get(r.calendarId) }} />{r.title}</label>)}</section> : null}
                   </div>
                 )}
@@ -221,7 +224,7 @@ export function CalendarView() {
           ) : null}
         </div>
       )}
-      {draft ? <Composer key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={close} /> : null}
+      {draft ? <Composer usualAlerts={prefs.alertMinutes} key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={close} /> : null}
       <AskDialog actions={actions} />
     </div>
   );

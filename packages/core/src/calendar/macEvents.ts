@@ -53,7 +53,7 @@ export function fromMac(e: RawEvent): RemoteEvent {
     organizer: e.organizer ? { name: e.organizer.name, address: e.organizer.address } : null, yourResponse: you && !e.organizer?.you ? responseOf(you.response) : null,
     status: e.status === "tentative" || e.status === "cancelled" ? e.status : "confirmed", busy: e.busy,
     repeats: Boolean(e.rrule), rrule: e.rrule ?? null, repeatText: e.rrule ? summarizeRecurrence(e.rrule, startWall(base), base.timeZone) : null,
-    alerts: e.alerts, editable: e.writable && (!e.organizer || e.organizer.you), link: null,
+    alerts: e.alerts.length ? e.alerts : null, editable: e.writable && (!e.organizer || e.organizer.you), link: null,
   };
 }
 
@@ -72,7 +72,7 @@ export function macSource(run: MacHelper, connected: (account: string) => boolea
     },
     events: async (calendar, from, to) => (await ask<RawEvent[]>({ op: "events", calendar, from, to })).map(fromMac),
     create: async (calendar, input) => { await ask({ op: "save", calendar, patch: input }); },
-    update: async (_calendar, _event, ref, patch, { scope }) => { await ask({ op: "save", id: (ref as MacRef).id, occurrence: (ref as MacRef).occurrence, scope, patch }); },
+    update: async (_calendar, _event, ref, patch, { scope }) => { await ask({ op: "save", id: (ref as MacRef).id, occurrence: (ref as MacRef).occurrence, scope, patch: patch.alerts === null ? { ...patch, alerts: [] } : patch }); },
     remove: async (_calendar, _event, ref, { scope }) => { await ask({ op: "delete", id: (ref as MacRef).id, occurrence: (ref as MacRef).occurrence, scope }); },
     reminders: async (calendar) => (await ask<RawReminder[]>({ op: "reminders", calendar })).map((r): RemoteReminder => ({
       key: r.id, title: r.title, notes: r.notes ?? null, due: r.due ?? null, dueHasTime: r.dueHasTime, done: r.done, repeats: r.repeats,

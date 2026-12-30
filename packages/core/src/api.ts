@@ -233,6 +233,8 @@ export interface FlintApi {
   createEvent(input: CalendarEventInput, opts?: { notify?: boolean }): Promise<void>;
   updateEvent(id: string, patch: CalendarEventPatch, opts?: { scope?: EventScope; notify?: boolean }): Promise<void>;
   deleteEvent(id: string, opts?: { scope?: EventScope; notify?: boolean }): Promise<void>;
+  /** Alerts for every occurrence of an event, kept on this computer, so events the user can't edit can have them too. Null: the usual ones. */
+  setEventAlerts(id: string, minutes: number[] | null): Promise<void>;
   /** Answers an invitation that is on a calendar. The organizer hears about it. */
   respondToEvent(id: string, response: RsvpResponse, scope?: EventScope): Promise<void>;
   /** Reads every calendar again. Resolves when done; problems are in listEvents. */
@@ -319,7 +321,7 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   getInvite: "read", rsvp: "send", inviteConflicts: "read", connectGoogleCalendar: "admin", listInvites: "read",
   listCalendarAccounts: "admin", addGoogleCalendarAccount: "admin", addCalDavAccount: "admin", updateCalendarAccount: "admin", removeCalendarAccount: "admin",
   listCalendars: "admin", updateCalendar: "admin", listEvents: "admin", searchEvents: "admin", createEvent: "admin", updateEvent: "admin", deleteEvent: "admin",
-  respondToEvent: "admin", refreshCalendars: "admin", pendingInvitations: "admin", saveReminder: "admin", deleteReminder: "admin",
+  setEventAlerts: "admin", respondToEvent: "admin", refreshCalendars: "admin", pendingInvitations: "admin", saveReminder: "admin", deleteReminder: "admin",
   macCalendarAccess: "admin", requestMacCalendarAccess: "admin",
   listConnectors: "admin", previewConnector: "admin", openConnectorPairPage: "admin", pairConnector: "admin",
   previewConnectorApproval: "admin", approveConnector: "admin", removeConnector: "admin",

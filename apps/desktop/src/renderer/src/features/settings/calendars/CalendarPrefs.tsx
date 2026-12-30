@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { ALERT_CHOICES, ALERTS_MAX, alertText, toggleAlert } from "../../calendar/alerts";
+import { CalendarList } from "../../calendar/CalendarList";
 import { DayIcon } from "../../calendar/DayIcon";
 import type { CalendarEvent, CalendarInfo, CalendarSettings } from "@flint/core";
-import { MENU_BAR_ITEMS, PANEL_PARTS, type MacCalendarAccess, type MenuBarItem, type PanelPart } from "@flint/core/calendar/types";
+import { MENU_BAR_ITEMS, PANEL_PARTS, type MenuBarItem, type PanelPart } from "@flint/core/calendar/types";
 import { menuBarText } from "@flint/core/calendar/menuBar";
 import { flint } from "../../../lib/api";
 import { Button, FlintMark, IconButton, Input, SectionLabel, Select, SettingsRow, useToast } from "../../../ui";
@@ -10,6 +12,7 @@ import { SelectRow, ToggleRow } from "../fields";
 import { useSettingsStore } from "../settingsStore";
 import { ShortcutButton } from "../ShortcutButton";
 import { errorText } from "../useAccounts";
+import { useMacCalendars } from "./useMacCalendars";
 import base from "../settings.module.css";
 import styles from "./CalendarPrefs.module.css";
 
@@ -18,7 +21,6 @@ const ITEM_LABEL: Record<MenuBarItem, string> = {
 };
 const PART_LABEL: Record<PanelPart, string> = { greeting: "Greeting", month: "Month", dots: "Dots on busy days", invitations: "Invitations", filters: "Filters", places: "Places", clocks: "World clocks" };
 const DAYS = [3, 7, 14, 30].map((value) => ({ value, label: value === 7 ? "A week" : value === 14 ? "2 weeks" : value === 30 ? "A month" : `${value} days` }));
-const MINUTES = [0, 1, 2, 5, 10, 15, 30].map((value) => ({ value, label: value ? `${value} min before` : "When it starts" }));
 const LENGTHS = [15, 30, 45, 60, 90].map((value) => ({ value, label: value < 60 ? `${value} min` : value === 60 ? "1 hour" : "1.5 hours" }));
 const MAX_ZONES = 4;
 const zoneName = (z: string) => z.replaceAll("_", " ").split("/").reverse().join(", ");
@@ -30,31 +32,20 @@ function sample(now: number): CalendarEvent[] {
 }
 
 /** Every calendar setting. In the menu bar panel, what the panel and the menu bar show comes first. */
-export function CalendarPrefs({ inPanel = false, lists }: { inPanel?: boolean; lists?: ReactNode }) {
+export function CalendarPrefs({ inPanel = false }: { inPanel?: boolean }) {
   const { settings, save: saveAll } = useSettingsStore();
   const toast = useToast();
   const c = settings.calendar;
   const save = (calendar: Partial<CalendarSettings>) => void saveAll({ calendar });
   const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
-  const [access, setAccess] = useState<MacCalendarAccess | null>(null);
+  const mac = useMacCalendars();
   const [marker, setMarker] = useState({ date: "", label: "" });
-  const read = () => {
-    void flint.listCalendars().then(setCalendars, () => undefined);
-    void flint.macCalendarAccess().then(setAccess, () => undefined);
-  };
+  const read = () => void flint.listCalendars().then(setCalendars, () => undefined);
   useEffect(() => { read(); return flint.subscribe((e) => { if (e.type === "calendar") read(); }); }, []);
-  // Permission can change in System Settings while Flint is behind it.
-  useEffect(() => { window.addEventListener("focus", read); return () => window.removeEventListener("focus", read); }, []);
 
-  const useMac = async (on: boolean) => {
-    if (!on) return save({ macCalendars: false });
-    try {
-      const next = await flint.requestMacCalendarAccess();
-      setAccess(next);
-      if (next.events !== "granted" && next.reminders !== "granted") toast.show({ message: "macOS didn't allow it. Turn on Flint in System Settings, Privacy & Security, Calendars.", level: "error" });
-    } catch (err) {
-      toast.show({ message: errorText(err, "Couldn't ask macOS for the calendars. Try again."), level: "error" });
-    }
+  const setCalendar = (id: string, patch: { visible?: boolean; color?: string }) => {
+    setCalendars((all) => all.map((k) => (k.id === id ? { ...k, ...patch } : k)));
+    void flint.updateCalendar(id, patch).catch((err: unknown) => { read(); toast.show({ message: errorText(err, "Couldn't change that calendar. Try again."), level: "error" }); });
   };
   const toggleItem = (i: MenuBarItem) => {
     const next = c.menuBarItems.includes(i) ? c.menuBarItems.filter((x) => x !== i) : [...c.menuBarItems, i];
@@ -64,14 +55,19 @@ export function CalendarPrefs({ inPanel = false, lists }: { inPanel?: boolean; l
   const addMarker = () => { save({ markers: [...c.markers, { date: marker.date, label: marker.label.trim() }].sort((a, b) => a.date.localeCompare(b.date)) }); setMarker({ date: "", label: "" }); };
   const writable = calendars.filter((k) => k.writable && k.kind !== "reminders");
   const text = menuBarText(sample(Date.now()), c, Date.now());
-  const macBlocked = access !== null && access.events === "denied" && access.reminders === "denied";
 
+  const lists = mac.available || calendars.length ? (
+      <div className={base.group}>
+        <SectionLabel className={base.groupLabel}>Calendars to show</SectionLabel>
+        {mac.available ? (
+          <ToggleRow title="This Mac" description={mac.blocked ? "macOS is blocking this. Turn on Flint in System Settings, Privacy & Security, Calendars." : "Calendars and reminders from Apple Calendar. They stay on this Mac."} checked={c.macCalendars && !mac.blocked} disabled={mac.blocked} onChange={(on) => (on ? void mac.turnOn() : save({ macCalendars: false }))} />
+        ) : null}
+        {calendars.length ? <div className={styles.lists}><CalendarList calendars={calendars} onChange={setCalendar} /></div> : null}
+      </div>
+  ) : null;
   const yours = (
       <div className={base.group}>
-        <SectionLabel className={base.groupLabel}>{inPanel ? "Events" : "Your calendar"}</SectionLabel>
-        {access && access.events !== "unsupported" ? (
-          <ToggleRow title="Calendars on this Mac" description={macBlocked ? "macOS is blocking this. Turn on Flint in System Settings, Privacy & Security, Calendars." : "Shows the calendars and reminders set up in macOS. They stay on this Mac."} checked={c.macCalendars && !macBlocked} disabled={macBlocked} onChange={(on) => void useMac(on)} />
-        ) : null}
+        <SectionLabel className={base.groupLabel}>Events</SectionLabel>
         {writable.length ? <SelectRow title="New events go to" value={c.defaultCalendarId ?? ""} choices={[{ value: "", label: "Main calendar" }, ...writable.map((k) => ({ value: k.id, label: k.name }))]} onChange={(v) => save({ defaultCalendarId: v || null })} /> : null}
         <SelectRow title="New events last" value={c.defaultMinutes} choices={LENGTHS} onChange={(defaultMinutes) => save({ defaultMinutes })} />
         <SelectRow title="Week starts on" value={c.weekStart} choices={[{ value: "system", label: "Same as this Mac" }, { value: "sunday", label: "Sunday" }, { value: "monday", label: "Monday" }, { value: "saturday", label: "Saturday" }]} onChange={(weekStart) => save({ weekStart })} />
@@ -83,10 +79,13 @@ export function CalendarPrefs({ inPanel = false, lists }: { inPanel?: boolean; l
   const alerts = (
       <div className={base.group}>
         <SectionLabel className={base.groupLabel}>Alerts</SectionLabel>
-        <SelectRow title="Before an event" description={c.alertStyle === "window" ? "A small window that stays until you answer it, with a Join button." : undefined} value={c.alertStyle} choices={[{ value: "notification", label: "Notification" }, { value: "window", label: "Window that stays" }, { value: "off", label: "Nothing" }]} onChange={(alertStyle) => save({ alertStyle })} />
+        <SelectRow title="Before an event" description={c.alertStyle === "window" ? "A bar at the bottom of the screen, over any app, with Join and snooze." : undefined} value={c.alertStyle} choices={[{ value: "window", label: "Reminder bar" }, { value: "notification", label: "Notification" }, { value: "off", label: "Nothing" }]} onChange={(alertStyle) => save({ alertStyle })} />
         {c.alertStyle === "off" ? null : (
           <>
-            <SelectRow title="How early" description="Events with their own alerts keep them." value={c.alertMinutes} choices={MINUTES} onChange={(alertMinutes) => save({ alertMinutes })} />
+            <div className={styles.items} role="group" aria-label="Alert me">
+              <p>{c.alertMinutes.length ? `Alert me, up to ${ALERTS_MAX} times. Any event can have its own alerts instead.` : "Only events with their own alerts will alert you."}</p>
+              <div className={styles.chips}>{[...new Set([...ALERT_CHOICES, ...c.alertMinutes])].sort((a, b) => a - b).map((m) => <button key={m} type="button" aria-pressed={c.alertMinutes.includes(m)} disabled={!c.alertMinutes.includes(m) && c.alertMinutes.length >= ALERTS_MAX} onClick={() => save({ alertMinutes: toggleAlert(c.alertMinutes, m) })}>{alertText(m)}</button>)}</div>
+            </div>
             <ToggleRow title="Only meetings" description="Skip events without a video link or other people." checked={c.alertMeetingsOnly} onChange={(alertMeetingsOnly) => save({ alertMeetingsOnly })} />
           </>
         )}
@@ -143,5 +142,5 @@ export function CalendarPrefs({ inPanel = false, lists }: { inPanel?: boolean; l
         </form>
       </div>
   );
-  return inPanel ? <>{bar}{panel}{lists}{yours}{alerts}{clocks}{marked}</> : <>{yours}{alerts}<div className={base.group}><SectionLabel className={base.groupLabel}>Menu bar</SectionLabel><ToggleRow title="Show in the menu bar" description="Your day, invitations to answer and new events, from any app." checked={c.menuBar} onChange={(menuBar) => save({ menuBar })} /></div>{c.menuBar ? <>{bar}{panel}</> : null}{clocks}{marked}</>;
+  return inPanel ? <>{bar}{panel}{lists}{yours}{alerts}{clocks}{marked}</> : <>{lists}{alerts}{yours}<div className={base.group}><SectionLabel className={base.groupLabel}>Menu bar</SectionLabel><ToggleRow title="Show in the menu bar" description="Your day, invitations to answer and new events, from any app." checked={c.menuBar} onChange={(menuBar) => save({ menuBar })} /></div>{c.menuBar ? <>{bar}{panel}</> : null}{clocks}{marked}</>;
 }

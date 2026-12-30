@@ -148,10 +148,10 @@ export function Panel() {
   return (
     <div className={styles.panel}>
       {setting ? (
-        <PanelSettings calendars={calendars} onBack={() => setSetting(false)} onFlint={() => inFlint("settings", "calendars")} />
+        <PanelSettings onBack={() => setSetting(false)} onFlint={() => inFlint("settings", "calendars")} />
       ) : open ? (
         <div className={styles.page}>
-          <EventDetails event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={closeRail} onEdit={() => startDraft(draftOf(open))} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} />
+          <EventDetails event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={closeRail} onEdit={() => startDraft(draftOf(open))} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} onAlerts={(m) => void actions.alerts(open, m)} usualAlerts={prefs.alertMinutes} />
           <button type="button" className={styles.inFlint} onClick={() => seeInFlint(open)}>Open in Flint</button>
         </div>
       ) : (
@@ -191,7 +191,7 @@ export function Panel() {
           )}
         </div>
       )}
-      {draft ? <Composer compact key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={closeRail} /> : null}
+      {draft ? <Composer compact usualAlerts={prefs.alertMinutes} key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={closeRail} /> : null}
       {menu ? <AnchoredMenu x={menu.x} y={menu.y} items={menuFor(menu.event)} onClose={() => setMenu(null)} /> : null}
       <AskDialog actions={actions} />
     </div>

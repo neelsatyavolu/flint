@@ -6,7 +6,7 @@ import type { CalendarInfo } from "@flint/core";
 import { Reveal, leaveRef } from "../../lib/motion";
 import { Button, IconButton, Kbd, Popover, SegmentedControl } from "../../ui";
 import { RecipientField } from "../compose/RecipientField";
-import { alertText } from "./alerts";
+import { alertsText } from "./alerts";
 import type { EventDraft } from "./calendarStore";
 import { AlertPick, CalendarPick, DatePick, RepeatPick, TimePick } from "./ComposerPicks";
 import { addDays, at, dayOf, dayText, daysBetween, minutesOf, relativeDay, spanText, timeText } from "./dates";
@@ -30,8 +30,8 @@ const chip = ({ icon, label, about, set, on, onClick }: ChipProps): ReactElement
  * Makes or changes an event: one line to type in, and chips that fill in from it as you type. A chip that was set by
  * hand keeps its value, whatever the line says afterwards.
  */
-export function Composer({ draft, calendars, first, compact, onChange, onSave, onRemind, onClose }: {
-  draft: EventDraft; calendars: CalendarInfo[]; first: number; compact?: boolean; onChange: (patch: Partial<EventDraft>) => void;
+export function Composer({ draft, calendars, first, compact, usualAlerts, onChange, onSave, onRemind, onClose }: {
+  draft: EventDraft; calendars: CalendarInfo[]; first: number; compact?: boolean; usualAlerts: readonly number[]; onChange: (patch: Partial<EventDraft>) => void;
   onSave: (draft: EventDraft, notify: boolean) => Promise<boolean> | void; onRemind: (r: Reminder, draft: EventDraft) => void; onClose: () => void;
 }) {
   const editing = draft.original !== null;
@@ -90,7 +90,6 @@ export function Composer({ draft, calendars, first, compact, onChange, onSave, o
   const timeLabel = draft.allDay ? "All day" : reminding ? timeText(draft.start) : spanText(draft.start, draft.end);
   const repeat = choiceOf(draft.rrule, startDay);
   const repeatLabel = !draft.rrule ? "Repeat" : repeatChoices(startDay).find((c) => c.value === repeat)?.label ?? draft.original?.repeatText ?? "Custom repeat";
-  const alerts = draft.alerts ?? [];
   const guestLabel = draft.guests.length === 0 ? "Guests" : draft.guests.length === 1 ? draft.guests[0]!.name || draft.guests[0]!.address : `${draft.guests.length} guests`;
 
   const invites = draft.guests.length > 0 && Boolean(calendar?.canInvite);
@@ -145,8 +144,8 @@ export function Composer({ draft, calendars, first, compact, onChange, onSave, o
                   <Popover label="Repeat" className={styles.pop} trigger={chip({ icon: <Repeat {...I} />, about: "Repeat", label: repeatLabel, set: Boolean(draft.rrule) })}>
                     {(close) => <RepeatPick rule={draft.rrule} day={startDay} allDay={draft.allDay} custom={draft.original?.repeatText ?? null} onChange={(rrule, done) => { set({ rrule }); if (done) close(); }} />}
                   </Popover>
-                  <Popover label="Alert" className={styles.pop} trigger={chip({ icon: <Bell {...I} />, about: "Alert", label: alerts.length === 1 ? alertText(alerts[0]!) : alerts.length ? `${alerts.length} alerts` : "Alert", set: alerts.length > 0 })}>
-                    <AlertPick value={draft.alerts} onChange={(next) => set({ alerts: next })} />
+                  <Popover label="Alert" className={styles.pop} trigger={chip({ icon: <Bell {...I} />, about: "Alert", label: draft.alerts === null ? "Alert" : draft.alerts.length > 2 ? `${draft.alerts.length} alerts` : alertsText(draft.alerts), set: draft.alerts !== null })}>
+                    <AlertPick value={draft.alerts} usual={draft.allDay ? [] : usualAlerts} onChange={(next) => set({ alerts: next })} />
                   </Popover>
                   {chip({ icon: <TextAlignStart {...I} />, about: "Notes", label: "Notes", set: Boolean(draft.description), on: field === "notes", onClick: toggle("notes") })}
                   {chip({ icon: <Moon {...I} />, about: "Show me as free", label: "Show me as free", set: !draft.busy, onClick: () => set({ busy: !draft.busy }) })}

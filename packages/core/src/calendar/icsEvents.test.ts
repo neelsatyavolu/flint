@@ -41,6 +41,13 @@ describe("writing calendar files", () => {
     expect(e).toMatchObject({ title: "Team sync", start: at("2026-10-06T17:00:00Z"), end: at("2026-10-06T17:30:00Z"), timeZone: "America/Los_Angeles", location: "Room 4; east", description: "Line one\nLine two, with commas", alerts: [10], editable: true, yourResponse: null });
     expect(e!.guests.map((g) => [g.address, g.response, g.optional])).toEqual([["me@example.com", "accepted", false], ["ana@x.example", "needs-action", true]]);
   });
+  it("tells no alert from the usual ones", () => {
+    const back = (alerts: number[] | null) => read(newIcs(input({ alerts }), write).ics, "2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")[0]!.alerts;
+    expect(back(null)).toBeNull();
+    expect(back([])).toEqual([]);
+    expect(back([60, 5])).toEqual([60, 5]);
+    expect(newIcs(input({ alerts: [] }), write).ics).toContain("TRIGGER;VALUE=DATE-TIME:19760401T005545Z");
+  });
   it("makes all-day events of several days", () => {
     const { ics } = newIcs(input({ allDay: true, startDate: "2026-12-30", endDate: "2027-01-02" }), write);
     expect(ics).toContain("DTSTART;VALUE=DATE:20261230");

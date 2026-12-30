@@ -27,6 +27,8 @@ export type FlintHost = {
     open(action: string, arg?: string): Promise<void>;
     /** Closes the alert and shows it again in some minutes. */
     later(eventId: string, minutes: number): Promise<void>;
+    /** Fits the alert's window to the small pill, or back to the whole bar. */
+    small(on: boolean): Promise<void>;
     onShown(cb: () => void): () => void;
   };
   /** App updates. Missing in the web build. */

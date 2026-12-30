@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { AlignLeft, Bell, CalendarDays, Copy, ExternalLink, Link2, Mail, MapPin, Pencil, Repeat, Trash2, Users, Video, X } from "lucide-react";
+import { AlignLeft, Bell, CalendarDays, ChevronDown, Copy, ExternalLink, Link2, Mail, MapPin, Pencil, Repeat, Trash2, Users, Video, X } from "lucide-react";
 import clsx from "clsx";
 import type { CalendarEvent, CalendarInfo, InviteResponse, RsvpResponse } from "@flint/core";
 import { openExternal } from "../../lib/host";
-import { Avatar, Button, IconButton, useToast } from "../../ui";
+import { Avatar, Button, IconButton, Popover, useToast } from "../../ui";
 import { openComposer } from "../compose/composerStore";
-import { alertText } from "./alerts";
+import { alertsText } from "./alerts";
+import { AlertPick } from "./ComposerPicks";
 import { dayOf, whenText } from "./dates";
 import { colorVar, mapsUrl, meetingId } from "./look";
 import styles from "./EventDetails.module.css";
@@ -21,8 +22,10 @@ export const Linked = ({ text }: { text: string }) => <>{text.split(LINK).map((p
 
 const Row = ({ icon, children, top }: { icon: ReactNode; children: ReactNode; top?: boolean }) => <div className={clsx(styles.row, top && styles.top)}><span className={styles.icon}>{icon}</span><div className={styles.value}>{children}</div></div>;
 
-export function EventDetails({ event: e, calendar, now, onClose, onEdit, onDelete, onAnswer, onMail }: {
+export function EventDetails({ event: e, calendar, now, onClose, onEdit, onDelete, onAnswer, onAlerts, usualAlerts, onMail }: {
   event: CalendarEvent; calendar: CalendarInfo | undefined; now: number; onClose: () => void; onEdit: () => void; onDelete: () => void; onAnswer: (r: RsvpResponse) => void;
+  onAlerts: (minutes: number[] | null) => void;
+  usualAlerts: readonly number[];
   /** Finds the mail about this event. */
   onMail?: () => void;
 }) {
@@ -33,6 +36,9 @@ export function EventDetails({ event: e, calendar, now, onClose, onEdit, onDelet
   const id = meetingId(e);
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.show({ message: `${what} copied`, timeout: 2000 }));
   const mail = (extra: string) => openComposer({ mode: "new", to: others.map(({ name, address }) => ({ name, address })), subject: e.title, ...(extra ? { html: `<p>${extra}</p>` } : {}) });
+  // An all-day event has no usual alerts: five minutes before midnight helps nobody.
+  const usual = e.allDay ? [] : usualAlerts;
+  const alerts = e.alerts ?? usual;
   const near = !e.allDay && e.start - now < 30 * 60_000 && e.end > now;
   return (
     <div className={styles.details} style={colorVar(calendar?.color)}>
@@ -86,7 +92,13 @@ export function EventDetails({ event: e, calendar, now, onClose, onEdit, onDelet
         </Row>
       ) : null}
       {e.description ? <Row icon={<AlignLeft {...I} />} top><div className={styles.notes}><Linked text={e.description} /></div></Row> : null}
-      {e.alerts?.length ? <Row icon={<Bell {...I} />}>{e.alerts.map(alertText).join(", ")}</Row> : null}
+      {e.status === "cancelled" ? null : (
+        <Row icon={<Bell {...I} />}>
+          <Popover label="Alerts" className={styles.alerts} trigger={<button type="button" className={styles.pick} aria-label={`Alerts: ${alertsText(alerts)}`}>{alertsText(alerts)}<ChevronDown size={13} strokeWidth={1.5} /></button>}>
+            <AlertPick value={e.alerts} usual={usual} onChange={onAlerts} />
+          </Popover>
+        </Row>
+      )}
       {calendar ? <Row icon={<CalendarDays {...I} />}><span className={styles.calendar}><i />{calendar.name}{e.busy ? "" : " · shown as free"}</span></Row> : null}
       {onMail ? <button type="button" className={styles.link} onClick={onMail}>Find related mail</button> : null}
     </div>

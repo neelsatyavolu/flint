@@ -52,7 +52,8 @@ const sections = {
   calendar: z.object({
     weekStart: z.enum(["system", "sunday", "monday", "saturday"]), defaultCalendarId: z.string().max(2000).nullable(), defaultMinutes: z.number().int().min(5).max(1440),
     weekNumbers: z.boolean(), showDeclined: z.boolean(), hideEmptyDays: z.boolean(), macCalendars: z.boolean(),
-    alertStyle: z.enum(["off", "notification", "window"]), alertMinutes: z.number().int().min(0).max(120), alertMeetingsOnly: z.boolean(),
+    alertStyle: z.enum(["off", "notification", "window"]), // One number until 1.4.2.
+    alertMinutes: z.union([z.array(z.number().int().min(0).max(40_320)).max(5), z.number().int().min(0).max(120).transform((n) => [n])]), alertMeetingsOnly: z.boolean(),
     menuBar: z.boolean(), menuBarItems: z.array(z.enum(MENU_BAR_ITEMS)).max(MENU_BAR_ITEMS.length), menuBarIcon: z.enum(["day", "mark"]), panelParts: z.array(z.enum(PANEL_PARTS)).max(PANEL_PARTS.length), panelDays: z.number().int().min(1).max(60),
     joinShortcut: z.string().max(60), panelShortcut: z.string().max(60),
     zones: z.array(z.string().max(80)).max(12), markers: z.array(z.object({ date: z.string().regex(/^\d{4}-\d\d-\d\d$/), label: z.string().max(80) })).max(500),

@@ -114,6 +114,7 @@ export function createMockService(dataDir: string): FlintService {
     async createEvent() { throw notFound("Calendar"); },
     async updateEvent() { throw notFound("Event"); },
     async deleteEvent() { throw notFound("Event"); },
+    async setEventAlerts() { throw notFound("Event"); },
     async respondToEvent() { throw notFound("Event"); },
     async refreshCalendars() {},
     async pendingInvitations() { return []; },

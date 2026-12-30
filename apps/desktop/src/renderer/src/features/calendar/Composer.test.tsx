@@ -16,7 +16,7 @@ const onRemind = vi.fn();
 const onClose = vi.fn();
 function Host({ from = {} }: { from?: Parameters<typeof newDraft>[0] }) {
   const [draft, setDraft] = useState(() => newDraft({ calendarId: "work", ...from }, prefs));
-  return <ToastProvider><Composer draft={draft} calendars={calendars} first={0} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} onSave={onSave} onRemind={onRemind} onClose={onClose} /></ToastProvider>;
+  return <ToastProvider><Composer usualAlerts={[5]} draft={draft} calendars={calendars} first={0} onChange={(p) => setDraft((d) => ({ ...d, ...p }))} onSave={onSave} onRemind={onRemind} onClose={onClose} /></ToastProvider>;
 }
 const line = () => screen.getByRole("textbox", { name: "Title" });
 const type = (value: string) => fireEvent.change(line(), { target: { value } });

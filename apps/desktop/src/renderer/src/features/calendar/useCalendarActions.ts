@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { CalendarEvent, CalendarEventPatch, CalendarReminder, EventScope, PendingInvitation, RsvpResponse } from "@flint/core";
 import { useToast } from "../../ui/Toast";
-import { addReminder, answerEvent, answerPending, askChange, calendarStore, changeEvent, checkReminder, closeRail, createEvent, needsAsking, removeEvent, startDraft, type EventDraft } from "./calendarStore";
+import { addReminder, answerEvent, answerPending, askChange, calendarStore, changeEvent, checkReminder, closeRail, createEvent, needsAsking, removeEvent, setAlerts, startDraft, type EventDraft } from "./calendarStore";
 
 const why = (error: unknown): string => (error instanceof Error && error.message ? error.message : "Try again.");
 
@@ -29,6 +29,7 @@ export function useCalendarActions() {
       remove: (event: CalendarEvent, opts: { scope: EventScope; notify: boolean }) => run(removeEvent(event, opts), "Couldn't delete the event.", "Event deleted"),
       tryRemove: (event: CalendarEvent) => askChange({ event, patch: null }),
       answer: (event: CalendarEvent, response: RsvpResponse) => run(answerEvent(event, response), "Couldn't send your answer."),
+      alerts: (event: CalendarEvent, minutes: number[] | null) => run(setAlerts(event, minutes), "Couldn't change the alerts."),
       answerPending: (p: PendingInvitation, response: RsvpResponse) => run(answerPending(p, response), "Couldn't send your answer.", response === "accepted" ? `Accepted ${p.title}` : response === "tentative" ? `Answered maybe to ${p.title}` : `Declined ${p.title}`),
       /** Closes the card at once; `draft` brings it back when the reminder could not be saved. */
       remind: async (input: Parameters<typeof addReminder>[0], draft: EventDraft) => {

@@ -67,7 +67,7 @@ function fakeMac(granted = true) {
     if (q["op"] === "events") return events.filter((e) => e.start < (q["to"] as number) && e.end > (q["from"] as number));
     if (q["op"] === "reminders") return reminders;
     if (q["op"] === "saveReminder") { Object.assign(reminders[0]!, q["reminder"]); return true; }
-    if (q["op"] === "save" && !q["id"]) { events.push({ ...events[0]!, id: "m2", uid: "u2", occurrence: 1, ...(q["patch"] as object) }); return true; }
+    if (q["op"] === "save" && !q["id"]) { events.push({ ...events[0]!, id: "m2", uid: "u2", occurrence: 1, ...(q["patch"] as object), alerts: (q["patch"] as { alerts: never[] | null }).alerts ?? [] }); return true; }
     if (q["op"] === "delete") { events.splice(events.findIndex((e) => e.id === q["id"]), 1); return true; }
     return true;
   };
@@ -104,6 +104,30 @@ describe("the Mac's calendars", () => {
     expect((await service.listEvents(range)).events).toEqual([]);
     await service.refreshCalendars();
     expect((await service.listCalendars()).find((c) => c.id === home.id)).toMatchObject({ visible: false, color: "#123456" });
+  });
+
+  it("uses the usual alerts until an event gets its own, and remembers none", async () => {
+    const mac = fakeMac();
+    const { service } = await rig({ mac: mac.run });
+    await service.requestMacCalendarAccess();
+    await service.refreshCalendars();
+    const alerts = async () => Object.fromEntries((await service.listEvents(range)).events.map((e) => [e.title, e.alerts]));
+    expect(await alerts()).toEqual({ Haircut: null });
+    const hair = (await service.listEvents(range)).events[0]!;
+    await service.setEventAlerts(hair.id, [60, 10]);
+    await service.refreshCalendars();
+    expect(await alerts()).toEqual({ Haircut: [60, 10] });
+    await expect(service.setEventAlerts(hair.id, [-1])).rejects.toThrow(/five alerts/);
+    await service.updateEvent(hair.id, { alerts: [] });
+    expect(await alerts()).toEqual({ Haircut: [] });
+    await service.updateEvent(hair.id, { alerts: null });
+    expect(await alerts()).toEqual({ Haircut: null });
+    mac.events[0]!.alerts = [15] as never[];
+    await service.setEventAlerts(hair.id, null);
+    await service.refreshCalendars();
+    expect(await alerts()).toEqual({ Haircut: null });
+    await service.createEvent({ calendarId: hair.calendarId, title: "Walk", start: NOW + HOUR, end: NOW + 2 * HOUR, allDay: false, startDate: null, endDate: null, timeZone: "UTC", location: "", description: "", guests: [], rrule: null, alerts: [], busy: true, meet: false });
+    expect(await alerts()).toEqual({ Walk: [], Haircut: null });
   });
 
   it("checks off a reminder", async () => {

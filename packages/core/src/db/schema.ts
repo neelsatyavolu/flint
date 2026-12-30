@@ -545,4 +545,12 @@ export const MIGRATIONS: readonly string[] = [
     WHERE EXISTS (SELECT 1 FROM message_folders own WHERE own.message_id = m.id AND own.folder_id = m.folder_id)
   );
   `,
+  /* 21: Alerts the user set in Flint for an event, whoever owns it. `key` is an event's uid (every occurrence) or its id (one of them).
+        Calendars are read again, because an event without an alarm used to be kept as one with alerts turned off. */ `
+  CREATE TABLE calendar_alerts (
+    key TEXT PRIMARY KEY,
+    minutes_json TEXT NOT NULL
+  );
+  UPDATE calendars SET version = NULL;
+  `,
 ];

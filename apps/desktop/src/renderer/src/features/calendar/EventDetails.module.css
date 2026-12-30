@@ -33,3 +33,7 @@
 .link { align-self: flex-start; margin: 12px 0 0 -8px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; font: 400 12.5px / 1 var(--font-ui); color: var(--fg-3); }
 .value .link { margin-top: 4px; }
 .link:hover { background: var(--hover); color: var(--fg); }
+.pick { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin: -4px -8px; padding: 4px 8px; border: 0; border-radius: var(--r-control); background: transparent; font: inherit; color: inherit; text-align: left; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.pick:hover, .pick[aria-expanded="true"] { background: var(--hover); color: var(--fg); }
+.pick svg { flex: none; color: var(--fg-3); }
+.alerts { min-width: 220px; padding: 6px; }

@@ -12,6 +12,9 @@ const log = logger("calendar-bar");
 const DAY = 86_400_000;
 /** setTimeout can't wait longer than this; the minute tick plans again anyway. */
 const PLAN_AHEAD_MS = 2 * 60_000;
+/** An alert can come four weeks before its event. */
+const READ_DAYS = 29;
+const LATER_MAX = 40_320;
 
 export type CalendarBar = ReturnType<typeof createCalendarBar>;
 
@@ -33,12 +36,15 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
     const url = e?.conference?.url;
     if (!isSafeExternalUrl(url)) return false;
     void shell.openExternal(url);
+    if (e) alertWindow.close(e.id);
     return true;
   };
+  /** What the reminder bar shows comes first. */
+  const toJoin = (): CalendarEvent | null => events.find((e) => e.id === alertWindow.shown() && e.conference?.url) ?? meetingToJoin(events, Date.now());
   const note = (title: string, body: string): void => { if (Notification.isSupported()) new Notification({ title, body, silent: true }).show(); };
 
   const alert = (e: CalendarEvent): void => {
-    if (settings?.alertStyle === "window") { alertWindow.show(e.id); return; }
+    if (settings?.alertStyle === "window") { alertWindow.show(e); return; }
     if (!Notification.isSupported()) return;
     const call = Boolean(e.conference?.url);
     const body = [e.start > Date.now() ? `Starts ${until(e, Date.now())}` : "Starting now", e.location ?? e.conference?.label].filter(Boolean).join(" · ");
@@ -55,6 +61,8 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
     const now = Date.now();
     for (const a of alertsFor(events, settings, now)) {
       if (alerted.has(a.key) || a.at > now + PLAN_AHEAD_MS) continue;
+      // Snoozed: nothing more about this event until then.
+      if (a.at <= (later.get(a.event.id) ?? 0)) { alerted.add(a.key); continue; }
       alertTimers.push(setTimeout(() => { if (!alerted.has(a.key)) { alerted.add(a.key); alert(a.event); } }, Math.max(0, a.at - now)));
     }
     for (const [id, at] of later) {
@@ -79,7 +87,7 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
     if (!service || !settings || stopped || (!settings.menuBar && settings.alertStyle === "off")) return;
     const midnight = new Date().setHours(0, 0, 0, 0);
     try {
-      events = (await service.listEvents({ from: midnight, to: midnight + 8 * DAY })).events;
+      events = (await service.listEvents({ from: midnight, to: midnight + READ_DAYS * DAY })).events;
     } catch (err) {
       log.warn("couldn't read events", { message: String(err) });
     }
@@ -109,12 +117,15 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
         log.warn("shortcut can't be used", { key, message: String(err) });
       }
     };
-    bind(settings.joinShortcut, () => { if (!join(meetingToJoin(events, Date.now()))) note("No meeting to join", "Nothing with a video link is coming up."); });
+    bind(settings.joinShortcut, () => { if (!join(toJoin())) note("No meeting to join", "Nothing with a video link is coming up."); });
     bind(settings.panelShortcut, () => { if (tray) panel.toggle(tray); });
   };
 
   const apply = (next: CalendarSettings): void => {
     settings = next;
+    if (next.alertStyle === "off") later.clear();
+    if (next.alertStyle !== "window") alertWindow.destroy();
+    plan();
     if (next.menuBar && !tray) {
       tray = new Tray(nativeImage.createEmpty());
       tray.setToolTip("Flint Calendar");
@@ -149,11 +160,12 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
     opts.openApp(action, typeof arg === "string" ? arg : undefined);
   });
   ipcMain.handle(CHANNELS.alertLater, (e, id: unknown, minutes: unknown) => {
-    if (!mine(e) || typeof id !== "string" || typeof minutes !== "number" || !(minutes > 0 && minutes <= 120)) return;
+    if (!mine(e) || typeof id !== "string" || typeof minutes !== "number" || !(minutes > 0 && minutes <= LATER_MAX)) return;
     later.set(id, Date.now() + minutes * 60_000);
-    alertWindow.close();
+    alertWindow.close(id);
     plan();
   });
+  ipcMain.handle(CHANNELS.alertSmall, (e, on: unknown) => { if (e.sender === alertWindow.window()?.webContents) alertWindow.small(on === true); });
 
   return {
     windows,
@@ -166,7 +178,7 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
       alertTimers.forEach(clearTimeout);
       keys.forEach((k) => globalShortcut.unregister(k));
       panel.destroy();
-      alertWindow.close();
+      alertWindow.destroy();
       tray?.destroy();
       tray = null;
     },

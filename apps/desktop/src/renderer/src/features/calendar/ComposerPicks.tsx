@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import clsx from "clsx";
 import type { CalendarInfo } from "@flint/core";
 import { Input, Toggle } from "../../ui";
-import { ALERT_CHOICES, alertText } from "./alerts";
+import { ALERT_CHOICES, alertsText, alertText, toggleAlert } from "./alerts";
 import { at, dayOf, lengthText, timeText } from "./dates";
 import { colorVar } from "./look";
 import { MiniMonth } from "./MiniMonth";
@@ -71,14 +71,14 @@ export function RepeatPick({ rule, day, allDay, custom, onChange }: { rule: stri
   );
 }
 
-export function AlertPick({ value, onChange }: { value: number[] | null; onChange: (next: number[] | null) => void }) {
+export function AlertPick({ value, usual, onChange }: { value: number[] | null; /** What null means. */ usual: readonly number[]; onChange: (next: number[] | null) => void }) {
   const on = value ?? [];
   const all = useMemo(() => [...new Set([...ALERT_CHOICES, ...on])].sort((a, b) => a - b), [on]);
   return (
     <div role="listbox" aria-label="Alerts" aria-multiselectable="true">
-      <Choice on={value === null} onPick={() => onChange(null)}>The calendar's usual alerts</Choice>
+      <Choice on={value === null} onPick={() => onChange(null)}><span>Usual<small className={styles.usual}>{alertsText(usual)}</small></span></Choice>
       <Choice on={value !== null && on.length === 0} onPick={() => onChange([])}>None</Choice>
-      {all.map((m) => <Choice key={m} on={on.includes(m)} onPick={() => onChange(on.includes(m) ? on.filter((x) => x !== m) : [...on, m].sort((a, b) => a - b))}>{alertText(m)}</Choice>)}
+      {all.map((m) => <Choice key={m} on={on.includes(m)} onPick={() => onChange(toggleAlert(on, m))}>{alertText(m)}</Choice>)}
     </div>
   );
 }

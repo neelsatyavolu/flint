@@ -59,11 +59,11 @@ export function menuBarText(events: CalendarEvent[], settings: Pick<CalendarSett
 }
 
 export type Alert = { key: string; at: number; event: CalendarEvent };
-/** Every alert from a little before `now` on. An event's own alerts win over the usual one. */
+/** Every alert from a little before `now` on. An event's own alerts win over the usual ones; an all-day event has only its own. */
 export function alertsFor(events: CalendarEvent[], settings: Pick<CalendarSettings, "alertStyle" | "alertMinutes" | "alertMeetingsOnly">, now: number): Alert[] {
   if (settings.alertStyle === "off") return [];
-  return timed(events).filter((e) => e.end > now && e.yourResponse !== "needs-action" && (e.alerts?.length || !settings.alertMeetingsOnly || isMeeting(e)))
-    .flatMap((event) => (event.alerts ?? [settings.alertMinutes]).map((m) => ({ key: `${event.id}|${event.start}|${m}`, at: event.start - m * MIN, event })))
+  return events.filter((e) => going(e) && e.end > now && e.yourResponse !== "needs-action" && (e.alerts?.length || (!e.allDay && (!settings.alertMeetingsOnly || isMeeting(e)))))
+    .flatMap((event) => [...new Set(event.alerts ?? settings.alertMinutes)].map((m) => ({ key: `${event.id}|${event.start}|${m}`, at: event.start - m * MIN, event })))
     .filter((a) => a.at > now - LATE_MS)
     .sort((a, b) => a.at - b.at);
 }

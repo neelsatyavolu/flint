@@ -58,7 +58,7 @@ function build(now: number): { events: CalendarEvent[]; reminders: CalendarRemin
   return { events, reminders: [reminder("r1", "Send the contract back", at(0, 16)), reminder("r2", "Water the plants", at(0, 0), false), reminder("r3", "Book the ski rental", at(1, 9)), reminder("r4", "Renew passport", null)] };
 }
 
-type MockCalendarApi = Pick<FlintApi, "listCalendars" | "updateCalendar" | "listEvents" | "searchEvents" | "createEvent" | "updateEvent" | "deleteEvent" | "respondToEvent" | "refreshCalendars" | "pendingInvitations" | "saveReminder" | "deleteReminder" | "macCalendarAccess" | "requestMacCalendarAccess">;
+type MockCalendarApi = Pick<FlintApi, "listCalendars" | "updateCalendar" | "listEvents" | "searchEvents" | "createEvent" | "updateEvent" | "deleteEvent" | "setEventAlerts" | "respondToEvent" | "refreshCalendars" | "pendingInvitations" | "saveReminder" | "deleteReminder" | "macCalendarAccess" | "requestMacCalendarAccess">;
 
 export function mockCalendarApi({ now, emit, latency }: { now: () => number; emit: (e: FlintEvent) => void; latency: number }): MockCalendarApi {
   let { events, reminders } = build(now());
@@ -119,6 +119,11 @@ export function mockCalendarApi({ now, emit, latency }: { now: () => number; emi
       events = events.filter((e) => !hit.has(e.id));
       changed();
     },
+    async setEventAlerts(id, minutes) {
+      const { uid } = find(id);
+      events = events.map((e) => (e.uid === uid ? { ...e, alerts: minutes } : e));
+      changed();
+    },
     async respondToEvent(id, response) {
       await pause(200);
       const { uid } = find(id);
@@ -139,6 +144,6 @@ export function mockCalendarApi({ now, emit, latency }: { now: () => number; emi
     },
     async deleteReminder(id) { reminders = reminders.filter((r) => r.id !== id); changed(); },
     async macCalendarAccess() { return { events: access, reminders: access }; },
-    async requestMacCalendarAccess() { await pause(500); access = "granted"; return { events: access, reminders: access }; },
+    async requestMacCalendarAccess() { await pause(500); access = "granted"; if (!calendars.some((c) => c.id === "home")) calendars = [...calendars, { ...REMINDERS, id: "home", kind: "events", name: "Home", color: "#8c62b8" }]; changed(); return { events: access, reminders: access }; },
   };
 }

@@ -4,13 +4,15 @@ import type { Sql } from "./sql";
 
 export type StoredCalendar = CalendarInfo & { key: string; version: string | null; syncedFrom: number | null; syncedTo: number | null; syncedAt: number | null };
 type CalRow = { id: string; source_id: string; key: string; info_json: string; hidden: number; color: string | null; version: string | null; synced_from: number | null; synced_to: number | null; synced_at: number | null };
-type EventRow = { id: string; calendar_id: string; event_json: string; ref_json: string };
+type EventRow = { id: string; calendar_id: string; event_json: string; ref_json: string; own_alerts: string | null };
+/** An event with the alerts the user gave it here. */
+const EVENT = "e.*, (SELECT minutes_json FROM calendar_alerts a WHERE a.key IN (e.id, e.uid) ORDER BY a.key = e.id DESC LIMIT 1) AS own_alerts";
 
 const toCalendar = (r: CalRow): StoredCalendar => {
   const info = JSON.parse(r.info_json) as CalendarInfo;
   return { ...info, id: r.id, sourceId: r.source_id, color: r.color ?? info.color, visible: r.hidden === 0, key: r.key, version: r.version, syncedFrom: r.synced_from, syncedTo: r.synced_to, syncedAt: r.synced_at };
 };
-const toEvent = (r: EventRow): CalendarEvent => ({ ...(JSON.parse(r.event_json) as CalendarEvent), id: r.id, calendarId: r.calendar_id });
+const toEvent = (r: EventRow): CalendarEvent => ({ ...(JSON.parse(r.event_json) as CalendarEvent), id: r.id, calendarId: r.calendar_id, ...(r.own_alerts ? { alerts: JSON.parse(r.own_alerts) as number[] | null } : {}) });
 const words = (e: RemoteEvent): string =>
   [e.title, e.location, e.description, e.organizer?.name, e.organizer?.address, ...e.guests.flatMap((g) => [g.name, g.address])].filter(Boolean).join("\n").toLowerCase().slice(0, 20_000);
 
@@ -86,14 +88,36 @@ export class CalendarRepo {
   eventsInRange(from: number, to: number): CalendarEvent[] {
     // An event with no length still belongs to the moment it starts.
     return this.q.all<EventRow>(
-      `SELECT e.* FROM calendar_events e JOIN calendars c ON c.id = e.calendar_id
+      `SELECT ${EVENT} FROM calendar_events e JOIN calendars c ON c.id = e.calendar_id
        WHERE c.hidden = 0 AND e.start_at < ? AND (e.end_at > ? OR e.start_at >= ?) ORDER BY e.start_at, e.end_at DESC, e.id`, to, from, from,
     ).map(toEvent);
   }
 
   eventById(id: string): { event: CalendarEvent; ref: EventRef } | null {
-    const r = this.q.get<EventRow>("SELECT * FROM calendar_events WHERE id = ?", id);
+    const r = this.q.get<EventRow>(`SELECT ${EVENT} FROM calendar_events e WHERE e.id = ?`, id);
     return r ? { event: toEvent(r), ref: JSON.parse(r.ref_json) as EventRef } : null;
+  }
+
+  /** Gives an event (by id) or all its occurrences (by uid) alerts of their own, or the usual ones whatever its calendar says. Null forgets the choice. */
+  setAlerts(key: string, minutes: readonly number[] | "usual" | null): void {
+    if (minutes) this.q.run("INSERT OR REPLACE INTO calendar_alerts (key, minutes_json) VALUES (?, ?)", key, JSON.stringify(minutes === "usual" ? null : minutes));
+    else this.q.run("DELETE FROM calendar_alerts WHERE key = ?", key);
+  }
+
+  /** The same for a whole series: occurrences lose what they were given one by one. */
+  setSeriesAlerts(uid: string, minutes: readonly number[] | "usual" | null): void {
+    this.q.run("DELETE FROM calendar_alerts WHERE key IN (SELECT id FROM calendar_events WHERE uid = ?)", uid);
+    this.setAlerts(uid, minutes);
+  }
+
+  /** An event just written, in a calendar that may be hidden. */
+  eventAt(calendarId: string, start: number, title: string): CalendarEvent | null {
+    const rows = this.q.all<EventRow>(`SELECT ${EVENT} FROM calendar_events e WHERE e.calendar_id = ? AND e.start_at = ? ORDER BY e.rowid DESC`, calendarId, start);
+    return rows.map(toEvent).find((e) => e.title === title) ?? null;
+  }
+
+  hasAlerts(key: string): boolean {
+    return this.q.get("SELECT 1 FROM calendar_alerts WHERE key = ?", key) !== undefined;
   }
 
   /** Events holding every word, the soonest first and past ones after them; a repeating event counts once each way. */
@@ -103,7 +127,7 @@ export class CalendarRepo {
     const like = terms.map(() => "e.words LIKE ? ESCAPE '\\'").join(" AND ");
     const args = terms.map((t) => `%${t.replace(/[\\%_]/g, "\\$&")}%`);
     const find = (when: string, order: string) => this.q.all<EventRow & { uid: string }>(
-      `SELECT e.* FROM calendar_events e JOIN calendars c ON c.id = e.calendar_id WHERE c.hidden = 0 AND ${like} AND ${when} ORDER BY ${order} LIMIT 400`, ...args, now);
+      `SELECT ${EVENT} FROM calendar_events e JOIN calendars c ON c.id = e.calendar_id WHERE c.hidden = 0 AND ${like} AND ${when} ORDER BY ${order} LIMIT 400`, ...args, now);
     const once = (rows: (EventRow & { uid: string })[]) => [...new Map([...rows].reverse().map((r) => [`${r.calendar_id}|${r.uid}`, r])).values()].reverse();
     return [...once(find("e.end_at >= ?", "e.start_at")), ...once(find("e.end_at < ?", "e.start_at DESC"))].slice(0, limit).map(toEvent);
   }

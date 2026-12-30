@@ -18,3 +18,4 @@
 .lengths button { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-control); background: var(--hover); font: 400 12.5px / 1 var(--font-ui); color: var(--fg-2); font-variant-numeric: tabular-nums; transition: background-color var(--dur-fast) var(--ease); }
 .lengths button:hover { background: var(--active); color: var(--fg); }
 .lengths button[aria-pressed="true"] { background: var(--primary); color: var(--primary-fg); font-weight: 500; }
+.usual { display: block; font: 400 12px / 16px var(--font-ui); color: var(--fg-3); }

@@ -21,7 +21,7 @@ export const occurrenceKey = (at: number, allDay: boolean): string => {
 };
 
 /** One VEVENT of a file as Flint reads invitations, plus what a calendar shows on top. */
-type Read = { invite: ParsedInvite; alerts: number[]; busy: boolean; status: RemoteEvent["status"]; recurrenceAt: number | null };
+type Read = { invite: ParsedInvite; alerts: number[] | null; busy: boolean; status: RemoteEvent["status"]; recurrenceAt: number | null };
 
 function read(cal: Comp, ev: Comp, own: readonly string[], now: number): Read | null {
   const one = new ICAL.Component("vcalendar");
@@ -29,10 +29,13 @@ function read(cal: Comp, ev: Comp, own: readonly string[], now: number): Read | 
   one.addSubcomponent(new ICAL.Component(structuredClone(ev.jCal)));
   const invite = parseInvite(one.toString(), { ownAddresses: own, now });
   if (!invite) return null;
-  const alerts = ev.getAllSubcomponents("valarm").flatMap((a) => {
+  const alarms = ev.getAllSubcomponents("valarm");
+  const times = alarms.flatMap((a) => {
     const t = a.getFirstPropertyValue("trigger") as unknown;
     return t instanceof ICAL.Duration && t.toSeconds() <= 0 ? [Math.round(-t.toSeconds() / 60)] : [];
   });
+  // No alarm says nothing, so the usual alerts apply. Apple writes ACTION:NONE when the user picked no alert.
+  const alerts = times.length || alarms.some((a) => text(a, "action").toUpperCase() === "NONE") ? times : null;
   const key = invite.recurrenceId;
   const m = key ? /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d))?/.exec(key) : null;
   const status = text(ev, "status").toUpperCase();
@@ -148,9 +151,19 @@ function setGuests(ev: Comp, guests: CalendarEventInput["guests"], organizer: Ad
   for (const g of guests) if (g.address.toLowerCase() !== organizer.address.toLowerCase()) add(g.address, g.name, g.optional, "NEEDS-ACTION");
 }
 
-function setAlerts(ev: Comp, alerts: number[]): void {
+/** Null leaves the usual alerts to apply; none at all is written the way Apple Calendar does, or it would read as null. */
+function setAlerts(ev: Comp, alerts: number[] | null): void {
   for (const a of ev.getAllSubcomponents("valarm")) ev.removeSubcomponent(a);
-  for (const minutes of alerts) {
+  if (alerts?.length === 0) {
+    const none = new ICAL.Component("valarm");
+    none.addPropertyWithValue("action", "NONE");
+    const trigger = new ICAL.Property("trigger");
+    trigger.resetType("date-time");
+    trigger.setValue(ICAL.Time.fromString("1976-04-01T00:55:45Z", trigger));
+    none.addProperty(trigger);
+    ev.addSubcomponent(none);
+  }
+  for (const minutes of alerts ?? []) {
     const a = new ICAL.Component("valarm");
     a.addPropertyWithValue("action", "DISPLAY");
     a.addPropertyWithValue("description", text(ev, "summary") || "Event");
@@ -165,7 +178,7 @@ function fill(ev: Comp, patch: CalendarEventPatch, organizer: Address): void {
   if (patch.description !== undefined) setText(ev, "description", patch.description);
   if (patch.busy !== undefined) setText(ev, "transp", patch.busy ? "OPAQUE" : "TRANSPARENT");
   if (patch.guests !== undefined) setGuests(ev, patch.guests, organizer);
-  if (patch.alerts !== undefined) setAlerts(ev, patch.alerts ?? []);
+  if (patch.alerts !== undefined) setAlerts(ev, patch.alerts);
 }
 
 function stamp(ev: Comp, now: number, bump: boolean): void {

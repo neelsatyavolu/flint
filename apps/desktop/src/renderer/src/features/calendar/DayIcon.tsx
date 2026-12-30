@@ -1,9 +1,10 @@
-/** The menu bar's calendar page with today's number, as in main/calendar/tray-icon.ts. */
+/** The menu bar's calendar page with today's number, as in main/calendar/tray-icon.ts. `size` is its height. */
 export function DayIcon({ day, size = 18 }: { day: number; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 18 18" fill="currentColor" aria-hidden>
-      <path fillRule="evenodd" d="M4.7 1.5h8.6a3.2 3.2 0 0 1 3.2 3.2v8.6a3.2 3.2 0 0 1-3.2 3.2H4.7a3.2 3.2 0 0 1-3.2-3.2V4.7a3.2 3.2 0 0 1 3.2-3.2ZM2.75 4v9.3a1.95 1.95 0 0 0 1.95 1.95h8.6a1.95 1.95 0 0 0 1.95-1.95V4Z" />
-      <text x="9" y="12.75" textAnchor="middle" fontFamily="system-ui, sans-serif" fontWeight="700" fontSize="8.8" letterSpacing="-0.15">{day}</text>
+    <svg width={(size * 22) / 18} height={size} viewBox="0 0 22 18" fill="currentColor" aria-hidden>
+      <rect x="1.625" y="1.125" width="18.75" height="15.75" rx="3.875" fill="none" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M2.25 4h17.5a3.25 3.25 0 0 0-3.25-2.25h-11A3.25 3.25 0 0 0 2.25 4Z" opacity="0.32" />
+      <text x="11" y="13" textAnchor="middle" fontFamily="-apple-system, system-ui, sans-serif" fontWeight="700" fontSize="10.5">{day}</text>
     </svg>
   );
 }

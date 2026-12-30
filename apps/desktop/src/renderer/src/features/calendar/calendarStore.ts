@@ -177,6 +177,8 @@ export async function createEvent({ id: _i, original: _o, chosen: _c, invite: _n
 }
 export const changeEvent = (event: CalendarEvent, patch: CalendarEventPatch, opts: { scope: EventScope; notify: boolean }): Promise<void> =>
   optimistic(event.id, looks(event, patch), () => flint.updateEvent(event.id, patch, opts));
+/** The alerts of an event and its other occurrences, kept on this computer. */
+export const setAlerts = (event: CalendarEvent, minutes: number[] | null): Promise<void> => optimistic(event.id, { ...event, alerts: minutes }, () => flint.setEventAlerts(event.id, minutes));
 export async function removeEvent(event: CalendarEvent, opts: { scope: EventScope; notify: boolean }): Promise<void> {
   if (get().openId === event.id) set({ openId: null });
   await optimistic(event.id, null, () => flint.deleteEvent(event.id, opts));

@@ -54,7 +54,7 @@ try {
   await holdTray();
 
   await step("the item names the next event and counts down", async () => {
-    await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: true, alertStyle: "window", alertMinutes: 5 } }));
+    await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: true, alertStyle: "window", alertMinutes: [5] } }));
     await sleep(300);
     for (let i = 0; i < 20 && !/Design review/.test(await tray("title")); i++) await sleep(250);
     const text = await tray("title");
@@ -62,6 +62,7 @@ try {
     return text;
   });
   await step("the panel lists the day", async () => {
+    await app.evaluate(({ app: a }) => { a.on("did-resign-active" as never, () => { (globalThis as { left?: boolean }).left = true; }); });
     await tray("click");
     const p = await page("panel");
     await p.getByText("Design review").first().waitFor();
@@ -75,6 +76,8 @@ try {
     await p.getByRole("button", { name: "Countdown" }).click();
     await sleep(600);
     await p.screenshot({ path: join(SHOTS, "50-menu-bar-settings.png") });
+    // Someone using the Mac meanwhile takes the focus, and then the panel is right to close.
+    if (await app.evaluate(() => (globalThis as { left?: boolean }).left)) return "another app took the focus: not checked further";
     if (!(await visible("panel"))) throw new Error("Settings closed the panel");
     await p.keyboard.press("Escape");
     await p.getByText("Design review").first().waitFor();
@@ -82,14 +85,30 @@ try {
     await sleep(300);
     if (await visible("panel")) throw new Error("Escape didn't close it");
   });
-  await step("the alert window comes up on time and can wait", async () => {
+  await step("the reminder bar comes up on time at the bottom, folds and waits", async () => {
     const p = await page("alert");
     await p.getByText("Design review").waitFor();
     const early = start - 5 * MIN - Date.now();
     await sleep(500);
-    await p.screenshot({ path: join(SHOTS, "51-meeting-alert.png") });
-    await p.getByRole("button", { name: "In 5 min" }).click();
+    await p.screenshot({ path: join(SHOTS, "51-meeting-alert.png"), omitBackground: true });
+    const spot = () => app.evaluate(({ BrowserWindow, screen }) => {
+      const b = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("view=alert"))!.getBounds();
+      const a = screen.getDisplayMatching(b).workArea;
+      return { width: b.width, off: Math.abs(b.x + b.width / 2 - (a.x + a.width / 2)), below: a.y + a.height - (b.y + b.height) };
+    });
+    const full = await spot();
+    if (full.off > 1 || full.below !== 0) throw new Error(`it is at ${JSON.stringify(full)}`);
+    await p.getByRole("button", { name: "Make it small" }).click();
+    await sleep(900);
+    const pill = await spot();
+    if (pill.width >= full.width || pill.off > 1 || pill.below !== 0) throw new Error(`the pill is at ${JSON.stringify(pill)}`);
+    await p.screenshot({ path: join(SHOTS, "52-meeting-pill.png"), omitBackground: true });
+    await p.getByRole("button", { name: /Show$/ }).click();
+    await sleep(700);
+    await p.getByRole("button", { name: "Remind me later" }).click();
     await sleep(400);
+    await p.getByRole("button", { name: "in 5 min", exact: true }).click();
+    await sleep(700);
     if (await visible("alert")) throw new Error("it stayed");
     if (early > 1000) throw new Error(`${early} ms early`);
   });
