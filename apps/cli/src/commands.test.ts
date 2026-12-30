@@ -60,9 +60,9 @@ describe("list and search", () => {
     expect(empty.code).toBe(1);
     expect(empty.err).toMatch(/Give a search query/);
     expect(f.calls).toHaveLength(0);
-    const r = await exec(["search", "filename:menu.pdf label:foo from:cindy after:nope", "--json"], f);
+    const r = await exec(["search", "filename:menu.pdf bcc:kim label:foo from:cindy after:nope", "--json"], f);
     expect(r.code).toBe(0);
-    expect(r.err).toContain("filename:menu.pdf, label:foo");
+    expect(r.err).toContain("plain text: bcc:kim, label:foo");
     expect(r.err).not.toContain("from:cindy,");
     expect(r.err).toContain("after:nope");
     expect(JSON.parse(r.out).items).toEqual([]);

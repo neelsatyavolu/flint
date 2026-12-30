@@ -46,7 +46,7 @@ export async function list(ctx: Ctx, opts: ListOpts): Promise<void> {
   emit(ctx, page, (p) => threadTable(ctx, p.items));
 }
 
-const OPERATORS = "from:, to:, cc:, subject:, in:, account:, has:attachment, is:unread|read|pinned|snoozed, before:YYYY-MM-DD, after:YYYY-MM-DD";
+const OPERATORS = "from:, to:, cc:, subject:, in:, account:, filename:, has:attachment, is:unread|read|pinned|snoozed|muted, before:YYYY-MM-DD, after:YYYY-MM-DD, older_than:7d, newer_than:2w, larger:5m, smaller:500k";
 
 /** Bare words that look like operators the search does not understand, so an agent can tell "no match" from "ignored". */
 export function unrecognizedOperators(query: string): string[] {

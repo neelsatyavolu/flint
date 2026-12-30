@@ -49,9 +49,10 @@ Approval flow
 
 Search operators ("flint search <query>")
   from: to: cc: subject: in: account:   in: takes inbox, sent, drafts, trash, spam, archive or a folder name
-  has:attachment   is:unread  is:read  is:pinned  is:snoozed   before:YYYY-MM-DD  after:YYYY-MM-DD
+  has:attachment   is:unread  is:read  is:pinned  is:snoozed  is:muted   before:YYYY-MM-DD  after:YYYY-MM-DD
+  filename:menu.pdf   older_than:7d  newer_than:2w (d, w, m, y)   larger:5m  smaller:500k
   A leading - negates ("-from:news"), "quoted phrases" match exactly.
-  Anything else (filename:, label:) is treated as plain text and a warning goes to stderr.
+  Anything else (label:, bcc:) is treated as plain text and a warning goes to stderr.
   Only recent mail is on this computer. Add --server to also search the mail server for older matches.
 
 Recipes
