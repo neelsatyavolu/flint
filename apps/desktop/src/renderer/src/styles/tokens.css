@@ -135,6 +135,9 @@
   --dur-fast: 150ms;
   --dur-panel: 200ms;
   --dur-collapse: 160ms;
+  /* A damped spring: leaves fast, passes its target by about 1.5%, settles. For things that move, never for color. */
+  --spring: linear(0, 0.0503, 0.1665, 0.3098, 0.4554, 0.5889, 0.7032, 0.796, 0.868, 0.9213, 0.9591, 0.9846, 1.0005, 1.0096, 1.014, 1.0152, 1.0145, 1.0127, 1.0105, 1.0083, 1.0063, 1.0046, 1.0031, 1.002, 1.0012, 1.0006, 1.0002, 1, 1);
+  --dur-spring: 420ms;
 
   /* Focus: the solid accent clears 3:1 on every plane in both themes. */
   --focus-ring: 2px solid var(--accent);
@@ -232,6 +235,7 @@
     --dur-fast: 0ms;
     --dur-panel: 0ms;
     --dur-collapse: 0ms;
+    --dur-spring: 0ms;
   }
 }
 

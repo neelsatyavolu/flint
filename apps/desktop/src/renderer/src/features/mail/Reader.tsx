@@ -34,6 +34,8 @@ import { onUserScroll, scrollTargetTop } from "./scrollTarget";
 import { prefetchThread, useThread } from "./useThread";
 import { unsubscribeExplanation, unsubscribedMessage } from "./blockSender";
 import { PRINT_EVENT, printThread } from "./printThread";
+import { EASE_OUT, canAnimate, cascade } from "../../lib/motion";
+import { useReaderMotion } from "./useReaderMotion";
 import styles from "./Reader.module.css";
 
 
@@ -418,7 +420,25 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
     return () => ro?.disconnect();
   }, [dockOpen, request?.nonce, staged]);
 
+  // Unfolding the older messages, or opening one, shows where they came from.
+  const lastFold = useRef(folded);
+  useLayoutEffect(() => {
+    const opened = lastFold.current - folded;
+    lastFold.current = folded;
+    if (opened > 0) cascade([...(messagesRef.current?.children ?? [])].slice(0, opened).reverse(), { y: 14, step: 24, max: 8 });
+  }, [folded]);
+  const toggled = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = toggled.current === null ? -1 : thread.messages.slice(folded).findIndex((m) => m.id === toggled.current);
+    toggled.current = null;
+    const card = messagesRef.current?.children[at + (folded > 0 ? 1 : 0)];
+    if (at >= 0 && card && canAnimate()) card.animate([{ opacity: 0.2, clipPath: "inset(0 0 70% 0)" }, { opacity: 1, clipPath: "inset(0 0 0 0)" }], { duration: 320, easing: EASE_OUT });
+    // Only the message that was just opened or closed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded]);
+
   const toggle = useCallback((id: number) => {
+    toggled.current = id;
     setExpanded((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
@@ -636,8 +656,10 @@ export function Reader() {
 
   // Once a newly opened thread is on screen: keyboard users get focus on its subject, everyone else an announcement.
   const sectionRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const frontId = front?.id;
+  useReaderMotion(scrollRef, frontId);
   const frontSubject = front?.subject;
   useEffect(() => {
     if (frontId === undefined || frontId !== openId) return;
@@ -673,7 +695,7 @@ export function Reader() {
     <section ref={sectionRef} className={clsx(styles.reader, full && styles.full)} aria-label="Conversation">
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
       <ReaderToolbar thread={thread} />
-      <div className={styles.scroll} data-reader-scroll>
+      <div ref={scrollRef} className={styles.scroll} data-reader-scroll>
         {openId === null ? (
           <div className={styles.empty}><p className={clsx("t-body", styles.emptyDesc)}>No conversation selected</p></div>
         ) : error && !thread ? (

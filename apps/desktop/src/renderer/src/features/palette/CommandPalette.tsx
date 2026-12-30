@@ -23,13 +23,11 @@ import { useRemote } from "./useRemote";
 
 type Frame = { page: PageId; parentRaw: string; parentActive: string | undefined };
 
-const EXIT_MS = 100;
 const PLACEHOLDER = "Search, or type > commands, / mail, @ people, # folders";
 const MODE_PLACEHOLDER: Record<Exclude<Mode, "all">, string> = {
   commands: "Run a command", mail: "Search all mail", contacts: "Write to a name or address", folders: "Go to a folder or category",
 };
 
-const reducedMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function fromOptionsOf(accounts: Account[]) {
   return accounts.filter((a) => a.enabled).flatMap((a) => [{ address: a.email, alias: false }, ...a.aliases.map((alias) => ({ address: alias, alias: true }))]);
@@ -57,7 +55,6 @@ export function CommandPalette({ cmds }: { cmds: AppCommands }): JSX.Element {
   const [raw, setRaw] = useState("");
   const [stack, setStack] = useState<Frame[]>([]);
   const [activeId, setActiveId] = useState<string | undefined>();
-  const [closing, setClosing] = useState(false);
   const [usage, setUsage] = useState(loadUsage);
   const [now] = useState(() => Date.now());
   const ids = useMemo(() => targetIds(navStore.getState()), []);
@@ -100,11 +97,7 @@ export function CommandPalette({ cmds }: { cmds: AppCommands }): JSX.Element {
     else el?.scrollIntoView?.({ block: "nearest" });
   }, [active, rows, uid]);
 
-  const requestClose = useCallback(() => {
-    if (reducedMotion()) { navStore.getState().closeOverlay(); return; }
-    setClosing(true);
-    setTimeout(() => navStore.getState().closeOverlay(), EXIT_MS);
-  }, []);
+  const requestClose = useCallback(() => navStore.getState().closeOverlay(), []);
 
   const type = (value: string) => { setRaw(value); setActiveId(undefined); };
   const open = (row: Row) => {
@@ -165,7 +158,7 @@ export function CommandPalette({ cmds }: { cmds: AppCommands }): JSX.Element {
   const listId = `${uid}-list`;
 
   return (
-    <PaletteFrame label="Command palette" closing={closing} initialFocus={input} onDismiss={requestClose} onKeyDown={onPanelKey}>
+    <PaletteFrame label="Command palette" initialFocus={input} onDismiss={requestClose} onKeyDown={onPanelKey}>
       <div className={styles.inputRow}>
         <Search size={18} strokeWidth={1.5} aria-hidden />
         {crumb ? <span className={clsx("t-body", styles.crumb)}>{crumb}</span> : null}

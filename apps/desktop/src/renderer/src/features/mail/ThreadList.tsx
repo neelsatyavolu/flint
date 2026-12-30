@@ -24,6 +24,7 @@ import { deleteDraftRow, openDraftRow, openMovePicker, openSnooze, replyTo, sele
 import { rowMenuItems } from "./rowMenu";
 import { activeLabelIndex, rowOffsets } from "./stickyLabel";
 import { useToast } from "../../ui/Toast";
+import { useListMotion } from "./useListMotion";
 import styles from "./ThreadList.module.css";
 
 const OVERSCAN = 8;
@@ -179,6 +180,9 @@ export function ThreadList() {
     overscan: OVERSCAN,
     initialRect: { width: 380, height: 900 },
   });
+  const canvasRef = useRef<HTMLDivElement>(null);
+  // Typing in search changes the list on every key: its results just appear.
+  useListMotion(canvasRef, rows, offsets, listKey, { stale, quiet: nav.searchOpen });
   const items = virt.getVirtualItems();
   const lastVisible = items.at(-1)?.index ?? 0;
 
@@ -379,17 +383,17 @@ export function ThreadList() {
       inert={stale || undefined}
     >
       {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden>{stickyLabel.label}</div> : null}
-      <div className={styles.canvas} style={{ height: virt.getTotalSize() }} onContextMenu={onCanvasContextMenu}>
+      <div ref={canvasRef} className={styles.canvas} style={{ height: virt.getTotalSize() }} onContextMenu={onCanvasContextMenu}>
         {items.map((v) => {
           const row = rows[v.index];
           if (!row) return null;
           const style = { height: v.size, transform: `translateY(${v.start}px)` };
           if (row.kind === "label") {
-            return <div key={row.key} className={clsx("t-label", styles.label)} style={style} role="presentation">{row.label}</div>;
+            return <div key={row.key} className={clsx("t-label", styles.label)} style={style} role="presentation" data-motion-key={row.key}>{row.label}</div>;
           }
           if (row.kind === "bundle") {
             return (
-              <div key={row.key} className={styles.row} style={style} data-row-key={row.key}>
+              <div key={row.key} className={styles.row} style={style} data-row-key={row.key} data-motion-key={row.key}>
                 <BundleRow bundle={row.bundle} compact={compact} cursor={nav.cursorKey === row.key} now={now} onOpen={onBundle} onTriage={onTriage} />
               </div>
             );
@@ -397,7 +401,7 @@ export function ThreadList() {
           const item = row.item;
           const inSelection = selectedSet.has(item.id);
           return (
-            <div key={row.key} className={styles.row} style={style} data-row-key={row.key}>
+            <div key={row.key} className={styles.row} style={style} data-row-key={row.key} data-motion-key={row.key}>
               <ThreadRow
                 item={item}
                 compact={compact}

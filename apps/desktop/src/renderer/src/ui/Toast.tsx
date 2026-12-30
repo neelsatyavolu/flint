@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { X } from "lucide-react";
 import { flint } from "../lib/api";
 import { useFlintEvent } from "../lib/hooks";
+import { leaveRef, useStackShift } from "../lib/motion";
 import { IconButton } from "./IconButton";
 import styles from "./Toast.module.css";
 
@@ -72,6 +73,7 @@ function ToastView({ toast, onDismiss, onAct }: { toast: ToastItem; onDismiss: (
 
   return (
     <div
+      ref={leaveRef("toast")}
       className={clsx(styles.toast, toast.level === "error" && styles.error)}
       role={toast.level === "error" ? "alert" : "status"}
       onMouseEnter={() => setHovered(true)}
@@ -126,6 +128,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // The list as of the last change, so onDismiss runs outside a state updater, once per toast.
   const live = useRef<ToastItem[]>([]);
   const nextId = useRef(1);
+  const stack = useRef<HTMLDivElement>(null);
+  useStackShift(stack, toasts.length);
 
   const replace = useCallback((next: ToastItem[]) => {
     live.current = next;
@@ -164,7 +168,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className={styles.viewport}>
+      <div ref={stack} className={styles.viewport}>
         {toasts.map((t) => <ToastView key={t.id} toast={t} onDismiss={dismiss} onAct={act} />)}
       </div>
     </ToastContext.Provider>

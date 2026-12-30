@@ -15,6 +15,9 @@
 .navOn:hover { background: var(--active); }
 .navOn svg { color: var(--fg); }
 .scroll { min-width: 0; min-height: 0; overflow-y: auto; }
+/* A section comes in when it is chosen; its key changes with it. */
+.column > * { animation: section 340ms var(--spring) backwards; }
+@keyframes section { from { opacity: 0; translate: 0 12px; } 50% { opacity: 1; } }
 .column { max-width: 720px; margin-inline: auto; padding: 52px var(--s-8) 96px; }
 .pageHead { margin-bottom: var(--s-4); }
 .pageHead h2 { color: var(--fg); }

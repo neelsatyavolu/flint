@@ -91,7 +91,16 @@ Lucide, 16–17px, stroke 1.5–1.75, `--fg-2`, `--fg` when current. Never fille
 
 ## 7. Motion
 
-150ms for color, 200ms for panels, ease `--ease`. Opacity and up to 6px of travel. Loading is flat blocks that breathe. All of it stops under Reduce Motion.
+Things move from where they were to where they are, so motion always says what happened. It lives in `lib/motion`.
+
+- **One spring.** Anything that moves uses `--spring` over `--dur-spring` (420ms, about 1.5% past its target). Color stays at 150ms with `--ease` and never springs.
+- **Things come from somewhere.** A composer unfolds from what opened it and shrinks into its chip. A reply grows out of the reply bar. Menus and popovers grow from their trigger. A conversation arrives from the side of the list it sits on.
+- **Things go somewhere.** Leaving takes 130–220ms. `leaveRef` animates a lifeless copy, so focus, keys and clicks never wait.
+- **One highlight.** The current sidebar row, tab and segment share one fill that glides (`useGlide`).
+- **Lists.** A new list comes in row by row, capped at 12 steps. A row that leaves slides out, then the rows below close the gap. Nothing runs while scrolling, while typing in search, or when j or k is held.
+- **Limits.** Move with `translate`, `scale`, `opacity` and `clip-path`. Never put a CSS transition on a virtualized row. No loops except loading.
+
+Loading is flat blocks that breathe. All of it stops under Reduce Motion: things appear in their final place.
 
 ## 8. Voice
 

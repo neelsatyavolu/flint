@@ -163,7 +163,7 @@ export function ListHeader() {
         <Search {...ICON} />
       </IconButton>
       <Tooltip label="New message" shortcut="c">
-        <Button variant="primary" size="sm" className={styles.compose} icon={<PenSquare size={15} strokeWidth={1.6} />} onClick={compose}>Compose</Button>
+        <Button variant="primary" size="sm" className={styles.compose} icon={<PenSquare size={15} strokeWidth={1.6} />} onClick={compose} data-compose-origin="">Compose</Button>
       </Tooltip>
       {dialog}
     </PaneHeader>

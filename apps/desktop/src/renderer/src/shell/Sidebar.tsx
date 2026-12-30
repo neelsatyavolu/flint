@@ -1,10 +1,11 @@
-import { useMemo, type DragEvent, type ReactNode } from "react";
+import { useMemo, useRef, type DragEvent, type ReactNode } from "react";
 import { Activity, Archive, Ban, CalendarClock, Clock, Eye, FileText, Folder, Home, Inbox, MoreHorizontal, PanelLeft, Pin, Send, Settings, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { Account, Folder as MailFolder } from "@flint/core";
 import { openAsk } from "../features/ai/events";
 import { isMac } from "../lib/host";
+import { Reveal, useGlide } from "../lib/motion";
 import { Avatar, IconButton, useToast } from "../ui";
 import { useApp } from "../state/AppContext";
 import type { ThreadAction } from "../state/actions";
@@ -97,8 +98,11 @@ export function Sidebar({ rail, onNavigated }: Props) {
   const recents = nav.recents.filter((r) => r.view !== "inbox");
   const agentActivity = item("agent_activity", "Agent activity", <Activity {...ICON} />, counts.awaitingApproval, { tone: "warn", countNoun: "awaiting approval" });
 
+  const navRef = useRef<HTMLElement>(null);
+  useGlide(navRef, `.${styles.active}`);
+
   return (
-    <nav className={clsx(styles.sidebar, rail && styles.rail)} aria-label="Mailboxes">
+    <nav ref={navRef} className={clsx(styles.sidebar, rail && styles.rail)} aria-label="Mailboxes">
       <div className={clsx(styles.header, "drag", isMac() && !rail && styles.macInset)}>
         {rail ? null : (
           <>
@@ -135,7 +139,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
             shortcut="g i"
             onDropThreads={dropAs({ type: "inbox" })}
           />
-          {showInboxChildren ? accountChildren("inbox", true) : null}
+          <Reveal open={!!showInboxChildren} className={styles.group}>{accountChildren("inbox", true)}</Reveal>
           {/* Lives under More until an agent is waiting on the user. */}
           {counts.awaitingApproval > 0 ? agentActivity : null}
           {item("pinned", "Pins", <Pin {...ICON} />, undefined, { shortcut: "g p" })}
@@ -155,8 +159,8 @@ export function Sidebar({ rail, onNavigated }: Props) {
           </div>
         </div>
 
-        {moreOpen && !rail ? (
-          <div className={clsx(styles.group, styles.more)}>
+        {rail ? null : (
+          <Reveal open={moreOpen} className={clsx(styles.group, styles.more)}>
             {item("scheduled", "Scheduled", <CalendarClock {...ICON} />, counts.scheduled, { countNoun: "" })}
             {item("archive", "Archive", <Archive {...ICON} />, undefined, { onDropThreads: dropAs({ type: "archive" }) })}
             <NavItem
@@ -169,7 +173,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
               onClick={() => go({ view: "trash" })}
               onDropThreads={dropAs({ type: "trash" })}
             />
-            {showTrashChildren ? accountChildren("trash", false) : null}
+            <Reveal open={!!showTrashChildren} className={styles.group}>{accountChildren("trash", false)}</Reveal>
             {item("spam", "Spam", <ShieldAlert {...ICON} />, counts.spam, { onDropThreads: dropAs({ type: "spam", spam: true }) })}
             {item("blocked", "Blocked", <Ban {...ICON} />)}
             {item("receipts", "Read receipts", <Eye {...ICON} />)}
@@ -194,8 +198,8 @@ export function Sidebar({ rail, onNavigated }: Props) {
                 </div>
               );
             })}
-          </div>
-        ) : null}
+          </Reveal>
+        )}
 
         {rail && sidebar?.projects.length ? <div className={styles.railRule} /> : null}
         <SidebarProjects

@@ -143,10 +143,14 @@ textarea {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Copies that are animating out (lib/motion) move only as their exit says. */
+[data-ghost], [data-ghost] * { animation: none !important; transition: none !important; }
 
 /* Theme switches (and the first paint) must not animate colours. */
 .no-theme-transition,

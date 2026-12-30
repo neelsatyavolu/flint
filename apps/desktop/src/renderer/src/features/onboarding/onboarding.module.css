@@ -37,12 +37,15 @@
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 .wait { display: flex; align-items: center; gap: var(--s-3); }
 
+@keyframes offer { from { opacity: 0; scale: 0.9; translate: 0 28px; } }
 .offer {
   /* Bottom-right over the reader, so it never covers list rows. */
   position: fixed;
   right: var(--s-4);
   bottom: max(var(--s-4), var(--bottom-clearance, 0px), var(--toast-lift, 0px));
   z-index: var(--z-toast);
+  transition: bottom var(--dur-spring) var(--spring);
+  animation: offer var(--dur-spring) var(--spring);
   display: flex;
   align-items: center;
   gap: var(--s-3);

@@ -1,8 +1,6 @@
 .overlay { position: fixed; inset: 0; z-index: var(--z-dialog); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: var(--scrim); animation: veilIn var(--dur-fast) var(--ease); }
-.overlayOut { animation: veilOut var(--dur-fast) var(--ease) forwards; }
 
-.panel { position: relative; display: flex; flex-direction: column; width: 640px; max-width: calc(100vw - 32px); height: min(512px, calc(88vh - 12vh - 8px)); overflow: hidden; background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow); outline: none; animation: panelIn var(--dur-panel) var(--ease); }
-.panelOut { animation: panelOut var(--dur-fast) var(--ease) forwards; }
+.panel { position: relative; display: flex; flex-direction: column; width: 640px; max-width: calc(100vw - 32px); height: min(512px, calc(88vh - 12vh - 8px)); overflow: hidden; background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow); outline: none; animation: panelIn var(--dur-spring) var(--spring); }
 
 .inputRow { position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--fg-3); }
 .inputRow svg { flex: none; }
@@ -46,10 +44,8 @@
 
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-@keyframes panelIn { from { opacity: 0; transform: translateY(6px); } }
-@keyframes panelOut { to { opacity: 0; } }
+@keyframes panelIn { from { opacity: 0; scale: 0.95; translate: 0 -16px; } 35% { opacity: 1; } }
 @keyframes veilIn { from { opacity: 0; } }
-@keyframes veilOut { to { opacity: 0; } }
 @keyframes breathe { 50% { opacity: 0.55; } }
 @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 @media (prefers-reduced-motion: reduce) { .progress::after { animation: none; } .dots::after { animation: none; content: "..."; } }

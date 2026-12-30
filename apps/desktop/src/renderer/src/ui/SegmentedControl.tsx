@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import clsx from "clsx";
+import { useGlide } from "../lib/motion";
 import { rovingKeyDown } from "./roving";
 import styles from "./Tabs.module.css";
 
@@ -8,8 +9,10 @@ export type SegmentOption<T extends string> = { value: T; label: string; icon?: 
 /** Small radio-group pill row (Focused/All, Split/Full). Arrow keys move and select. */
 export function SegmentedControl<T extends string>({ options, value, onChange, label, className }: { options: SegmentOption<T>[]; value: T; onChange: (v: T) => void; label: string; className?: string }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  useGlide(box, '[aria-checked="true"]');
   return (
-    <div role="radiogroup" aria-label={label} className={clsx(styles.segmented, className)}>
+    <div ref={box} role="radiogroup" aria-label={label} className={clsx(styles.segmented, className)}>
       {options.map((o, i) => {
         const selected = o.value === value;
         return (

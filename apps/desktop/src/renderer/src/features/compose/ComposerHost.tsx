@@ -1,9 +1,23 @@
-import type { JSX } from "react";
+import { useRef, type JSX } from "react";
+import { useMergeRefs } from "@floating-ui/react";
 import { X } from "lucide-react";
+import { leaveRef } from "../../lib/motion";
 import { IconButton } from "../../ui/IconButton";
 import { Composer } from "./Composer";
-import { closeComposer, restoreComposer, useComposers } from "./composerStore";
+import { closeComposer, restoreComposer, useComposers, type ComposerEntry } from "./composerStore";
+import { useComposerMotion } from "./useComposerMotion";
 import styles from "./Composer.module.css";
+
+function Slot({ entry }: { entry: ComposerEntry }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const ref = useMergeRefs([slot, leaveRef("composer")]);
+  useComposerMotion(slot, entry.minimized);
+  return (
+    <div ref={ref} className={styles.panelSlot} hidden={entry.minimized}>
+      <Composer entry={entry} hidden={entry.minimized} />
+    </div>
+  );
+}
 
 /**
  * Mount once in the app shell. The open composer covers everything right of the sidebar
@@ -18,9 +32,7 @@ export function ComposerHost(): JSX.Element | null {
     <>
       <div className={styles.host}>
         {composers.map((c) => (
-          <div key={c.id} className={styles.panelSlot} hidden={c.minimized}>
-            <Composer entry={c} hidden={c.minimized} />
-          </div>
+          <Slot key={c.id} entry={c} />
         ))}
       </div>
       {minimized.length ? (

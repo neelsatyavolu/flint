@@ -1,13 +1,20 @@
 .dock {
+  position: relative;
   margin: 0;
   padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--r-card);
   background: var(--plane-2);
+  /* Opens out of the reply bar it replaces: same edges, from one line to a whole editor. */
+  animation: unfold var(--dur-spring) cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* The outline is its own shape, so its top edge rises with the box instead of being cut off by the clip. */
+.dock::before { content: ""; position: absolute; inset: -1px; border: 1px solid var(--line-strong); border-radius: inherit; pointer-events: none; animation: outline var(--dur-spring) cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes outline { from { top: calc(100% - 49px); } }
+@keyframes unfold { from { opacity: 0.4; clip-path: inset(calc(100% - 50px) 0 0 0 round var(--r-card)); } to { clip-path: inset(0 0 0 0 round var(--r-card)); } }
 /* Holds the space the open reply will take while its session starts, so the reader scrolls to it once. */
 .loading { min-height: var(--reply-dock-h, 300px); box-sizing: border-box; }
-.dock:focus-within { border-color: var(--fg-4); }
+.dock:focus-within::before { border-color: var(--fg-4); }
 .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 28px; }
 .title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font: 600 var(--text-body) / var(--lh-body) var(--font-ui); }
 .headActions { display: flex; flex: none; align-items: center; gap: 2px; }

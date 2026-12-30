@@ -5,6 +5,7 @@
   bottom: max(var(--s-4), var(--bottom-clearance, 0px), var(--toast-lift, 0px));
   max-width: calc(100vw - 2 * var(--s-4));
   z-index: var(--z-toast);
+  transition: bottom var(--dur-spring) var(--spring);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -27,9 +28,9 @@
   box-shadow: var(--shadow);
   color: var(--fg);
   pointer-events: auto;
-  animation: in var(--dur-panel) var(--ease);
+  animation: in var(--dur-spring) var(--spring);
 }
-@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes in { from { opacity: 0; scale: 0.9; transform: translateY(28px); } 40% { opacity: 1; } }
 .error { border-color: var(--danger); }
 .message { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: 4px 0; }
 .dot { flex: none; color: var(--fg-3); }

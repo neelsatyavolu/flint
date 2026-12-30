@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import clsx from "clsx";
+import { useTick } from "../lib/motion";
 import { Tooltip } from "../ui";
 import styles from "./Sidebar.module.css";
 
@@ -80,6 +81,8 @@ export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expan
   const drop = useThreadDrop(onDropThreads);
   const ariaLabel = navAriaLabel(label, count, countNoun);
   const labelRef = useRef<HTMLSpanElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
+  useTick(countRef, count);
   const fullWidth = useRef(0);
   const [overflowing, setOverflowing] = useState(false);
   // Only cut in the middle when the whole label does not fit; a label that fits is shown as is.
@@ -137,7 +140,7 @@ export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expan
             label
           )}
         </span>
-        {count > 0 ? <span className={clsx("t-data", styles.count, tone === "warn" && styles.countWarn)}>{count > 999 ? "999+" : count}</span> : null}
+        {count > 0 ? <span ref={countRef} className={clsx("t-data", styles.count, tone === "warn" && styles.countWarn)}>{count > 999 ? "999+" : count}</span> : null}
       </button>
     </div>
   );

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
 import { X } from "lucide-react";
 import clsx from "clsx";
+import { leaveRef } from "../lib/motion";
 import { IconButton } from "./IconButton";
 import styles from "./Dialog.module.css";
 
@@ -22,11 +23,12 @@ function Layer({ variant, width, open, onClose, title, hideTitle, children, foot
   if (!open) return null;
   return (
     <FloatingPortal>
-      <FloatingOverlay lockScroll className={clsx(styles.overlay, variant === "sheet" && styles.sheetOverlay)}>
+      <FloatingOverlay ref={leaveRef(variant === "sheet" ? "sheet" : "veil")} lockScroll className={clsx(styles.overlay, variant === "sheet" && styles.sheetOverlay)}>
         <FloatingFocusManager context={context} initialFocus={-1} returnFocus>
           <section
             ref={refs.setFloating}
             aria-label={title}
+            data-panel=""
             style={{ width }}
             className={clsx(styles.panel, variant === "sheet" ? styles.sheet : styles.dialog, className)}
             {...getFloatingProps()}

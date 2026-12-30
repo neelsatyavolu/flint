@@ -11,8 +11,8 @@
   outline: none;
 }
 /* Starts once the menu is placed, growing a touch from the corner nearest the pointer or trigger. */
-.shown { animation: in var(--dur-panel) var(--ease); }
-@keyframes in { from { opacity: 0; transform: scale(0.97); } }
+.shown { animation: in var(--dur-spring) var(--spring); }
+@keyframes in { from { opacity: 0; scale: 0.86; filter: blur(4px); } 35% { opacity: 1; filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) { .shown { animation: none; } }
 
 .item {

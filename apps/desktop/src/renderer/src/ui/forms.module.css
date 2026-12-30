@@ -42,8 +42,11 @@ textarea.field { height: auto; min-height: 80px; padding: var(--s-2) var(--s-3);
   height: 14px;
   border-radius: 50%;
   background: #ffffff;
-  transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+  transition: transform var(--dur-spring) var(--spring), width var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
 }
+/* Pressed, the knob stretches towards where it is about to go. */
+.toggle:active::after { width: 18px; border-radius: 7px; }
+.toggle[aria-checked="true"]:active::after { transform: translateX(10px); }
 .toggle[aria-checked="true"] { background: var(--primary); }
 .toggle[aria-checked="true"]::after { transform: translateX(14px); background: var(--primary-fg); }
 .toggle:disabled { background: var(--active); }
@@ -68,5 +71,5 @@ textarea.field { height: auto; min-height: 80px; padding: var(--s-2) var(--s-3);
 .checkInput:focus-visible + .box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .checkInput:disabled + .box { border-color: var(--line); }
 .check:has(.checkInput:disabled) { color: var(--fg-4); }
-.box svg { opacity: 0; }
-.checkInput:checked + .box svg, .checkInput:indeterminate + .box svg { opacity: 1; }
+.box svg { pointer-events: none; opacity: 0; scale: 0.4; transition: scale var(--dur-spring) var(--spring), opacity var(--dur-fast) var(--ease); }
+.checkInput:checked + .box svg, .checkInput:indeterminate + .box svg { opacity: 1; scale: 1; }

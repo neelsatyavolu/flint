@@ -4,6 +4,7 @@ import {
   useInteractions, useMergeRefs, useRole, type Placement,
 } from "@floating-ui/react";
 import clsx from "clsx";
+import { leaveRef, originFor } from "../lib/motion";
 import styles from "./Popover.module.css";
 
 type PopoverProps = {
@@ -26,10 +27,12 @@ export function Popover({ trigger, children, placement = "bottom-start", open: c
     setInner(o);
     onOpenChange?.(o);
   };
-  const { refs, floatingStyles, context } = useFloating({
+  const { refs, floatingStyles, context, isPositioned, placement: placed } = useFloating({
     open,
     onOpenChange: setOpen,
     placement,
+    // top/left, so the panel can grow with a transform of its own.
+    transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(4), flip({ padding: 8 }), shift({ padding: 8 }),
@@ -43,6 +46,8 @@ export function Popover({ trigger, children, placement = "bottom-start", open: c
     useRole(context, { role: "dialog" }),
   ]);
   const ref = useMergeRefs([refs.setReference, trigger.props.ref ?? null]);
+  const panelRef = useMergeRefs([refs.setFloating, leaveRef("panel")]);
+  const panelStyle = { ...floatingStyles, transformOrigin: originFor(placed), ...(isPositioned ? {} : { opacity: 0 }) };
   const close = () => setOpen(false);
   return (
     <>
@@ -50,7 +55,7 @@ export function Popover({ trigger, children, placement = "bottom-start", open: c
       {open ? (
         <FloatingPortal>
           <FloatingFocusManager context={context} initialFocus={0} returnFocus>
-            <div ref={refs.setFloating} style={floatingStyles} aria-label={label} className={clsx(styles.popover, className)} {...getFloatingProps()}>
+            <div ref={panelRef} style={panelStyle} aria-label={label} className={clsx(styles.popover, isPositioned && styles.shown, className)} {...getFloatingProps()}>
               {typeof children === "function" ? children(close) : children}
             </div>
           </FloatingFocusManager>

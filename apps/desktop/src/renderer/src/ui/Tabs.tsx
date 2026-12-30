@@ -1,5 +1,6 @@
 import { useId, useRef, type ReactNode } from "react";
 import clsx from "clsx";
+import { useGlide } from "../lib/motion";
 import { rovingKeyDown } from "./roving";
 import styles from "./Tabs.module.css";
 
@@ -9,9 +10,11 @@ export type TabItem<T extends string> = { id: T; label: string; count?: number }
 export function Tabs<T extends string>({ tabs, value, onChange, label, children, className }: { tabs: TabItem<T>[]; value: T; onChange: (id: T) => void; label: string; children?: ReactNode; className?: string }) {
   const base = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const list = useRef<HTMLDivElement>(null);
+  useGlide(list, '[aria-selected="true"]');
   return (
     <div className={className}>
-      <div role="tablist" aria-label={label} className={styles.tablist}>
+      <div ref={list} role="tablist" aria-label={label} className={styles.tablist}>
         {tabs.map((t, i) => {
           const selected = t.id === value;
           return (

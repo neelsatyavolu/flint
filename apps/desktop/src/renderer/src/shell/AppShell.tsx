@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import { AskHost } from "../features/ai/AskHost";
@@ -8,6 +8,7 @@ import { MailView } from "../features/mail/MailView";
 import { ScheduledView } from "../features/mail/ScheduledView";
 import { ReceiptsView } from "../features/receipts/ReceiptsView";
 import { applyTextSize, isMac, readTextSize } from "../lib/host";
+import { SPRING, SPRING_MS, canAnimate, leaveRef } from "../lib/motion";
 import { ResizeHandle, usePersistedSize } from "../ui";
 import { useAppCore, useSidebar } from "../state/AppContext";
 import { navStore, useNav } from "../state/nav";
@@ -90,6 +91,27 @@ export function AppShell() {
   const lights = !isMac() ? 0 : hidden ? TRAFFIC_LIGHTS_CLEAR : rail ? RAIL_LIGHTS_CLEAR : 0;
 
   const sidebarPx = hidden ? 0 : rail ? RAIL_WIDTH : width;
+  // Hiding or showing the sidebar slides both panes together. The layout changes once; only the drawing moves.
+  const sidebarRef = useRef<HTMLElement>(null);
+  const asideRef = useCallback((el: HTMLElement | null) => {
+    sidebarRef.current = el;
+    const leave = leaveRef("sidebar")(el);
+    return () => {
+      sidebarRef.current = null;
+      if (typeof leave === "function") leave();
+    };
+  }, []);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const lastHidden = useRef({ hidden, sidebarPx });
+  useLayoutEffect(() => {
+    const before = lastHidden.current;
+    lastHidden.current = { hidden, sidebarPx };
+    if (before.hidden === hidden || !canAnimate()) return;
+    const by = hidden ? before.sidebarPx : -sidebarPx;
+    const timing = { duration: SPRING_MS, easing: SPRING };
+    columnRef.current?.animate([{ translate: `${by}px 0` }, { translate: "0 0" }], timing);
+    sidebarRef.current?.animate([{ translate: "-100% 0" }, { translate: "0 0" }], timing);
+  }, [hidden, sidebarPx]);
   useEffect(() => warmChunks(), []);
   // Text size is per device (Settings, Appearance); the window zoom does not survive a restart on its own.
   useEffect(() => applyTextSize(readTextSize()), []);
@@ -106,7 +128,7 @@ export function AppShell() {
     <div className={styles.shell} style={{ "--lights-inset": `${lights}px` } as CSSProperties}>
       {hidden ? null : (
         <>
-          <aside className={styles.sidebar} style={{ width: rail ? RAIL_WIDTH : width }}>
+          <aside ref={asideRef} className={styles.sidebar} style={{ width: rail ? RAIL_WIDTH : width }}>
             <Sidebar rail={rail} />
           </aside>
           {rail ? <div className={styles.hairline} /> : <ResizeHandle value={width} min={SIDEBAR_MIN} max={SIDEBAR_MAX} onResize={setWidth} onReset={() => setWidth(SIDEBAR_DEFAULT)} label="Resize sidebar" />}
@@ -114,13 +136,13 @@ export function AppShell() {
       )}
       {narrow && narrowExpanded ? (
         <>
-          <div className={styles.backdrop} onClick={() => navStore.getState().toggleSidebar(true)} />
-          <aside className={styles.overlay} style={{ width: SIDEBAR_DEFAULT }}>
+          <div ref={leaveRef("backdrop")} className={styles.backdrop} onClick={() => navStore.getState().toggleSidebar(true)} />
+          <aside ref={leaveRef("drawer")} className={styles.overlay} style={{ width: SIDEBAR_DEFAULT }}>
             <Sidebar rail={false} onNavigated={() => navStore.getState().toggleSidebar(true)} />
           </aside>
         </>
       ) : null}
-      <div className={styles.column}>
+      <div ref={columnRef} className={styles.column}>
         <AuthBanner />
         <main className={styles.main}>
           {settingsOpen ? (

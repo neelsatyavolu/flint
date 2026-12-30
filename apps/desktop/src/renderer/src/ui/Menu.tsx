@@ -5,6 +5,7 @@ import {
 } from "@floating-ui/react";
 import clsx from "clsx";
 import { Check } from "lucide-react";
+import { leaveRef, originFor } from "../lib/motion";
 import { Kbd } from "./Kbd";
 import styles from "./Menu.module.css";
 
@@ -36,22 +37,15 @@ type PopupProps = {
   close: () => void;
 };
 
-/** The corner the menu grows from: the one nearest its anchor or the pointer. */
-function originFor(placement: Placement): string {
-  const [side, align] = placement.split("-") as [string, string | undefined];
-  const vertical = side === "top" ? "bottom" : side === "bottom" ? "top" : "center";
-  const horizontal = side === "left" ? "right" : side === "right" ? "left" : align === "end" ? "right" : align === "start" ? "left" : "center";
-  return `${vertical} ${horizontal}`;
-}
-
 function MenuPopup({ items, floating, context, getFloatingProps, getItemProps, listRef, activeIndex, close }: PopupProps) {
   let actionIndex = -1;
+  const ref = useMergeRefs([floating.refs.setFloating, leaveRef("panel")]);
   // Hidden until Floating UI has placed it, so it never shows at the corner of the window first.
   const style = { ...floating.floatingStyles, transformOrigin: originFor(floating.placement), ...(floating.isPositioned ? {} : { opacity: 0, pointerEvents: "none" as const }) };
   return (
     <FloatingPortal>
       <FloatingFocusManager context={context} initialFocus={0} returnFocus>
-        <div ref={floating.refs.setFloating} style={style} className={clsx(styles.menu, floating.isPositioned && styles.shown)} {...getFloatingProps()}>
+        <div ref={ref} style={style} className={clsx(styles.menu, floating.isPositioned && styles.shown)} {...getFloatingProps()}>
           {items.map((item, i) => {
             if (!isAction(item)) {
               return "label" in item

@@ -10,8 +10,9 @@
   background: transparent;
   font: 500 var(--text-body) / 1 var(--font-ui);
   white-space: nowrap;
-  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), scale var(--dur-spring) var(--spring);
 }
+.button:active { scale: 0.97; }
 /* Disabled: stone text and a hairline border, fill unchanged. No opacity fades. */
 .button:disabled { color: var(--fg-4); border-color: var(--line); pointer-events: none; }
 .sm { height: var(--h-icon); padding: 0 var(--s-2); }

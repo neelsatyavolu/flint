@@ -58,6 +58,13 @@
 
 .skeletons { display: flex; flex-direction: column; gap: 12px; margin-top: 32px; }
 .block { margin-top: 32px; }
+/* The page arrives top to bottom, once; blocks that load later come in on their own. */
+.band, .sheet > * { animation: arrive var(--dur-spring) var(--spring) backwards; }
+.sheet > :nth-child(1) { animation-delay: 50ms; }
+.sheet > :nth-child(2) { animation-delay: 90ms; }
+.sheet > :nth-child(3) { animation-delay: 130ms; }
+.sheet > :nth-child(n + 4) { animation-delay: 170ms; }
+@keyframes arrive { from { opacity: 0; translate: 0 16px; } 50% { opacity: 1; } }
 .blockHead { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0 4px; }
 .blockLabel { padding: 0; margin: 0; color: var(--fg); }
 .aiAsk { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 48px; }

@@ -24,7 +24,9 @@
 .chip {
   display: flex; align-items: center; gap: var(--s-1); height: 32px; padding: 0 var(--s-1) 0 var(--s-3);
   background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: var(--r-control); box-shadow: var(--shadow);
+  animation: chip var(--dur-spring) var(--spring) backwards;
 }
+@keyframes chip { from { opacity: 0; scale: 0.8; translate: 0 10px; } }
 .chipOpen { all: unset; display: inline-flex; align-items: center; gap: var(--s-2); height: 100%; max-width: 220px; cursor: default; color: var(--fg); font: 400 var(--text-body) / 1 var(--font-ui); }
 .chipOpen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chipOpen:focus-visible { outline: var(--focus-ring); }

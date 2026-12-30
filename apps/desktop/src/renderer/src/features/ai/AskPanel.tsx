@@ -7,6 +7,8 @@ import { NotConnected } from "./NotConnected";
 import { ProseText } from "./ProseText";
 import { RunAnnouncer, runAnnouncement } from "./RunAnnouncer";
 import type { useAsk } from "./useAsk";
+import { useMergeRefs } from "@floating-ui/react";
+import { leaveRef } from "../../lib/motion";
 import styles from "./Ask.module.css";
 
 type Props = { conversation: ReturnType<typeof useAsk>; onClose: () => void; /** Distance from the window's bottom edge. */ bottom?: number };
@@ -60,8 +62,10 @@ export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Ele
     setText("");
   };
 
+  const ref = useMergeRefs([panelRef, leaveRef("ask")]);
+
   return (
-    <aside ref={panelRef} className={styles.panel} style={{ bottom }} aria-label="Ask">
+    <aside ref={ref} className={styles.panel} style={{ bottom }} aria-label="Ask">
       <RunAnnouncer message={last ? runAnnouncement(last.run, { busy: "Answering", done: "Answer ready" }) : ""} />
       <header className={styles.head}>
         <span className={`t-title ${styles.title}`}><Sparkles size={16} strokeWidth={1.6} aria-hidden />Ask Flint</span>

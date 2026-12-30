@@ -2,6 +2,7 @@ import { useEffect, useState, type JSX } from "react";
 import { flint } from "../../lib/api";
 import { Button } from "../../ui";
 import { SparkImportSheet } from "../settings/spark/SparkImportSheet";
+import { leaveRef } from "../../lib/motion";
 import styles from "./onboarding.module.css";
 
 /**
@@ -33,7 +34,7 @@ export function SparkOffer({ onDone }: { onDone: () => void }): JSX.Element | nu
   return (
     <>
       {sheet ? null : (
-        <div className={styles.offer} role="region" aria-label="Spark signatures">
+        <div ref={leaveRef("toast")} className={styles.offer} role="region" aria-label="Spark signatures">
           <span>Bring your signatures from Spark?</span>
           <Button variant="primary" size="sm" onClick={() => setSheet(true)}>Import</Button>
           <Button variant="ghost" size="sm" onClick={onDone}>Skip</Button>

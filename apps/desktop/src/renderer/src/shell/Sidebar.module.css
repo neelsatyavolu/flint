@@ -1,10 +1,12 @@
-.sidebar { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--plane-0); min-width: 0; }
+.sidebar { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--plane-0); min-width: 0; isolation: isolate; }
 .header { display: flex; align-items: center; gap: 4px; height: var(--titlebar-h); flex: none; padding: 0 10px; }
 .macInset { padding-left: 78px; }
 .rail .header { justify-content: center; padding: 0; }
 .grow { flex: 1; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 12px; }
 .group { display: flex; flex-direction: column; gap: 1px; }
+/* Rows keep their height while the group around them unfolds. */
+.group > * { flex: none; }
 .more { margin-top: 1px; }
 .section { margin-top: 20px; display: flex; flex-direction: column; gap: 1px; }
 .sectionHead { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 4px 0 10px; }
@@ -15,7 +17,9 @@
 
 .item { position: relative; display: flex; align-items: center; height: 32px; border-radius: var(--r-control); transition: background-color var(--dur-fast) var(--ease); }
 .item:hover { background: var(--hover); }
-.item.active { background: var(--active); }
+.item.active, .railItem.active { background: transparent; }
+/* The current row's fill. It is one shape that glides from row to row (useGlide), behind every label. */
+.item.active::before, .railItem.active::before { content: ""; position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: 100%; border-radius: var(--r-control); background: var(--active); }
 .itemMain { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 0; background: transparent; color: var(--fg-2); text-align: left; border-radius: var(--r-control); }
 .child .itemMain { padding-left: 28px; gap: 8px; }
 .icon { display: inline-flex; flex: none; color: var(--fg-3); transition: opacity var(--dur-fast) var(--ease); }
@@ -31,7 +35,7 @@
 .countWarn { color: var(--warn); font-weight: 600; }
 /* Sits over the row's icon and takes its place on hover or keyboard focus. */
 .chevron { position: absolute; left: 6px; top: 4px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-2); display: grid; place-items: center; opacity: 0; transition: opacity var(--dur-fast) var(--ease); z-index: 1; }
-.chevron svg { transition: transform var(--dur-fast) var(--ease); }
+.chevron svg { transition: transform var(--dur-spring) var(--spring); }
 .chevron:hover { background: var(--active); }
 .item:hover .chevron, .chevron:focus-visible { opacity: 1; }
 .expandable:hover .icon, .expandable:has(.chevron:focus-visible) .icon { opacity: 0; }
@@ -39,7 +43,7 @@
 /* Account chips are 16px avatars; one step up from the avatar's 8px keeps two initials legible. */
 .item .chip { font-size: 10px; }
 /* Conversations dragged from the list: a hairline marks the row they will land on. */
-.dropOver { background: var(--active); outline: 1px solid var(--fg-3); outline-offset: -1px; }
+.item.dropOver, .railItem.dropOver { background: var(--active); outline: 1px solid var(--fg-3); outline-offset: -1px; }
 
 .rail .scroll { padding: 4px 0; display: flex; flex-direction: column; align-items: center; }
 .rail .group { align-items: center; }
@@ -47,7 +51,7 @@
 .railRule { width: 24px; height: 1px; background: var(--line); margin: 8px auto; }
 .railItem { position: relative; display: grid; place-items: center; width: 36px; height: 32px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-2); }
 .railItem:hover { background: var(--hover); }
-.railItem.active { background: var(--active); color: var(--fg); }
+.railItem.active, .railItem.active:hover { background: transparent; color: var(--fg); }
 .railDot { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: var(--r-round); background: var(--accent); }
 .railWarn { background: var(--warn); }
 /* Drafts and scheduled mail are not unread, so they never get the spark. */

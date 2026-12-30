@@ -8,8 +8,9 @@
   background: transparent;
   color: var(--fg-2);
   border-radius: var(--r-control);
-  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), scale var(--dur-spring) var(--spring);
 }
+.btn:active { scale: 0.92; }
 .s24 { width: 24px; height: 24px; }
 .s28 { width: 28px; height: 28px; }
 .s32 { width: 32px; height: 32px; }

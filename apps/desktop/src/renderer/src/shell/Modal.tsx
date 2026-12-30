@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
 import clsx from "clsx";
+import { leaveRef } from "../lib/motion";
 import styles from "./Modal.module.css";
 
 type Props = {
@@ -24,9 +25,9 @@ export function Modal({ open, onClose, label, width = 560, initialFocus, classNa
   const placed = anchor ? anchoredStyle(anchor, width) : undefined;
   return (
     <FloatingPortal>
-      <FloatingOverlay lockScroll className={clsx(styles.overlay, anchor && styles.anchored)}>
+      <FloatingOverlay ref={leaveRef("veil")} lockScroll className={clsx(styles.overlay, anchor && styles.anchored)}>
         <FloatingFocusManager context={context} initialFocus={initialFocus ?? 0} returnFocus>
-          <div ref={refs.setFloating} aria-label={label} style={{ width, ...placed }} className={clsx(styles.panel, className)} {...getFloatingProps()}>
+          <div ref={refs.setFloating} data-panel="" aria-label={label} style={{ width, ...placed }} className={clsx(styles.panel, className)} {...getFloatingProps()}>
             {children}
           </div>
         </FloatingFocusManager>

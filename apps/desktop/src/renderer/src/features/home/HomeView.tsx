@@ -142,7 +142,7 @@ export function HomeView() {
       <PaneHeader className={styles.header}>
         <SceneMenu mode={choice.mode} onMode={choice.setMode} onNext={choice.next} />
         <IconButton label="Search" shortcut="/" className={styles.sceneButton} onClick={openSearch}><Search size={17} strokeWidth={1.6} /></IconButton>
-        <Button variant="primary" size="sm" icon={<SquarePen size={15} strokeWidth={1.6} />} onClick={compose}>Compose</Button>
+        <Button variant="primary" size="sm" icon={<SquarePen size={15} strokeWidth={1.6} />} onClick={compose} data-compose-origin="">Compose</Button>
       </PaneHeader>
       <div className={styles.scroll}>
         <Hero title={data ? greeting(now, data.greetingName) : "Home"} now={now} lead={waitingLine((needsReply.data ?? []).map((r) => r.from.name || r.from.address))} scene={shown} />
