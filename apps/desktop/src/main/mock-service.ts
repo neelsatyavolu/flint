@@ -65,6 +65,7 @@ export function createMockService(dataDir: string): FlintService {
     async testConnection() { return { imap: "Mock mode: no mail server is contacted", smtp: "Mock mode: no mail server is contacted" }; },
     async addAccount() { throw new FlintError("invalid", "Accounts are unavailable in mock mode"); },
     async addGoogleAccount() { throw new FlintError("invalid", "Accounts are unavailable in mock mode"); },
+    async addMicrosoftAccount() { throw new FlintError("invalid", "Accounts are unavailable in mock mode"); },
     async updateAccount() { throw notFound("Account"); },
     async removeAccount() {},
     async setAccountAvatar() { throw notFound("Account"); },

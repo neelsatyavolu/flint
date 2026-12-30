@@ -117,6 +117,26 @@ describe("AddAccount", () => {
   });
 });
 
+describe("Outlook", () => {
+  it("signs in with Microsoft, and no longer warns it may not connect", async () => {
+    vi.spyOn(flint, "getSettings").mockResolvedValue({ ...(await flint.getSettings()), microsoftSignIn: true });
+    const onDone = vi.fn();
+    render(<AddAccount onDone={onDone} />);
+    await waitFor(() => expect(screen.queryByText("May not connect")).toBeNull());
+    fireEvent.click(screen.getByText("Outlook"));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with Microsoft" }));
+    expect(await screen.findByText("Waiting for Microsoft…")).toBeTruthy();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("falls back to a password, with the warning, in a build without Microsoft sign-in", async () => {
+    render(<AddAccount onDone={() => {}} />);
+    expect(screen.getByText("May not connect")).toBeTruthy();
+    fireEvent.click(screen.getByText("Outlook"));
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+  });
+});
+
 describe("Proton Bridge", () => {
   it("has its own provider row that prefills the Bridge servers", async () => {
     render(<AddAccount onDone={() => {}} />);
@@ -198,6 +218,18 @@ describe("Send-only address", () => {
     fireEvent.blur(screen.getByLabelText("Email"));
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google instead" }));
     await waitFor(() => expect(google).toHaveBeenCalledWith({ sendOnly: true }));
+  });
+
+  it("offers Microsoft's own sign-in for an Outlook address", async () => {
+    vi.spyOn(flint, "getSettings").mockResolvedValue({ ...(await flint.getSettings()), microsoftSignIn: true });
+    vi.spyOn(flint, "autoconfig").mockResolvedValue({ imapHost: "outlook.office365.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.office365.com", smtpPort: 587, smtpSecure: false, username: "me@outlook.com" } as never);
+    const microsoft = vi.spyOn(flint, "addMicrosoftAccount");
+    render(<AddAccount onDone={() => {}} />);
+    fireEvent.click(screen.getByText("Send-only address"));
+    fill("Email", "me@outlook.com");
+    fireEvent.blur(screen.getByLabelText("Email"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with Microsoft instead" }));
+    await waitFor(() => expect(microsoft).toHaveBeenCalledWith({ sendOnly: true }));
   });
 
   it("goes back to the list of providers", () => {

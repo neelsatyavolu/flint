@@ -1,10 +1,12 @@
 import { useState, type JSX } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { Account } from "@flint/core";
+import { useFlintQuery } from "../../lib/hooks";
 import { Dialog, FlintMark, IconButton } from "../../ui";
 import { FirstRun } from "./FirstRun";
 import { GoogleStep } from "./GoogleStep";
 import { ImapStep } from "./ImapStep";
+import { MicrosoftStep } from "./MicrosoftStep";
 import type { MarkId } from "./ProviderMark";
 import { ProviderList, ProviderRow } from "./ProviderRow";
 import { PROVIDERS, presetById, type ProviderId } from "./providers";
@@ -37,13 +39,16 @@ type Props = {
 /** Pick a provider, then sign in. A full page on first run, a dialog everywhere else. */
 export function AddAccount({ onDone, onCancel, welcome, reauth }: Props): JSX.Element {
   const [choice, setChoice] = useState<Choice>(reauth ? (reauth.provider === "gmail" ? "gmail-app" : "other") : "choose");
+  const settings = useFlintQuery((api) => api.getSettings(), [], { mail: false });
+  const microsoft = settings.data?.microsoftSignIn === true;
   const title = titleOf(choice, reauth);
   const back = choice === "choose" || reauth ? undefined : () => setChoice(choice === "gmail-app" ? "google" : "choose");
 
   const body =
-    choice === "choose" ? <Choices tiles={welcome} onPick={setChoice} />
+    choice === "choose" ? <Choices tiles={welcome} microsoft={microsoft} onPick={setChoice} />
     : choice === "google" ? <GoogleStep onDone={onDone} onSwitch={setChoice} />
-    : choice === "send-only" ? <ImapStep key={choice} preset={presetById("other")} sendOnly onDone={onDone} />
+    : choice === "outlook" && microsoft ? <MicrosoftStep onDone={onDone} />
+    : choice === "send-only" ? <ImapStep key={choice} preset={presetById("other")} sendOnly microsoft={microsoft} onDone={onDone} />
     : <ImapStep key={choice} preset={presetById(choice)} reauth={reauth} onDone={onDone} />;
 
   if (!welcome) return <Dialog open onClose={() => onCancel?.()} onBack={back} title={title} width={460}>{body}</Dialog>;
@@ -67,10 +72,10 @@ export function AddAccount({ onDone, onCancel, welcome, reauth }: Props): JSX.El
 }
 
 /** The first run shows tiles, and leaves out sending only: it is no way to start. */
-function Choices({ tiles, onPick }: { tiles?: boolean; onPick: (c: Choice) => void }) {
+function Choices({ tiles, microsoft, onPick }: { tiles?: boolean; microsoft: boolean; onPick: (c: Choice) => void }) {
   return (
     <ProviderList tiles={tiles}>
-      {ROWS.map((r) => <ProviderRow key={r.id} mark={r.mark} label={r.label} note={r.note} onClick={() => onPick(r.id)} />)}
+      {ROWS.map((r) => <ProviderRow key={r.id} mark={r.mark} label={r.label} note={r.id === "outlook" && microsoft ? undefined : r.note} onClick={() => onPick(r.id)} />)}
       {tiles ? null : (
         <>
           <div className={styles.choiceGap} role="separator" />

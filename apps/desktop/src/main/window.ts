@@ -13,8 +13,9 @@ export type WindowOptions = { appUrl: string; appOrigin: string; stateFile: stri
 
 export function createMainWindow(opts: WindowOptions): BrowserWindow {
   const state = loadWindowState(opts.stateFile, screen.getAllDisplays().map((d) => d.workArea));
+  const { fullScreen, maximized, ...bounds } = state;
   const win = new BrowserWindow({
-    ...state,
+    ...bounds,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
     show: false,
@@ -29,10 +30,13 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
       webSecurity: true,
     },
   });
-  if (state.maximized) win.maximize();
+  if (maximized) win.maximize();
   trackWindowState(win, opts.stateFile);
   lockNavigation(win, opts.appOrigin);
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => {
+    win.show();
+    if (fullScreen) win.setFullScreen(true);
+  });
 
   const onTheme = (): void => {
     if (!win.isDestroyed()) win.setBackgroundColor(planeBackground(nativeTheme.shouldUseDarkColors));

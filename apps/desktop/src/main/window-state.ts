@@ -13,6 +13,8 @@ const stateSchema = z.object({
   width: z.number().int().min(MIN_WIDTH),
   height: z.number().int().min(MIN_HEIGHT),
   maximized: z.boolean().optional(),
+  /** Spelled apart from Electron's own `fullscreen` option: the window enters it once shown. */
+  fullScreen: z.boolean().optional(),
 });
 
 export type WindowState = z.infer<typeof stateSchema>;
@@ -71,8 +73,9 @@ async function saveWindowStateAsync(file: string, state: WindowState, shouldComm
 export type TrackableWindow = {
   getNormalBounds(): Rect;
   isMaximized(): boolean;
+  isFullScreen(): boolean;
   isDestroyed(): boolean;
-  on(event: "resize" | "move" | "close" | "closed" | "maximize" | "unmaximize", cb: () => void): unknown;
+  on(event: "resize" | "move" | "close" | "closed" | "maximize" | "unmaximize" | "enter-full-screen" | "leave-full-screen", cb: () => void): unknown;
 };
 
 /** Persists bounds on resize, move and close (debounced async writes; sync flush on close). */
@@ -90,6 +93,7 @@ export function trackWindowState(win: TrackableWindow, file: string, debounceMs 
       width: Math.max(MIN_WIDTH, Math.round(b.width)),
       height: Math.max(MIN_HEIGHT, Math.round(b.height)),
       maximized: win.isMaximized(),
+      fullScreen: win.isFullScreen(),
     };
   };
 
@@ -117,7 +121,7 @@ export function trackWindowState(win: TrackableWindow, file: string, debounceMs 
     clearTimeout(timer ?? undefined);
     timer = setTimeout(saveAsync, debounceMs);
   };
-  for (const ev of ["resize", "move", "maximize", "unmaximize"] as const) win.on(ev, schedule);
+  for (const ev of ["resize", "move", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen"] as const) win.on(ev, schedule);
   win.on("close", saveSync);
   win.on("closed", () => {
     closed = true;

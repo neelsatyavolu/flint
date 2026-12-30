@@ -9,7 +9,7 @@ export const MIGRATIONS: readonly string[] = [
     email TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL DEFAULT '',
     provider TEXT NOT NULL,              -- 'gmail' | 'imap'
-    auth_kind TEXT NOT NULL,             -- 'oauth_google' | 'password'
+    auth_kind TEXT NOT NULL,             -- 'oauth_google' | 'oauth_microsoft' | 'password'
     imap_host TEXT NOT NULL, imap_port INTEGER NOT NULL, imap_secure INTEGER NOT NULL,
     smtp_host TEXT NOT NULL, smtp_port INTEGER NOT NULL, smtp_secure INTEGER NOT NULL,
     username TEXT NOT NULL,

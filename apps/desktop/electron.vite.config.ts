@@ -21,7 +21,7 @@ const googleClient = {
 
 export default defineConfig({
   main: {
-    define: { __FLINT_GOOGLE_CLIENT__: JSON.stringify(googleClient) },
+    define: { __FLINT_GOOGLE_CLIENT__: JSON.stringify(googleClient), __FLINT_MICROSOFT_CLIENT_ID__: JSON.stringify(process.env.FLINT_MICROSOFT_CLIENT_ID ?? "") },
     build: {
       externalizeDeps: false,
       outDir: "out/main",

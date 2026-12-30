@@ -60,6 +60,15 @@ else
   echo "==> No Google OAuth client: users add their own"
 fi
 
+# The ID Flint is registered under at Microsoft. Not a secret (desktop apps get none), but kept beside the Google one.
+# Without it Outlook accounts fall back to a password, which Microsoft mostly refuses.
+MICROSOFT_ITEM="op://Private/Flint Microsoft OAuth (Desktop)"
+if [ -z "${FLINT_MICROSOFT_CLIENT_ID:-}" ] && command -v op >/dev/null 2>&1; then
+  FLINT_MICROSOFT_CLIENT_ID="$(op --account E3OXZANXQRDOBNXQMPXZ6YBHTY read "$MICROSOFT_ITEM/username" 2>/dev/null || true)"
+fi
+export FLINT_MICROSOFT_CLIENT_ID="${FLINT_MICROSOFT_CLIENT_ID:-}"
+if [ -n "$FLINT_MICROSOFT_CLIENT_ID" ]; then echo "==> Bundling the Flint Microsoft client ID"; else echo "==> No Microsoft client ID: Outlook sign-in is off in this build"; fi
+
 cd "$ROOT"
 pnpm --filter @flint/cli build
 pnpm --filter @flint/browser-extension build

@@ -16,6 +16,7 @@ export type SyncManagerDeps = {
   getSettings: () => Settings;
   /** The Google OAuth client (id from settings, secret from the secret store). Defaults to settings. */
   googleClient?: () => GoogleClient | null;
+  microsoftClientId?: () => string | null;
   emit: (event: FlintEvent) => void;
   fetch?: typeof fetch;
   tuning?: SyncTuning;
@@ -114,7 +115,7 @@ export class SyncManager {
   }
 
   #create(accountId: AccountId): AccountSync {
-    const { store, platform, getSettings, googleClient, emit, fetch: fetchImpl, tuning, beforeSync } = this.#d;
+    const { store, platform, getSettings, googleClient, microsoftClientId, emit, fetch: fetchImpl, tuning, beforeSync } = this.#d;
     const Sync = store.getAccount(accountId)?.sendOnly ? SendOnlySync : AccountSync;
     const sync = new Sync({
       store,
@@ -123,6 +124,7 @@ export class SyncManager {
       getAuth: () => resolveAuth(store.requireAccount(accountId), {
         secrets: platform.secrets,
         google: () => (googleClient ? googleClient() : googleClientFrom(getSettings())) ?? { clientId: "", clientSecret: "" },
+        ...(microsoftClientId ? { microsoft: microsoftClientId } : {}),
         ...(fetchImpl ? { fetch: (url, init) => fetchImpl(url, init) } : {}),
       }),
       emit: (event) => {

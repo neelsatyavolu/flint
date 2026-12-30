@@ -57,6 +57,7 @@ export type ServiceContext = {
   /** Validates and stores a patch, then emits {type:'settings'}. */
   updateSettings(patch: DeepPartial<Settings>): Settings;
   googleClient(): GoogleClient | null;
+  microsoftClientId(): string | null;
   /** Downloads missing bodies for these messages (best effort). */
   ensureBodies(messageIds: MessageRowId[], opts?: EnsureBodiesOptions): Promise<void>;
   /** Resolves once the Google client secret is loaded from the secret store (and migrated out of settings). */
@@ -89,9 +90,14 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
   const googleSecret = new GoogleSecret(platform.secrets, store);
   /** Settings as the rest of the app sees them: the Google client secret is masked. */
   const builtInGoogle = options.googleClient?.clientId && options.googleClient.clientSecret ? options.googleClient : null;
+  const microsoftClientId = (): string | null => options.microsoftClientId || null;
   const getSettings = (): Settings => {
     const settings = googleSecret.redact(store.getSettings());
-    return builtInGoogle ? { ...settings, google: { ...settings.google, builtIn: true } } : settings;
+    return {
+      ...settings,
+      ...(builtInGoogle ? { google: { ...settings.google, builtIn: true } } : {}),
+      ...(microsoftClientId() ? { microsoftSignIn: true } : {}),
+    };
   };
   /** The user's own client when they set one, else the one this build ships with. */
   const googleClient = () =>
@@ -99,7 +105,7 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
   const secretsReady = googleSecret.load();
 
   const syncs = new SyncManager({
-    store, platform, getSettings, googleClient, emit: bus.emit, fetch: fetchImpl,
+    store, platform, getSettings, googleClient, microsoftClientId, emit: bus.emit, fetch: fetchImpl,
     beforeSync: async (id) => { await optimistic.replayPending(id); await draftDeletes.replay(id); }, ...(options.sync ? { tuning: options.sync } : {}),
   });
   const undo = new UndoRegistry({ now });
@@ -164,7 +170,7 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
       bus.emit({ type: "settings", settings });
       return settings;
     },
-    googleClient, secretsReady,
+    googleClient, microsoftClientId, secretsReady,
     ensureBodies: (ids, opts) => ensureBodies(store, syncs, ids, opts),
     syncs, undo, optimistic, draftDeletes, scheduler, receipts, ai, projectSorter, compose, agent: { handle: null }, codes: createCodeRegistry(now),
     invites: { ...options.calendar },

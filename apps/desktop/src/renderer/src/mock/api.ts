@@ -37,7 +37,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
   const latency = opts.latencyMs ?? 0;
   const state: MockState = buildState(t0, opts.seed);
   // `?fresh` in the preview: no account yet, to walk through the first run.
-  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fresh")) Object.assign(state, { accounts: [], folders: [], threads: [], drafts: [], sync: [], settings: { ...state.settings, google: { ...state.settings.google, builtIn: true } }, ai: { ...state.ai, provider: null, connected: false, model: null, signedIn: null } });
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fresh")) Object.assign(state, { accounts: [], folders: [], threads: [], drafts: [], sync: [], settings: { ...state.settings, google: { ...state.settings.google, builtIn: true }, microsoftSignIn: true }, ai: { ...state.ai, provider: null, connected: false, model: null, signedIn: null } });
   const listeners = new Set<(e: FlintEvent) => void>();
   const emit = (e: FlintEvent) => listeners.forEach((l) => l(e));
   const ctx: Ctx = { state, now, emit, timers: new Map() };
@@ -133,6 +133,10 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     async addGoogleAccount(options) {
       await sleep(Math.max(latency, 600));
       return api.addAccount({ email: `new.account${state.accounts.length}@gmail.com`, name: "Alex Rivera", password: "oauth", provider: "gmail", sendOnly: options?.sendOnly });
+    },
+    async addMicrosoftAccount(options) {
+      await sleep(Math.max(latency, 600));
+      return api.addAccount({ email: `new.account${state.accounts.length}@outlook.com`, name: "Alex Rivera", password: "oauth", provider: "imap", sendOnly: options?.sendOnly });
     },
     async updateAccount(id, patch) {
       const current = state.accounts.find((a) => a.id === id);

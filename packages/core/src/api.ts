@@ -33,6 +33,8 @@ export interface FlintApi {
   addAccount(input: AddAccountInput): Promise<Account>;
   /** Opens the system browser for Google sign-in and resolves once the loopback callback lands. */
   addGoogleAccount(options?: { sendOnly?: boolean }): Promise<Account>;
+  /** Outlook.com, Hotmail and Microsoft 365, signed in through the browser. accountId: signing in again to that account, and no other. */
+  addMicrosoftAccount(options?: { sendOnly?: boolean; accountId?: AccountId }): Promise<Account>;
   /** Server fields (host, port, SSL, username) are checked with a test connection first; the account keeps its old settings if it fails. */
   updateAccount(id: AccountId, patch: Partial<Pick<Account, "name" | "color" | "sortOrder" | "enabled" | "aliases" | "showInUnified" | ServerField>>): Promise<Account>;
   removeAccount(id: AccountId): Promise<void>;
@@ -293,7 +295,7 @@ export type FlintMethod = Exclude<keyof FlintApi, "subscribe">;
  * 'admin' is never available to agents.
  */
 export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "admin"> = {
-  listAccounts: "read", autoconfig: "read", testConnection: "admin", addAccount: "admin", addGoogleAccount: "admin",
+  listAccounts: "read", autoconfig: "read", testConnection: "admin", addAccount: "admin", addGoogleAccount: "admin", addMicrosoftAccount: "admin",
   updateAccount: "admin", removeAccount: "admin", setAccountAvatar: "admin", getAvatars: "admin",
   syncNow: "read", getSyncStatus: "read",
   getSidebar: "read", getHome: "read", listThreads: "read", loadOlder: "read", searchServer: "read", getThread: "read", getMessage: "read",

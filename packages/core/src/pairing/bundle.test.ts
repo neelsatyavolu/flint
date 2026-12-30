@@ -24,6 +24,12 @@ describe("buildBundle", () => {
     expect(google.provider).toBe("gmail");
   });
 
+  it("leaves Microsoft accounts out, which the iPhone app can't sign in to", async () => {
+    const accounts = await fakeSource().listAccounts();
+    const b = await buildBundle(fakeSource({ listAccounts: async () => [...accounts, { ...accounts[0]!, id: "ms", email: "me@outlook.com", authKind: "oauth_microsoft" as const }] }), { includePasswords: true });
+    expect(b.accounts.map((a) => a.email)).toEqual(accounts.map((a) => a.email));
+  });
+
   it("leaves every password out when not included", async () => {
     const b = await buildBundle(fakeSource(), { includePasswords: false });
     expect(b.accounts.some((a) => "password" in a)).toBe(false);

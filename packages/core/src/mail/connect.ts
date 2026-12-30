@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SecretStore } from "../platform";
 import { FlintError, type Account, type ServerConfig } from "../types";
 import { refreshGoogleToken, REFRESH_MARGIN_MS, type FetchLike } from "./google-oauth";
+import { refreshMicrosoftToken } from "./microsoft-oauth";
 import { logger } from "../log";
 
 const log = logger("mail.connect");
@@ -23,6 +24,8 @@ export type GoogleClient = { clientId: string; clientSecret: string };
 export type AuthDeps = {
   secrets: SecretStore;
   google?: () => GoogleClient;
+  /** The client ID Flint is registered under at Microsoft; null when this build has none. */
+  microsoft?: () => string | null;
   fetch?: FetchLike;
   now?: () => number;
 };
@@ -41,6 +44,20 @@ export async function readSecret(secrets: SecretStore, accountId: string): Promi
   }
 }
 
+type RefreshInput = { refreshToken: string; fetch?: FetchLike; now?: () => number };
+
+/** Each token goes back only to the company that issued it. */
+function refresherFor(account: Account, deps: AuthDeps): (input: RefreshInput) => ReturnType<typeof refreshGoogleToken> {
+  if (account.authKind === "oauth_microsoft") {
+    const clientId = deps.microsoft?.();
+    if (!clientId) throw new FlintError("auth", "This copy of Flint can't sign in with Microsoft. Install the latest version from flint.xanom.co.");
+    return (input) => refreshMicrosoftToken({ clientId, ...input });
+  }
+  const google = deps.google?.();
+  if (!google?.clientId || !google.clientSecret) throw new FlintError("auth", "Add a Google client ID and secret in Settings, then sign in again.");
+  return (input) => refreshGoogleToken({ ...google, ...input });
+}
+
 /**
  * Credentials for an account. OAuth access tokens are refreshed when they expire within 5 minutes
  * and the new token is written back to the secret store.
@@ -48,14 +65,18 @@ export async function readSecret(secrets: SecretStore, accountId: string): Promi
 export async function resolveAuth(account: Account, deps: AuthDeps): Promise<MailAuth> {
   const secret = await readSecret(deps.secrets, account.id);
   if ("password" in secret) return { user: account.username, pass: secret.password };
+  // A browser sign-in's token never goes to the servers of an account that uses a password.
+  if (account.authKind === "password") throw new FlintError("auth", "The saved sign-in doesn't match this account. Sign in again.");
   const now = (deps.now ?? Date.now)();
   if (secret.expiresAt - now > REFRESH_MARGIN_MS) return { user: account.username, accessToken: secret.accessToken };
   const existing = inFlightRefreshes.get(account.id);
   if (existing) return existing;
-  const google = deps.google?.();
-  if (!google?.clientId || !google.clientSecret) throw new FlintError("auth", "Add a Google client ID and secret in Settings, then sign in again.");
+  const refresh = refresherFor(account, deps);
   const work = (async (): Promise<MailAuth> => {
-    const next = await refreshGoogleToken({ ...google, refreshToken: secret.refreshToken, fetch: deps.fetch, now: deps.now });
+    const next = await refresh({ refreshToken: secret.refreshToken, fetch: deps.fetch, now: deps.now });
+    // The account may have signed in again meanwhile, even with a password: that newer sign-in must not be overwritten.
+    const current = await readSecret(deps.secrets, account.id);
+    if (!("refreshToken" in current) || current.refreshToken !== secret.refreshToken) throw new FlintError("network", "The sign-in for this account just changed. Flint will try again.");
     await deps.secrets.set(secretKey(account.id), JSON.stringify(secret.scope ? { ...next, scope: secret.scope } : next));
     return { user: account.username, accessToken: next.accessToken };
   })().finally(() => {
@@ -117,7 +138,12 @@ export function isLookupFailure(error: unknown): boolean {
   return /lookup failed/i.test(`${e?.responseText ?? ""} ${e?.message ?? ""}`);
 }
 
-const APP_PASSWORD_HOSTS = /(^|\.)(gmail\.com|googlemail\.com|google\.com|me\.com|icloud\.com|yahoo\.com|aol\.com|office365\.com|outlook\.com)$/i;
+const APP_PASSWORD_HOSTS = /(^|\.)(gmail\.com|googlemail\.com|google\.com|me\.com|icloud\.com|yahoo\.com|aol\.com)$/i;
+const MICROSOFT_HOSTS = /(^|\.)(office365\.com|outlook\.com)$/i;
+const MICROSOFT_REFUSED = {
+  IMAP: "Microsoft refused the connection. In Outlook on the web, open Settings, Mail, Forwarding and IMAP, and turn on IMAP. A work or school account may need its admin to allow it.",
+  SMTP: "Microsoft doesn't let mail apps send from this account. A work or school admin can turn on authenticated SMTP for it.",
+};
 
 function passwordAdvice(host: string | undefined): string {
   if (!host) return "";
@@ -141,6 +167,7 @@ export function describeConnectError(error: unknown, what: "IMAP" | "SMTP", host
   // Gmail answers "Lookup failed" when the Google account has no Gmail mailbox. That is not a wrong password.
   if (isLookupFailure(error)) return new FlintError("auth", `The ${what} server has no mailbox for this account.`);
   if (e.authenticationFailed || /AUTH/i.test(code) || /auth|credentials|login/i.test(e.responseText ?? e.message ?? "")) {
+    if (host && MICROSOFT_HOSTS.test(host)) return new FlintError("auth", MICROSOFT_REFUSED[what]);
     return new FlintError("auth", `The server rejected the username or password.${passwordAdvice(host)}`);
   }
   if (["ENOTFOUND", "EAI_AGAIN"].includes(code)) return new FlintError("network", `Could not find the ${what} server. Check the host name.`);

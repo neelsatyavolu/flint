@@ -31,7 +31,7 @@ export function AccountsSection({ page }: { page?: string }) {
     if (linked.current || !target?.reauth || !accounts) return;
     linked.current = true;
     const a = accounts.find((x) => x.id === target.accountId);
-    if (a && a.authKind !== "oauth_google") setReauth(a);
+    if (a?.authKind === "password") setReauth(a);
   }, [accounts, target?.accountId, target?.reauth]);
 
   const patch = async (id: string, p: Parameters<typeof update>[1]) => {
@@ -51,12 +51,13 @@ export function AccountsSection({ page }: { page?: string }) {
   };
 
   const signIn = async (a: Account) => {
-    if (a.authKind === "oauth_google") {
+    if (a.authKind !== "password") {
+      const microsoft = a.authKind === "oauth_microsoft";
       try {
-        await flint.addGoogleAccount();
+        await (microsoft ? flint.addMicrosoftAccount({ accountId: a.id }) : flint.addGoogleAccount());
         refetch();
       } catch (err) {
-        toast.show({ message: errorText(err, "Google sign-in didn't finish. Try again."), level: "error" });
+        toast.show({ message: errorText(err, `${microsoft ? "Microsoft" : "Google"} sign-in didn't finish. Try again.`), level: "error" });
       }
     } else {
       setReauth(a);

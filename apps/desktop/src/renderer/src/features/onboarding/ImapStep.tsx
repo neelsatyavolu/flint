@@ -18,11 +18,13 @@ type Props = {
   reauth?: Account;
   /** Set up sending only: the incoming server is neither asked for nor checked. */
   sendOnly?: boolean;
+  /** This build can sign in with Microsoft. */
+  microsoft?: boolean;
 };
 
 const SEND_ONLY_HINT = "Flint sends from this address and keeps a copy in Sent on this computer. It never signs in to the inbox, so replies arrive wherever you read that mail.";
 
-export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: Props) {
+export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false, microsoft = false }: Props) {
   const sendOnly = reauth?.sendOnly ?? adding;
   const [email, setEmail] = useState(reauth?.email ?? "");
   const [name, setName] = useState(reauth?.name ?? "");
@@ -103,15 +105,18 @@ export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: P
     }
   };
 
-  /** Gmail takes a password only with 2-Step Verification, so its own sign-in is offered too. */
-  const googleSend = sendOnly && !reauth && server?.smtpHost === "smtp.gmail.com";
-  const sendWithGoogle = async () => {
+  /** Gmail takes a password only with 2-Step Verification and Microsoft hardly ever, so their own sign-in is offered too. */
+  const browserSend = !sendOnly || reauth ? null
+    : server?.smtpHost === "smtp.gmail.com" ? "Google"
+    : microsoft && server?.smtpHost === "smtp.office365.com" ? "Microsoft"
+    : null;
+  const sendWithBrowser = async () => {
     setProblems([]);
     setBusy("adding");
     try {
-      onDone(await flint.addGoogleAccount({ sendOnly: true }));
+      onDone(await (browserSend === "Microsoft" ? flint.addMicrosoftAccount({ sendOnly: true }) : flint.addGoogleAccount({ sendOnly: true })));
     } catch (err) {
-      setProblems([err instanceof Error && err.message ? err.message : "Google sign-in didn't finish. Try again."]);
+      setProblems([err instanceof Error && err.message ? err.message : `${browserSend} sign-in didn't finish. Try again.`]);
       setBusy(null);
     }
   };
@@ -166,7 +171,7 @@ export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: P
         <div role="alert" className={styles.problems}>{problems.map((p) => <span key={p} className={styles.err}>{p}</span>)}</div>
       ) : null}
       <div className={styles.actions}>
-        {googleSend ? <Button variant="ghost" disabled={busy !== null} onClick={() => void sendWithGoogle()}>Sign in with Google instead</Button> : null}
+        {browserSend ? <Button variant="ghost" disabled={busy !== null} onClick={() => void sendWithBrowser()}>Sign in with {browserSend} instead</Button> : null}
         <Button type="submit" variant="primary" className={styles.go} disabled={busy !== null}>
           {busy === "testing" ? "Checking the servers…" : busy === "adding" ? "Adding…" : "Connect"}
         </Button>

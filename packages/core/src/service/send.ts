@@ -20,6 +20,7 @@ export async function openTransport(ctx: ServiceContext, account: Account): Prom
   const auth = await resolveAuth(account, {
     secrets: ctx.platform.secrets,
     google: () => ctx.googleClient() ?? { clientId: "", clientSecret: "" },
+    microsoft: ctx.microsoftClientId,
     fetch: (url, init) => ctx.fetch(url, init),
     now: ctx.now,
   });

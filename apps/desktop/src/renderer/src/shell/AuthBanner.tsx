@@ -16,7 +16,7 @@ export function reauthSection(id: AccountId): string {
 }
 
 /**
- * Starts signing an account in again. Google accounts go straight to the browser sign-in;
+ * Starts signing an account in again. Google and Microsoft accounts go straight to the browser sign-in;
  * password accounts open their "Sign in again" dialog in Settings.
  */
 export function useSignInAgain(): (accountId: AccountId) => void {
@@ -25,13 +25,14 @@ export function useSignInAgain(): (accountId: AccountId) => void {
   return useCallback(
     (accountId) => {
       const account: Account | undefined = accounts.find((a) => a.id === accountId);
-      if (account?.authKind !== "oauth_google") {
+      if (!account || account.authKind === "password") {
         navStore.getState().openSettings(reauthSection(accountId));
         return;
       }
-      flint.addGoogleAccount().then(
+      const microsoft = account.authKind === "oauth_microsoft";
+      (microsoft ? flint.addMicrosoftAccount({ accountId }) : flint.addGoogleAccount()).then(
         () => refreshAccounts(),
-        (err: unknown) => toast.show({ message: errorText(err, "Google sign-in didn't finish. Try again."), level: "error" }),
+        (err: unknown) => toast.show({ message: errorText(err, `${microsoft ? "Microsoft" : "Google"} sign-in didn't finish. Try again.`), level: "error" }),
       );
     },
     [accounts, refreshAccounts, toast],

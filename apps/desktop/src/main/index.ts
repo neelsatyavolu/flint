@@ -45,6 +45,8 @@ let mainWindow: BrowserWindow | null = null;
 declare const __FLINT_GOOGLE_CLIENT__: { clientId: string; clientSecret: string };
 /** Set at build time (electron.vite.config.ts); empty in builds made without it. */
 const BUILT_IN_GOOGLE = __FLINT_GOOGLE_CLIENT__;
+/** Not a secret: Microsoft gives desktop apps an ID and no secret. Empty when the build was made without one. */
+declare const __FLINT_MICROSOFT_CLIENT_ID__: string;
 
 /** The flint CLI script: shipped in Resources/cli when packaged, apps/cli/dist in development. */
 function bundledCliPath(): string {
@@ -294,7 +296,7 @@ async function main(): Promise<void> {
     platform,
     forceMock: isDev && process.env.FLINT_MOCK === "1",
     create: createFlintService,
-    options: { cliPath: bundledCliPath(), extensionDir: bundledExtensionDir(), autofill, ...(BUILT_IN_GOOGLE.clientId ? { googleClient: BUILT_IN_GOOGLE } : {}) },
+    options: { cliPath: bundledCliPath(), extensionDir: bundledExtensionDir(), autofill, ...(BUILT_IN_GOOGLE.clientId ? { googleClient: BUILT_IN_GOOGLE } : {}), microsoftClientId: __FLINT_MICROSOFT_CLIENT_ID__ },
   });
   if (!result.ok) {
     rejectServiceReady(new Error(result.message));

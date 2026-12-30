@@ -42,6 +42,7 @@ describe("window state", () => {
     const win: TrackableWindow = {
       getNormalBounds: () => bounds,
       isMaximized: () => false,
+      isFullScreen: () => false,
       isDestroyed: () => false,
       on: (ev, cb) => { handlers.set(ev, cb); },
     };
@@ -66,6 +67,7 @@ describe("window state", () => {
     const win: TrackableWindow = {
       getNormalBounds: () => ({ x: 1, y: 2, width: 1300, height: 850 }),
       isMaximized: () => false,
+      isFullScreen: () => false,
       isDestroyed: () => false,
       on: (ev, cb) => { handlers.set(ev, cb); },
     };
@@ -81,10 +83,24 @@ describe("window state", () => {
     const win: TrackableWindow = {
       getNormalBounds: () => { throw new Error("destroyed"); },
       isMaximized: () => false,
+      isFullScreen: () => false,
       isDestroyed: () => true,
       on: (ev, cb) => { handlers.set(ev, cb); },
     };
     trackWindowState(win, file);
     expect(() => handlers.get("close")?.()).not.toThrow();
+  });
+
+  it("remembers full screen, with the size to go back to", () => {
+    const handlers = new Map<string, () => void>();
+    trackWindowState({
+      getNormalBounds: () => ({ x: 10, y: 20, width: 1300, height: 850 }),
+      isMaximized: () => false,
+      isFullScreen: () => true,
+      isDestroyed: () => false,
+      on: (ev, cb) => { handlers.set(ev, cb); },
+    }, file);
+    handlers.get("close")?.();
+    expect(loadWindowState(file, screen)).toMatchObject({ x: 10, y: 20, width: 1300, height: 850, fullScreen: true });
   });
 });

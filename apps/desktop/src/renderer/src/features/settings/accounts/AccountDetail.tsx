@@ -83,7 +83,7 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         <div className={styles.field}>
           <span className={`t-label ${styles.fieldLabel}`}>Servers</span>
           <span className={`${styles.mono} ${styles.muted}`}>
-            {account.sendOnly ? "" : `IMAP ${account.imapHost}:${account.imapPort} · `}SMTP {account.smtpHost}:{account.smtpPort} · Google sign-in
+            {account.sendOnly ? "" : `IMAP ${account.imapHost}:${account.imapPort} · `}SMTP {account.smtpHost}:{account.smtpPort} · {account.authKind === "oauth_microsoft" ? "Microsoft" : "Google"} sign-in
           </span>
         </div>
       )}

@@ -6,6 +6,7 @@ import { logger } from "../log";
 import { autoconfig as detectServers, KNOWN_PROVIDERS } from "../mail/autoconfig";
 import { resolveAuth, secretKey } from "../mail/connect";
 import { hasCalendarScope, startGoogleAuth } from "../mail/google-oauth";
+import { microsoftServer, startMicrosoftAuth } from "../mail/microsoft-oauth";
 import { safeFilename } from "../mail/sync/attachments";
 import { FlintError, type Account, type AddAccountInput, type AutoconfigResult, type Provider, type ServerConfig } from "../types";
 import { checkConnection, checkGoogleMailbox } from "./connectionCheck";
@@ -16,7 +17,7 @@ import { avatarStoreFor, fetchGoogleAccountPhoto } from "./avatars";
 const log = logger("service.accounts");
 
 export type AccountsApi = Pick<FlintApi,
-  "listAccounts" | "autoconfig" | "testConnection" | "addAccount" | "addGoogleAccount" | "updateAccount" | "removeAccount">;
+  "listAccounts" | "autoconfig" | "testConnection" | "addAccount" | "addGoogleAccount" | "addMicrosoftAccount" | "updateAccount" | "removeAccount">;
 
 const serverSchema = z.object({
   imapHost: z.string().trim(), imapPort: z.number().int().min(1).max(65535), imapSecure: z.boolean(),
@@ -32,7 +33,8 @@ const addInput = z.object({
   server: serverSchema.optional(),
   sendOnly: z.boolean().optional(),
 });
-const googleOptions = z.object({ sendOnly: z.boolean().optional() });
+const signInOptions = z.object({ sendOnly: z.boolean().optional() });
+const microsoftOptions = signInOptions.extend({ accountId: z.string().optional() });
 const patchSchema = z.object({
   name: z.string().trim().max(200),
   color: z.string().max(40).nullable(),
@@ -88,12 +90,15 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
     const auth = await resolveAuth({ ...before, username: server.username }, {
       secrets: platform.secrets,
       google: () => ctx.googleClient() ?? { clientId: "", clientSecret: "" },
+      microsoft: ctx.microsoftClientId,
       fetch: (url, init) => ctx.fetch(url, init),
       now: ctx.now,
     });
     const result = await checkConnection(server, auth, before.sendOnly);
     if (result.imap !== "ok") throw new FlintError("auth", result.imap);
     if (result.smtp !== "ok") throw new FlintError("auth", result.smtp);
+    // Signing in through the browser while the check ran fixes the servers to that provider's own.
+    if (store.requireAccount(before.id).authKind !== before.authKind) throw new FlintError("conflict", "This account just signed in another way, so its servers weren't changed.");
     return result.smtpSecure === undefined ? patch : { ...patch, smtpSecure: result.smtpSecure };
   }
 
@@ -149,7 +154,7 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
     },
 
     async addGoogleAccount(rawOptions) {
-      const { sendOnly } = parse(googleOptions, rawOptions ?? {});
+      const { sendOnly } = parse(signInOptions, rawOptions ?? {});
       const client = ctx.googleClient();
       if (!client) throw new FlintError("invalid", "Add a Google client ID and secret in Settings, then try again.");
       const signIn = await (ctx.options.googleAuth ?? startGoogleAuth)({ ...client, openExternal: platform.openExternal, now: ctx.now });
@@ -187,11 +192,38 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
       return account;
     },
 
+    async addMicrosoftAccount(rawOptions) {
+      const { sendOnly, accountId } = parse(microsoftOptions, rawOptions ?? {});
+      const clientId = ctx.microsoftClientId();
+      if (!clientId) throw new FlintError("invalid", "This copy of Flint can't sign in with Microsoft. Install the latest version from flint.xanom.co.");
+      const signIn = await (ctx.options.microsoftAuth ?? startMicrosoftAuth)({ clientId, openExternal: platform.openExternal, now: ctx.now, fetch: (url, init) => ctx.fetch(url, init) });
+      const existing = store.getAccountByEmail(signIn.email);
+      if (accountId !== undefined && existing?.id !== accountId) {
+        throw new FlintError("invalid", `You signed in as ${signIn.email}. Try again and pick ${store.requireAccount(accountId).email}.`);
+      }
+      requireSameMode(existing, sendOnly);
+      const mode = existing?.sendOnly ?? sendOnly ?? false;
+      const server = microsoftServer(signIn);
+      const result = await (ctx.options.connectionCheck ?? checkConnection)(server, { user: server.username, accessToken: signIn.accessToken }, mode);
+      if (result.imap !== "ok") throw new FlintError("auth", result.imap);
+      if (result.smtp !== "ok") throw new FlintError("auth", result.smtp);
+      // Microsoft's own servers replace whatever was saved, so its token never goes to another host.
+      const account = existing
+        ? store.updateAccount(existing.id, { ...server, provider: "imap", authKind: "oauth_microsoft", enabled: true })
+        : store.createAccount({ email: signIn.email, name: signIn.name, provider: "imap", authKind: "oauth_microsoft", ...server, sendOnly: mode });
+      if (!existing) applyRememberedSparkDefaults(ctx, account);
+      await saveCredentials(account.id, { accessToken: signIn.accessToken, refreshToken: signIn.refreshToken, expiresAt: signIn.expiresAt });
+      await ctx.syncs.restart(account.id);
+      changed(account.id);
+      return account;
+    },
+
     async updateAccount(id, rawPatch) {
       const patch = parse(patchSchema, rawPatch);
       const before = store.requireAccount(id);
       const serverChanged = SERVER_FIELDS.some((key) => patch[key] !== undefined && patch[key] !== before[key]);
       // Checking a server signs in to it, and a Google token must only ever reach Google.
+      if (serverChanged && before.authKind === "oauth_microsoft") throw new FlintError("invalid", "This account signs in with Microsoft, so its servers can't be changed.");
       if (serverChanged && before.authKind === "oauth_google") throw new FlintError("invalid", "This account signs in with Google, so its servers can't be changed.");
       const checked = serverChanged ? await checkNewServer(before, patch) : patch;
       const account = store.updateAccount(id, checked);
