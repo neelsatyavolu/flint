@@ -143,3 +143,6 @@
   .home .nav ul { display: none; }
   .home .nav #theme { order: 0; margin: 0 -8px 0 auto; }
 }
+
+/* Waiting to rise into view: set and cleared by startRise() in home.js */
+@media screen and (prefers-reduced-motion: no-preference) { .below { opacity: 0; } }
