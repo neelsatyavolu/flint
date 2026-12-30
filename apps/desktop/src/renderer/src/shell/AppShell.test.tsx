@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "../App";
 import { ToastProvider } from "../ui";
 import { navStore } from "../state/nav";
 import { listStore } from "../state/listStore";
 import { shortcuts } from "../lib/shortcuts";
+
+// The shell warms these screens in the background. Let them finish loading, or on a busy machine the run ends under them and fails.
+afterAll(async () => {
+  await Promise.all([
+    import("../features/compose/ComposerHost"), import("../features/settings/SettingsView"),
+    import("../features/calendar/CalendarView"), import("../features/compose/InlineReplyDock"),
+  ]);
+}, 60000);
 
 describe("App shell with the mock API", () => {
   it("loads the sidebar and list, opens a thread and handles shortcuts", async () => {
