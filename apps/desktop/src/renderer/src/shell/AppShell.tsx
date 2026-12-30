@@ -27,11 +27,15 @@ const loadSettings = () => import("../features/settings/SettingsView");
 const ComposerHost = lazy(() => loadComposerHost().then((m) => ({ default: m.ComposerHost })));
 const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
 
-/** Warms the lazy chunks once the first paint is done, so opening them later is instant. */
-function warmChunks(): void {
+/** Warms the lazy chunks once the first paint is done, so opening them later is instant. Returns a cancel for a shell that goes first. */
+function warmChunks(): () => void {
   const run = () => void Promise.all([loadComposerHost(), loadSettings(), import("../features/compose/InlineReplyDock")]);
-  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 3000 });
-  else setTimeout(run, 1500);
+  if (typeof requestIdleCallback === "function") {
+    const idle = requestIdleCallback(run, { timeout: 3000 });
+    return () => cancelIdleCallback(idle);
+  }
+  const timer = setTimeout(run, 1500);
+  return () => clearTimeout(timer);
 }
 
 export const SIDEBAR_MIN = 200;
