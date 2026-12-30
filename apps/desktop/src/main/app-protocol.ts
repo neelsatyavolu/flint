@@ -21,11 +21,11 @@ export function serveRenderer(rendererDir: string): void {
   const root = normalize(rendererDir);
   const csp = buildCsp({ dev: false });
   protocol.handle(APP_SCHEME, async (request) => {
-    const { pathname } = new URL(request.url);
-    const rel = decodeURIComponent(pathname === "/" ? "/index.html" : pathname);
-    const target = normalize(join(root, rel));
-    if (target !== root && !target.startsWith(root + sep)) return new Response("Not found", { status: 404 });
     try {
+      const { pathname } = new URL(request.url);
+      const rel = decodeURIComponent(pathname === "/" ? "/index.html" : pathname);
+      const target = normalize(join(root, rel));
+      if (target !== root && !target.startsWith(root + sep)) return new Response("Not found", { status: 404 });
       const res = await net.fetch(pathToFileURL(target).toString());
       const headers = new Headers(res.headers);
       if (extname(target) === ".html") headers.set("Content-Security-Policy", csp);

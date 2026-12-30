@@ -26,8 +26,8 @@ export interface FlintHost {
     forget(pairedAt: number): Promise<PairedDevice[]>;
     onEvent(cb: (event: PairingUiEvent) => void): () => void;
   };
-  /** Sets what runs when the app quits, before the mail engine closes; quitting waits for it (with a cap). */
-  onFlushDrafts(cb: () => Promise<unknown>): void;
+  /** Registers a handler to run when the app quits, before the mail engine closes; quitting waits for it (with a cap). Returns an unsubscribe function. */
+  onFlushDrafts(cb: () => Promise<unknown>): () => void;
   /** Absolute path of a dropped or picked file, or an empty string when it has none. */
   getPathForFile(file: File): string;
 }

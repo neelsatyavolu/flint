@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { ResizeHandle, usePersistedSize } from "../../ui";
-import { useApp } from "../../state/AppContext";
+import { useAppCore } from "../../state/AppContext";
 import { useNav } from "../../state/nav";
 import { SearchField } from "../search/SearchField";
 import { BatchBar } from "./BatchBar";
@@ -16,7 +16,7 @@ export const LIST_DEFAULT = 380;
 
 /** List and reader. Split layout shows both; full layout shows one at a time. */
 export function MailView() {
-  const { settings } = useApp();
+  const { settings } = useAppCore();
   const openId = useNav((s) => s.openId);
   const selectedCount = useNav((s) => s.selected.length);
   const searchOpen = useNav((s) => s.searchOpen);

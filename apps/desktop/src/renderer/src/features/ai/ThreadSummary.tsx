@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import type { ThreadDetail } from "@flint/core";
 import { useSettings } from "../../lib/hooks";
 import { readStored, writeStored } from "../../lib/storage";
+import { useOptionalAppCore } from "../../state/AppContext";
 import { Button } from "../../ui/Button";
 import { Skeleton } from "../../ui/Skeleton";
 import { ProseText } from "./ProseText";
@@ -11,10 +13,18 @@ import { useAiAvailability, useAiRun } from "./useAiRun";
 import { isBusy } from "./aiRun";
 import styles from "./ThreadSummary.module.css";
 
-type Props = { threadId: number; messageCount: number; wordCount: number };
+type Props = { threadId: number; messageCount: number; wordCount: number; thread?: ThreadDetail; staged?: boolean };
 
+/** Wait briefly before starting a summary run so rapid j/k navigation never kicks off wasted LLM calls. */
+export const SUMMARY_DWELL_MS = 500;
 const COLLAPSED_KEY = "flint.summary.collapsed";
+const MAX_CACHE = 80;
 const cache = new Map<string, string>();
+function cacheSummary(key: string, value: string): void {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as string);
+}
 /** Whether summaries were on the last time we knew. A new thread reserves the summary's space from this while availability reloads. */
 let lastWanted = false;
 /** Height of the last summary that was shown. Real summaries run taller than a two-line placeholder, so the placeholder reserves this much and the text lands without moving the thread. */
@@ -29,9 +39,11 @@ const barWidths = (height: number): string[] => BAR_WIDTHS.slice(0, Math.max(2, 
 export const needsSummary = (messageCount: number, wordCount: number): boolean => messageCount >= 3 || wordCount >= 300;
 
 /** Streams and shows the thread summary. The backend caches by thread and latest message; this cache just spares a re-stream while navigating. */
-export function ThreadSummary({ threadId, messageCount, wordCount }: Props): JSX.Element | null {
+export function ThreadSummary({ threadId, messageCount, wordCount, thread, staged = false }: Props): JSX.Element | null {
   const ai = useAiAvailability();
-  const { settings } = useSettings();
+  const app = useOptionalAppCore();
+  const fallback = useSettings(app === null);
+  const settings = app?.settings ?? fallback.settings;
   const { state, start, reset } = useAiRun();
   const [collapsed, setCollapsed] = useState(() => readStored(COLLAPSED_KEY) === "1");
   const cacheKey = `${threadId}:${messageCount}`;
@@ -50,25 +62,32 @@ export function ThreadSummary({ threadId, messageCount, wordCount }: Props): JSX
     const hit = cache.get(cacheKey);
     setCached(hit);
     reset();
-    if (wanted && resolved && !hit) void start({ kind: "summarize", threadId });
+    if (staged || !wanted || !resolved || hit) return;
+    const timer = setTimeout(() => void start({ kind: "summarize", threadId }), SUMMARY_DWELL_MS);
+    return () => clearTimeout(timer);
     // start and reset are stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheKey, wanted, resolved]);
+  }, [cacheKey, wanted, resolved, staged]);
 
   useEffect(() => {
     if (state.status === "done" && state.text.trim()) {
-      cache.set(cacheKey, state.text);
+      cacheSummary(cacheKey, state.text);
       setCached(state.text);
     }
   }, [state.status, state.text, cacheKey]);
 
+  const busy = isBusy(state);
+  // The summary appears whole once it is written. Streaming it line by line would push the messages down every few frames.
+  const text = cached ?? (busy ? "" : state.text);
+
   const textRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (collapsed || !text) return;
     const h = textRef.current?.firstElementChild instanceof HTMLElement ? textRef.current.firstElementChild.offsetHeight : 0;
     if (h > 0) lastTextHeight = clampHeight(h);
-  });
+  }, [text, collapsed]);
 
-  const translate = ai.ready ? <ThreadTranslate threadId={threadId} /> : null;
+  const translate = ai.ready ? <ThreadTranslate threadId={threadId} thread={thread} staged={staged} /> : null;
   if (!wanted) return translate;
 
   const toggle = () => {
@@ -76,9 +95,6 @@ export function ThreadSummary({ threadId, messageCount, wordCount }: Props): JSX
     setCollapsed(next);
     writeStored(COLLAPSED_KEY, next ? "1" : "0");
   };
-  const busy = isBusy(state);
-  // The summary appears whole once it is written. Streaming it line by line would push the messages down every few frames.
-  const text = cached ?? (busy ? "" : state.text);
   const Chevron = collapsed ? ChevronRight : ChevronDown;
 
   return (

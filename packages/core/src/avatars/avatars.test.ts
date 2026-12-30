@@ -57,6 +57,39 @@ describe("limiter", () => {
     })));
     expect(peak).toBe(3);
   });
+
+  it("does not allow a synchronous newcomer to steal a slot handed off to a waiter", async () => {
+    const run = createLimiter(1);
+    let active = 0;
+    let peak = 0;
+    let finishFirst!: () => void;
+    const firstGate = new Promise<void>((r) => { finishFirst = r; });
+
+    const t1 = run(async () => {
+      active++; peak = Math.max(peak, active);
+      await firstGate;
+      active--;
+    });
+    let finishSecond!: () => void;
+    const secondGate = new Promise<void>((r) => { finishSecond = r; });
+    // t2 queues behind t1.
+    const t2 = run(async () => {
+      active++; peak = Math.max(peak, active);
+      await secondGate;
+      active--;
+    });
+    // Release t1, then synchronously submit t3 before t2's microtask resumes.
+    finishFirst();
+    await t1;
+    const t3 = run(async () => {
+      active++; peak = Math.max(peak, active);
+      await Promise.resolve();
+      active--;
+    });
+    finishSecond();
+    await Promise.all([t2, t3]);
+    expect(peak).toBe(1);
+  });
 });
 
 describe("setAccountAvatar", () => {

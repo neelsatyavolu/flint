@@ -4,7 +4,7 @@ import type { ServiceContext } from "./context";
 export function wireConnectors(ctx: ServiceContext) {
   const service = new ConnectorService({
     store: ctx.store, platform: ctx.platform, fetch: ctx.fetch, now: ctx.now,
-    ensureBodies: (ids) => ctx.ensureBodies(ids), poke: () => ctx.scheduler.poke(),
+    ensureBodies: (ids) => ctx.ensureBodies(ids, { priority: "background" }), poke: () => ctx.scheduler.poke(),
   });
   let running: Promise<void> | null = null;
   const unregister = ctx.scheduler.addJob({

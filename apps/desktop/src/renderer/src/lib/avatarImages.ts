@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { AvatarRef, Settings } from "@flint/core";
 import { avatarKey } from "@flint/core/types";
 import { flint } from "./api";
@@ -10,7 +10,9 @@ import { flint } from "./api";
 
 const BATCH_DELAY_MS = 16;
 const MAX_BATCH = 100;
+const MAX_CACHE = 400;
 const REFRESH_DEBOUNCE_MS = 250;
+const getServerSnapshot = (): string | null => null;
 
 const values = new Map<string, string | null>();
 const refs = new Map<string, AvatarRef>();
@@ -89,17 +91,48 @@ async function flush(): Promise<void> {
   }
   for (const key of keys) {
     const next = result[key] ?? null;
-    if (values.get(key) !== next || !values.has(key)) {
-      values.set(key, next);
-      notify(key);
+    const had = values.has(key);
+    const prev = values.get(key);
+    setValue(key, next);
+    if (prev !== next || !had) notify(key);
+  }
+}
+
+function evictOldest(): void {
+  if (values.size > MAX_CACHE) {
+    for (const oldKey of values.keys()) {
+      if (values.size <= MAX_CACHE) break;
+      if ((listeners.get(oldKey)?.size ?? 0) > 0 || queued.has(oldKey)) continue;
+      values.delete(oldKey);
+      refs.delete(oldKey);
+    }
+  }
+  if (refs.size > MAX_CACHE) {
+    for (const oldKey of refs.keys()) {
+      if (refs.size <= MAX_CACHE) break;
+      if ((listeners.get(oldKey)?.size ?? 0) > 0 || queued.has(oldKey) || values.has(oldKey)) continue;
+      refs.delete(oldKey);
     }
   }
 }
 
+function setValue(key: string, val: string | null): void {
+  values.delete(key);
+  values.set(key, val);
+  evictOldest();
+}
+
 function request(key: string, ref: AvatarRef): void {
+  refs.delete(key);
   refs.set(key, ref);
-  if (values.has(key)) return;
+  if (values.has(key)) {
+    const v = values.get(key)!;
+    values.delete(key);
+    values.set(key, v);
+    return;
+  }
   queued.add(key);
+  evictOldest();
   schedule();
 }
 
@@ -110,14 +143,21 @@ function request(key: string, ref: AvatarRef): void {
 export function useAvatarImage(ref: AvatarRef | null): string | null {
   wire();
   const key = ref ? avatarKey(ref) : null;
-  const subscribe = (onChange: () => void) => {
-    if (!key) return () => undefined;
-    let set = listeners.get(key);
-    if (!set) listeners.set(key, (set = new Set()));
-    set.add(onChange);
-    return () => { set!.delete(onChange); };
-  };
-  const value = useSyncExternalStore(subscribe, () => (key ? values.get(key) ?? null : null), () => null);
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!key) return () => undefined;
+      let set = listeners.get(key);
+      if (!set) listeners.set(key, (set = new Set()));
+      set.add(onChange);
+      return () => {
+        set!.delete(onChange);
+        if (set!.size === 0) listeners.delete(key);
+      };
+    },
+    [key],
+  );
+  const getSnapshot = useCallback(() => (key ? values.get(key) ?? null : null), [key]);
+  const value = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   useEffect(() => {
     if (key && ref) request(key, ref);
     // eslint-disable-next-line react-hooks/exhaustive-deps

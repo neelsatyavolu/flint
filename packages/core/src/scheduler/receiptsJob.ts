@@ -10,31 +10,48 @@ export class ReceiptsCadence {
 
   constructor(private readonly ctx: JobContext) {}
 
-  /** Poll interval right now, or null when no tracked message is young enough. */
-  #interval(): number | null {
-    const now = this.ctx.now();
-    if (this.ctx.store.listPollable(now - POLL_FAST_WINDOW_MS).length > 0) return POLL_FAST_MS;
-    return this.ctx.store.listPollable(now - POLL_MAX_AGE_MS).length > 0 ? POLL_SLOW_MS : null;
+  /** Poll interval right now, or null when no tracked message is young enough. Single DB query. */
+  #interval(now = this.ctx.now()): number | null {
+    const rows = this.ctx.store.listPollable(now - POLL_MAX_AGE_MS);
+    if (rows.length === 0) return null;
+    // listPollable returns rows ordered newest-first (sent_at DESC).
+    return rows[0]!.sentAt >= now - POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
   }
 
   nextPollAt(): number | null {
     if (!this.ctx.jobs.receipts) return null;
-    const interval = this.#interval();
+    const now = this.ctx.now();
+    const interval = this.#interval(now);
     if (interval === null) return null;
-    return this.#lastPoll === null ? this.ctx.now() : this.#lastPoll + interval;
+    return this.#lastPoll === null ? now : this.#lastPoll + interval;
   }
 
   nextPingAt(): number | null {
-    if (!this.ctx.jobs.receipts || this.#interval() === null) return null;
-    return this.#lastPing === null ? this.ctx.now() : this.#lastPing + SEEN_PING_MS;
+    if (!this.ctx.jobs.receipts) return null;
+    const now = this.ctx.now();
+    if (this.#interval(now) === null) return null;
+    return this.#lastPing === null ? now : this.#lastPing + SEEN_PING_MS;
+  }
+
+  /** Earliest of next poll or ping, computed from a single DB query. */
+  nextDueAt(): number | null {
+    if (!this.ctx.jobs.receipts) return null;
+    const now = this.ctx.now();
+    const interval = this.#interval(now);
+    if (interval === null) return null;
+    const pollAt = this.#lastPoll === null ? now : this.#lastPoll + interval;
+    const pingAt = this.#lastPing === null ? now : this.#lastPing + SEEN_PING_MS;
+    return Math.min(pollAt, pingAt);
   }
 
   async run(): Promise<void> {
     const receipts = this.ctx.jobs.receipts;
     if (!receipts) return;
     const now = this.ctx.now();
-    const poll = this.nextPollAt();
-    if (poll !== null && poll <= now) {
+    const interval = this.#interval(now);
+    if (interval === null) return;
+    const poll = this.#lastPoll === null ? now : this.#lastPoll + interval;
+    if (poll <= now) {
       this.#lastPoll = now;
       try {
         await receipts.pollEvents();
@@ -42,8 +59,8 @@ export class ReceiptsCadence {
         log.warn("receipt poll failed", { error: err instanceof Error ? err.message : String(err) });
       }
     }
-    const ping = this.nextPingAt();
-    if (ping !== null && ping <= now) {
+    const ping = this.#lastPing === null ? now : this.#lastPing + SEEN_PING_MS;
+    if (ping <= now) {
       this.#lastPing = now;
       try {
         await receipts.seenPing();

@@ -7,7 +7,7 @@ import type { AccountId, FlintEvent, Settings, SyncStatus } from "../types";
 
 const log = logger("service.sync");
 
-export type SyncTuning = Pick<AccountSyncOptions, "pollMs" | "idlePollMs" | "backoff">;
+export type SyncTuning = Pick<AccountSyncOptions, "pollMs" | "idlePollMs" | "backoff" | "idleDebounceMs">;
 
 export type SyncManagerDeps = {
   store: Store;
@@ -92,6 +92,11 @@ export class SyncManager {
   /** Restarts every account that stopped on a sign-in error, e.g. after the Google client was fixed in settings. */
   async restartAuthErrors(): Promise<void> {
     for (const s of this.statuses()) if (s.state === "auth_error") await this.restart(s.accountId);
+  }
+
+  /** Drops IMAP sockets and pauses retries on every running account, e.g. before the computer sleeps. */
+  suspendAll(): void {
+    for (const sync of this.running()) sync.suspend();
   }
 
   /** Reconnects every running account at once, e.g. after the computer wakes. */

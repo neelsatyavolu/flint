@@ -7,7 +7,7 @@ import { listStore } from "../state/listStore";
 import type { ThreadAction } from "../state/actions";
 import { navStore, targetIds, type NavState } from "../state/nav";
 import { useThreadActions } from "../state/useActions";
-import { useApp } from "../state/AppContext";
+import { useAppCore } from "../state/AppContext";
 import { useToast } from "../ui/Toast";
 
 const PURE_MAIL_VIEWS = new Set(["home", "receipts", "agent_activity", "scheduled"]);
@@ -32,7 +32,7 @@ export function triageAction(kind: "archive" | "trash" | "spam", nav: Pick<NavSt
 export function useAppCommands() {
   const { run, undo } = useThreadActions();
   const toast = useToast();
-  const { settings, updateSettings, narrow, accounts } = useApp();
+  const { settings, updateSettings, narrow, accounts } = useAppCore();
   const split = settings.appearance.layout === "split";
 
   return useMemo(() => {

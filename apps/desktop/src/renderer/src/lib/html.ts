@@ -34,6 +34,8 @@ export function buildCsp(allowRemoteImages: boolean): string {
 }
 
 const LOCAL_SRC = /^(data:|flint-attachment:|cid:|blob:)/i;
+const MAX_BLOCKED_CACHE = 60;
+const blockedImagesCache = new Map<string, string>();
 
 /**
  * Swaps every remote <img> for a neutral box of the same size, so blocked images read as a
@@ -42,6 +44,12 @@ const LOCAL_SRC = /^(data:|flint-attachment:|cid:|blob:)/i;
  */
 export function blockRemoteImages(html: string): string {
   if (typeof DOMParser === "undefined" || !/<img\b/i.test(html)) return html;
+  const cached = blockedImagesCache.get(html);
+  if (cached !== undefined) {
+    blockedImagesCache.delete(html);
+    blockedImagesCache.set(html, cached);
+    return cached;
+  }
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   for (const img of Array.from(doc.body.querySelectorAll("img"))) {
     const src = (img.getAttribute("src") ?? "").trim();
@@ -64,7 +72,19 @@ export function blockRemoteImages(html: string): string {
     }
     img.replaceWith(box);
   }
-  return doc.body.innerHTML;
+  // Preserve <body> style/bgcolor/text merged by DOMParser when `html` was a full HTML document.
+  const bodyStyle = [
+    doc.body.getAttribute("style"),
+    doc.body.getAttribute("bgcolor") ? `background-color:${doc.body.getAttribute("bgcolor")}` : "",
+    doc.body.getAttribute("text") ? `color:${doc.body.getAttribute("text")}` : "",
+  ]
+    .filter(Boolean)
+    .join(";");
+  const inner = doc.body.innerHTML;
+  const out = bodyStyle ? `<div style="${bodyStyle.replace(/"/g, "&quot;")}">${inner}</div>` : inner;
+  blockedImagesCache.set(html, out);
+  if (blockedImagesCache.size > MAX_BLOCKED_CACHE) blockedImagesCache.delete(blockedImagesCache.keys().next().value as string);
+  return out;
 }
 
 export function buildSrcdoc(opts: SrcdocOptions): string {
@@ -124,6 +144,7 @@ export function contentHeight(doc: Document): number {
  */
 export function observeFrameHeight(frame: HTMLIFrameElement, onHeight: (px: number) => void): () => void {
   let ro: ResizeObserver | null = null;
+  let attachedDoc: Document | null = null;
   let last = -1;
 
   const measure = () => {
@@ -136,8 +157,16 @@ export function observeFrameHeight(frame: HTMLIFrameElement, onHeight: (px: numb
     }
   };
 
+  const detachDoc = () => {
+    if (attachedDoc) {
+      attachedDoc.removeEventListener("load", measure, true);
+      attachedDoc = null;
+    }
+  };
+
   const attach = () => {
     ro?.disconnect();
+    detachDoc();
     const doc = frame.contentDocument;
     if (!doc) return;
     measure();
@@ -148,12 +177,14 @@ export function observeFrameHeight(frame: HTMLIFrameElement, onHeight: (px: numb
     }
     // Images finishing their load change height without resizing the root in some engines.
     doc.addEventListener("load", measure, true);
+    attachedDoc = doc;
   };
 
   frame.addEventListener("load", attach);
   if (frame.contentDocument?.readyState === "complete") attach();
   return () => {
     frame.removeEventListener("load", attach);
+    detachDoc();
     ro?.disconnect();
   };
 }

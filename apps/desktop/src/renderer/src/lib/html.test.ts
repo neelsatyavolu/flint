@@ -30,6 +30,16 @@ describe("blocked images", () => {
     const out = buildSrcdoc({ html: '<img src="https://x.test/a.png">', allowRemoteImages: true });
     expect(out).toContain("https://x.test/a.png");
   });
+
+  it("preserves full-document body background and text styling when blocking remote images", () => {
+    const newsletter = '<html><head><style>.h{font-weight:700}</style></head><body bgcolor="#111111" text="#eeeeee"><p class="h">Dark newsletter</p><img src="https://x.test/hero.png" width="600" height="200"></body></html>';
+    const out = buildSrcdoc({ html: newsletter, allowRemoteImages: false });
+    expect(out).not.toContain("x.test");
+    expect(out).toContain("background-color:#111111");
+    expect(out).toContain("color:#eeeeee");
+    expect(out).toContain(".h{font-weight:700}");
+    expect(out).toContain("Dark newsletter");
+  });
 });
 
 describe("buildSrcdoc scheme", () => {
@@ -160,7 +170,9 @@ describe("observeFrameHeight", () => {
     expect(heights).toEqual([240, 300]);
     frame.dispatchEvent(new Event("load")); // unchanged: no duplicate report
     expect(heights).toEqual([240, 300]);
+    const removeSpy = vi.spyOn(doc, "removeEventListener");
     stop();
+    expect(removeSpy).toHaveBeenCalledWith("load", expect.any(Function), true);
     frame.remove();
   });
 });

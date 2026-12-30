@@ -29,6 +29,8 @@ export type AuthDeps = {
 
 export const secretKey = (accountId: string): string => `account:${accountId}`;
 
+const inFlightRefreshes = new Map<string, Promise<MailAuth>>();
+
 export async function readSecret(secrets: SecretStore, accountId: string): Promise<AccountSecret> {
   const raw = await secrets.get(secretKey(accountId));
   if (!raw) throw new FlintError("auth", "No saved sign-in for this account. Sign in again.");
@@ -48,11 +50,19 @@ export async function resolveAuth(account: Account, deps: AuthDeps): Promise<Mai
   if ("password" in secret) return { user: account.username, pass: secret.password };
   const now = (deps.now ?? Date.now)();
   if (secret.expiresAt - now > REFRESH_MARGIN_MS) return { user: account.username, accessToken: secret.accessToken };
+  const existing = inFlightRefreshes.get(account.id);
+  if (existing) return existing;
   const google = deps.google?.();
   if (!google?.clientId || !google.clientSecret) throw new FlintError("auth", "Add a Google client ID and secret in Settings, then sign in again.");
-  const next = await refreshGoogleToken({ ...google, refreshToken: secret.refreshToken, fetch: deps.fetch, now: deps.now });
-  await deps.secrets.set(secretKey(account.id), JSON.stringify(secret.scope ? { ...next, scope: secret.scope } : next));
-  return { user: account.username, accessToken: next.accessToken };
+  const work = (async (): Promise<MailAuth> => {
+    const next = await refreshGoogleToken({ ...google, refreshToken: secret.refreshToken, fetch: deps.fetch, now: deps.now });
+    await deps.secrets.set(secretKey(account.id), JSON.stringify(secret.scope ? { ...next, scope: secret.scope } : next));
+    return { user: account.username, accessToken: next.accessToken };
+  })().finally(() => {
+    if (inFlightRefreshes.get(account.id) === work) inFlightRefreshes.delete(account.id);
+  });
+  inFlightRefreshes.set(account.id, work);
+  return work;
 }
 
 export const isLoopback = (host: string): boolean => host === "127.0.0.1" || host === "localhost" || host === "::1";
@@ -61,7 +71,7 @@ export const isLoopback = (host: string): boolean => host === "127.0.0.1" || hos
 const BRIDGE_IMAP_PORT = 1143;
 const BRIDGE_SMTP_PORT = 1025;
 
-export function imapOptions(server: Pick<ServerConfig, "imapHost" | "imapPort" | "imapSecure">, auth: MailAuth): ImapFlowOptions {
+export function imapOptions(server: Pick<ServerConfig, "imapHost" | "imapPort" | "imapSecure">, auth: MailAuth, opts?: { idle?: boolean }): ImapFlowOptions {
   return {
     host: server.imapHost,
     port: server.imapPort,
@@ -71,6 +81,7 @@ export function imapOptions(server: Pick<ServerConfig, "imapHost" | "imapPort" |
     disableBinary: true,
     connectionTimeout: 20_000,
     greetingTimeout: 15_000,
+    ...(opts?.idle ? {} : { socketTimeout: 60_000 }),
     // Remote plain connections must upgrade with STARTTLS or fail, so a network attacker cannot strip it and read the
     // password. Loopback hosts skip certificate checks (Bridge's certificate is self-signed). On Proton Bridge's port the
     // upgrade is required too; any other loopback server (local test servers) upgrades when it advertises STARTTLS and
@@ -96,8 +107,8 @@ export function smtpOptions(server: Pick<ServerConfig, "smtpHost" | "smtpPort" |
   };
 }
 
-export function createImapClient(server: ServerConfig, auth: MailAuth): ImapFlow {
-  return new ImapFlow(imapOptions(server, auth));
+export function createImapClient(server: ServerConfig, auth: MailAuth, opts?: { idle?: boolean }): ImapFlow {
+  return new ImapFlow(imapOptions(server, auth, opts));
 }
 
 /** True for the IMAP answer that means the account has no mailbox on this server, as opposed to bad credentials. */

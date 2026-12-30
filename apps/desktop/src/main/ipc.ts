@@ -2,7 +2,7 @@ import { logger } from "@flint/core/log";
 import type { FlintService } from "@flint/core/service/index";
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { CHANNELS } from "../preload/channels";
-import { dispatchCall, extensionFolder, isSafeExternalUrl, isTrustedFrameUrl, type CallResult } from "./ipc-core";
+import { createEventCoalescer, createOriginMatcher, dispatchCall, extensionFolder, isSafeExternalUrl, serializeError, type CallResult } from "./ipc-core";
 import { shell } from "electron";
 import { registerPairingIpc } from "./pairing-ipc";
 import type { SecretStore } from "@flint/core/platform";
@@ -12,6 +12,8 @@ const log = logger("ipc");
 export type IpcDeps = {
   getWindow: () => BrowserWindow | null;
   getService: () => FlintService | null;
+  /** Optional startup promise; IPC calls wait for it instead of failing while the service boots. */
+  serviceReady?: Promise<FlintService>;
   appOrigin: string;
   /** Set up iPhone (Settings > Devices). */
   pairing: { dataDir: string; secrets: SecretStore };
@@ -19,10 +21,18 @@ export type IpcDeps = {
 
 /** Registers the IPC handlers. Only the main window's top frame may call. */
 export function registerIpc(deps: IpcDeps): void {
+  const matchesOrigin = createOriginMatcher(deps.appOrigin);
   const trusted = (e: IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
     if (!win || win.isDestroyed() || e.sender !== win.webContents) return false;
-    return isTrustedFrameUrl(e.senderFrame?.url, deps.appOrigin);
+    return matchesOrigin(e.senderFrame?.url);
+  };
+
+  const resolveService = async (): Promise<FlintService | null> => {
+    const current = deps.getService();
+    if (current) return current;
+    if (deps.serviceReady) return deps.serviceReady;
+    return null;
   };
 
   ipcMain.handle(CHANNELS.call, async (e, method: unknown, args: unknown): Promise<CallResult> => {
@@ -30,7 +40,12 @@ export function registerIpc(deps: IpcDeps): void {
       log.warn("rejected call from untrusted sender");
       return { ok: false, error: { code: "permission", message: "Not allowed" } };
     }
-    const service = deps.getService();
+    let service: FlintService | null;
+    try {
+      service = await resolveService();
+    } catch (err) {
+      return { ok: false, error: serializeError(err) };
+    }
     if (!service) return { ok: false, error: { code: "internal", message: "Flint is still starting" } };
     return dispatchCall(service as unknown as Record<string, (...a: unknown[]) => unknown>, method, args);
   });
@@ -55,17 +70,23 @@ export function registerIpc(deps: IpcDeps): void {
   // The renderer names only the browser family; the folder comes from the service, never from the renderer.
   ipcMain.handle(CHANNELS.revealExtension, async (e, family: unknown): Promise<void> => {
     if (!trusted(e)) throw new Error("Not allowed");
-    const status = await deps.getService()?.browserHelperStatus();
+    const service = await resolveService();
+    const status = await service?.browserHelperStatus();
     const folder = extensionFolder(status?.extensionDir ?? null, family);
     if (!folder) throw new Error("This build of Flint doesn't include the browser extension.");
     shell.showItemInFolder(folder);
   });
 }
 
-/** Forwards service events to the renderer. Returns the unsubscribe function. */
+/** Forwards service events to the renderer, coalescing high-frequency sync and mail_changed bursts. Returns the unsubscribe function. */
 export function forwardEvents(service: FlintService, getWindow: () => BrowserWindow | null): () => void {
-  return service.subscribe((event) => {
+  const coalescer = createEventCoalescer((event) => {
     const win = getWindow();
     if (win && !win.isDestroyed()) win.webContents.send(CHANNELS.event, event);
   });
+  const unsub = service.subscribe((event) => coalescer.push(event));
+  return () => {
+    unsub();
+    coalescer.dispose();
+  };
 }

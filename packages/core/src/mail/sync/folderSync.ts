@@ -9,7 +9,30 @@ import { flagsOf, toIngestMessage } from "./mapping";
 const log = logger("mail.sync");
 const DAY = 24 * 60 * 60 * 1000;
 export const BATCH_SIZE = 200;
+export const RECENT_FLAG_WINDOW = 300;
 const CHUNK = 500;
+
+/** Compresses a list of UIDs into compact IMAP sequence-set ranges (e.g. [1,2,3,5,7,8] -> "1:3,5,7:8"). */
+export function compressUidRanges(uids: readonly number[]): string {
+  if (uids.length === 0) return "";
+  const sorted = [...uids].sort((a, b) => a - b);
+  const parts: string[] = [];
+  let start = sorted[0]!;
+  let end = start;
+  for (let i = 1; i < sorted.length; i++) {
+    const u = sorted[i]!;
+    if (u === end) continue;
+    if (u === end + 1) {
+      end = u;
+    } else {
+      parts.push(start === end ? String(start) : `${start}:${end}`);
+      start = u;
+      end = u;
+    }
+  }
+  parts.push(start === end ? String(start) : `${start}:${end}`);
+  return parts.join(",");
+}
 
 /** One ingested batch, handed to the account sync for follow-up work once the mailbox lock is released. */
 export type Batch = {
@@ -32,6 +55,8 @@ export type FolderSyncDeps = {
   collect: (batch: Batch) => void;
   changed: (threadIds: number[]) => void;
   progress: (p: NonNullable<SyncStatus["progress"]>) => void;
+  /** When false on servers without MODSEQ, only sync flags for the newest RECENT_FLAG_WINDOW UIDs. Default true. */
+  fullFlagSync?: boolean;
 };
 
 const envelopeQuery = (gmail: boolean): FetchQueryObject => ({
@@ -51,7 +76,9 @@ export async function search(client: ImapFlow, query: Parameters<ImapFlow["searc
 }
 
 export async function ingestUids(d: FolderSyncDeps, folder: Folder, uids: number[], evaluate: boolean): Promise<void> {
-  const fetched = await d.client.fetchAll(uids.join(","), envelopeQuery(d.gmail), { uid: true });
+  const range = compressUidRanges(uids);
+  if (!range) return;
+  const fetched = await d.client.fetchAll(range, envelopeQuery(d.gmail), { uid: true });
   fetched.sort((a, b) => a.uid - b.uid);
   const wanted = new Set(uids);
   const msgs = fetched.filter((m: FetchMessageObject) => wanted.has(m.uid));
@@ -92,8 +119,14 @@ async function syncFlags(d: FolderSyncDeps, folder: Folder, mb: MailboxObject, h
     if (BigInt(highestModseq) >= mb.highestModseq) return;
     rows = await d.client.fetchAll("1:*", query, { uid: true, changedSince: BigInt(highestModseq) });
   } else {
-    const local = d.store.listLocalUids(folder.id, syncedMinUid ?? 0);
-    for (const part of chunks(local, CHUNK)) rows.push(...(await d.client.fetchAll(part.join(","), query, { uid: true })));
+    const allLocal = d.store.listLocalUids(folder.id, syncedMinUid ?? 0);
+    const local = allLocal.length > RECENT_FLAG_WINDOW && d.fullFlagSync === false
+      ? [...allLocal].sort((a, b) => a - b).slice(-RECENT_FLAG_WINDOW)
+      : allLocal;
+    for (const part of chunks(local, CHUNK)) {
+      const range = compressUidRanges(part);
+      if (range) rows.push(...(await d.client.fetchAll(range, query, { uid: true })));
+    }
   }
   if (rows.length === 0) return;
   const changed = new Set<number>(d.store.applyFlags(folder.id, rows.map((r) => ({ uid: r.uid, ...flagsOf(r.flags) }))));

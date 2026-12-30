@@ -32,6 +32,44 @@ describe("sidebar data", () => {
     store.updateAccount(a.account.id, { enabled: false });
     expect(store.getSidebarData().counts.inbox).toBe(0);
   });
+
+  it("focusedInboxUnreadCount matches listThreads({ view: 'inbox', focused: true, unreadOnly: true })", () => {
+    const store = makeStore();
+    const a = seedImap(store, "a@example.com");
+    const b = seedImap(store, "b@example.com");
+    const seen = { seen: true, flagged: false, answered: false, draft: false };
+    store.blockSender("blocked@spam.example");
+    const now = T0 + 10 * DAY;
+
+    const [p1, p2, , , , snoozed, projUnread, projRead] = store.ingestMessages(a.account.id, a.inbox.id, [
+      msg({ uid: 1, subject: "people unread 1", from: [person("Ann")] }),
+      msg({ uid: 2, subject: "people unread 2", from: [person("Bob")] }),
+      msg({ uid: 3, subject: "people read", from: [person("Cal")], flags: seen }),
+      msg({ uid: 4, subject: "newsletter", from: [person("News", "news@brand.com")], headers: { "list-id": "<n>" } }),
+      msg({ uid: 5, subject: "blocked", from: [person("Bad", "blocked@spam.example")] }),
+      msg({ uid: 6, subject: "snoozed", from: [person("Dan")] }),
+      msg({ uid: 7, subject: "project unread", from: [person("Eve")] }),
+      msg({ uid: 8, subject: "project read", from: [person("Fay")], flags: seen }),
+      msg({ uid: 9, subject: "server draft", from: [person("Gus")], flags: { seen: false, flagged: false, answered: false, draft: true } }),
+    ]);
+    store.ingestMessages(b.account.id, b.inbox.id, [msg({ uid: 1, subject: "hidden account", from: [person("Hal")] })]);
+    store.updateAccount(b.account.id, { showInUnified: false });
+    store.snooze([snoozed!.threadId], now + DAY);
+    const project = store.createProject("Trip", now);
+    store.setProject([projUnread!.threadId, projRead!.threadId], project.id);
+
+    const listed = store.listThreads({ view: "inbox", focused: true, unreadOnly: true, limit: 200 }, now).items;
+    expect(store.focusedInboxUnreadCount(now)).toBe(listed.length);
+    expect(store.focusedInboxUnreadCount(now)).toBe(3); // p1, p2, projUnread
+    // Marking p1 read drops both counts in lockstep
+    store.markRead([p1!.threadId], true);
+    expect(store.focusedInboxUnreadCount(now)).toBe(2);
+    expect(store.listThreads({ view: "inbox", focused: true, unreadOnly: true, limit: 200 }, now).items).toHaveLength(2);
+    // Unsnoozing brings snoozed back into both
+    expect(p2!.threadId).toBeGreaterThan(0);
+    store.unsnooze([snoozed!.threadId]);
+    expect(store.focusedInboxUnreadCount(now)).toBe(3);
+  });
 });
 
 describe("home data", () => {

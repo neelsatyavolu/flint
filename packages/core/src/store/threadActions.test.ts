@@ -113,12 +113,18 @@ describe("moveThreads (generic IMAP)", () => {
     expect(store.listThreads({ view: "inbox" }).items).toHaveLength(1);
   });
 
-  it("relocateMessage records the server's new UID", () => {
+  it("relocateMessage records the server's new UID and cleans up clashing orphan threads", () => {
     const { store, s, threadId } = thread();
+    const [clash] = store.ingestMessages(s.account.id, s.archive.id, [
+      msg({ uid: 42, messageId: "clash@x", subject: "Stale copy", textBody: "orphanneedle" }),
+    ]);
     const [first] = store.getThreadLocations([threadId]);
     store.relocateMessage(first!.messageRowId, s.archive.id, 42);
     expect(store.findByFolderUid(s.archive.id, 42)?.id).toBe(first!.messageRowId);
     expect(store.listLocalUids(s.inbox.id)).toEqual([2]);
+    // Clashing thread had only that message and must be deleted (not left orphaned) along with its FTS entry
+    expect(store.getThreadRows(clash!.threadId)).toBeNull();
+    expect(store.db.prepare("SELECT rowid FROM messages_fts WHERE messages_fts MATCH 'orphanneedle'").all()).toEqual([]);
   });
 });
 
@@ -155,5 +161,25 @@ describe("wakeSnoozed", () => {
     expect(store.getThreadRows(threadId)!.messages.map((m) => m.seen)).toEqual([true, false]);
     store.resurface(threadId, T0 + 3 * DAY);
     expect(store.getThreadRows(threadId)!.resurfacedAt).toBe(T0 + 3 * DAY);
+  });
+
+  it("picks the newest message by date even when an older message has a higher row id", () => {
+    const store = makeStore();
+    const s = seedImap(store);
+    // Ingest newer reply first (lower id), then backfill older parent (higher id)
+    const [newer] = store.ingestMessages(s.account.id, s.inbox.id, [
+      msg({ uid: 2, messageId: "b@x", inReplyTo: "a@x", references: ["a@x"], subject: "Re: Plan", date: T0 + 5000, flags: seenFlags }),
+    ]);
+    const [older] = store.ingestMessages(s.account.id, s.inbox.id, [
+      msg({ uid: 1, messageId: "a@x", subject: "Plan", date: T0, flags: seenFlags }),
+    ]);
+    expect(older!.threadId).toBe(newer!.threadId);
+    expect(older!.messageRowId).toBeGreaterThan(newer!.messageRowId);
+    store.snooze([newer!.threadId], T0 + DAY);
+    const r = store.wakeSnoozed(newer!.threadId, T0 + 2 * DAY);
+    expect(r.locations.map((l) => l.messageRowId)).toEqual([newer!.messageRowId]);
+    const msgs = store.getThreadRows(newer!.threadId)!.messages;
+    expect(msgs.find((m) => m.id === older!.messageRowId)!.seen).toBe(true);
+    expect(msgs.find((m) => m.id === newer!.messageRowId)!.seen).toBe(false);
   });
 });

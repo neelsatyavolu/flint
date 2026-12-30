@@ -276,6 +276,59 @@ describe("listThreads: search view", () => {
     expect(store.getFolderByPath(s.account.id, "INBOX")).not.toBeNull();
   });
 
+  it("never matches JSON keys like 'address' or 'name' in from:/to:/cc: filters", () => {
+    const { store, s } = seed();
+    expect(run(store, "from:address")).toEqual([]);
+    expect(run(store, "from:name")).toEqual([]);
+    expect(run(store, "to:address")).toEqual([]);
+    expect(run(store, "cc:name")).toEqual([]);
+    expect(run(store, "-from:address")).toEqual(["Lunch plans", "Quarterly budget"]);
+    // Still matches when a sender's actual name or address contains those words
+    store.ingestMessages(s.account.id, s.inbox.id, [
+      msg({ uid: 10, subject: "Real match", from: [person("Address Book", "name-check@example.org")], date: new Date(2026, 9, 1).getTime() }),
+    ]);
+    expect(run(store, "from:address")).toEqual(["Real match"]);
+    expect(run(store, "from:name")).toEqual(["Real match"]);
+    expect(run(store, "-from:address")).toEqual(["Lunch plans", "Quarterly budget"]);
+  });
+
+  it("handles negated -before: and -after: date filters instead of sending them to FTS", () => {
+    const { store } = seed();
+    // Quarterly budget = 2026-06-10, Lunch plans = 2026-09-10 / 2026-09-11
+    expect(run(store, "-before:2026-09-01")).toEqual(["Lunch plans"]);
+    expect(run(store, "-after:2026-07-01")).toEqual(["Quarterly budget"]);
+    expect(run(store, "-before:2026-06-01 -after:2026-07-01")).toEqual(["Quarterly budget"]);
+    expect(run(store, "-before:2026-09-01 from:pat")).toEqual(["Lunch plans"]);
+  });
+
+  it("matches in:archive across generic IMAP and Gmail identically to archive view", () => {
+    const store = makeStore();
+    const s = seedImap(store);
+    const g = seedGmail(store, "g@gmail.com");
+    store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 1, subject: "imap inbox" })]);
+    store.ingestMessages(s.account.id, s.archive.id, [msg({ uid: 1, subject: "imap archived" })]);
+    store.ingestMessages(g.account.id, g.all.id, [
+      msg({ uid: 1, gmMsgid: "1", gmThrid: "A", subject: "gmail inbox", gmLabels: ["INBOX"] }),
+      msg({ uid: 2, gmMsgid: "2", gmThrid: "B", subject: "gmail archived", gmLabels: [] }),
+      msg({ uid: 3, gmMsgid: "3", gmThrid: "C", subject: "gmail sent", from: [me()], gmLabels: ["[Gmail]/Sent Mail"] }),
+    ]);
+    const archiveSubjects = store.listThreads({ view: "archive" }).items.map((i) => i.subject).sort();
+    const searchSubjects = store.listThreads({ view: "search", search: "in:archive" }).items.map((i) => i.subject).sort();
+    expect(archiveSubjects).toEqual(["gmail archived", "imap archived"]);
+    expect(searchSubjects).toEqual(archiveSubjects);
+  });
+
+  it("preserves substring matches in from:/to:/subject: filters", () => {
+    const store = makeStore();
+    const s = seedImap(store);
+    store.ingestMessages(s.account.id, s.inbox.id, [
+      msg({ uid: 1, subject: "Invoice #42", from: [person("John", "johnsmith@example.com")] }),
+    ]);
+    expect(run(store, "subject:voice")).toEqual(["Invoice #42"]);
+    expect(run(store, "from:smith")).toEqual(["Invoice #42"]);
+    expect(run(store, "from:address")).toEqual([]);
+  });
+
   it("never throws on hostile input", () => {
     const { store } = seed();
     for (const q of ['"', "AND OR NOT", "NEAR(", "col:val", "*", "a*b", "(((", "-", "'; DROP TABLE messages; --", "\u0000", "from:", "before:nope"]) {

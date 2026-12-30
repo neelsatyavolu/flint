@@ -45,11 +45,23 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
   return win;
 }
 
+const PERCH_CACHE_MS = 30_000;
+let perchCache: { installed: boolean; at: number } | null = null;
+
+function hasPerchApp(): boolean {
+  const now = Date.now();
+  if (perchCache && now - perchCache.at < PERCH_CACHE_MS) return perchCache.installed;
+  const installed = findPerchApp() !== null;
+  perchCache = { installed, at: now };
+  return installed;
+}
+
 /** Right-clicking a link, in mail or in the app, offers Open Link, Open in Perch (when Perch is installed) and Copy Link. */
 function addLinkMenu(win: BrowserWindow): void {
   win.webContents.on("context-menu", (_e, params) => {
+    if (!params.linkURL) return;
     const items = linkMenuTemplate(params.linkURL, {
-      perch: findPerchApp() !== null,
+      perch: hasPerchApp(),
       open: (url) => void shell.openExternal(url),
       openInPerch: (url) => void openInPerch(url).catch((err: unknown) => log.warn("open in Perch failed", { error: String(err) })),
       copy: (text) => clipboard.writeText(text),

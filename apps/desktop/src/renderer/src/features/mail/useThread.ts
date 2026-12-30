@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { ThreadDetail, ThreadId } from "@flint/core";
+import type { Address, MessageView, ThreadDetail, ThreadId } from "@flint/core";
 import { flint } from "../../lib/api";
 import { useFlintQuery } from "../../lib/hooks";
 
@@ -74,23 +74,116 @@ export function prefetchThread(id: ThreadId): void {
   void loadThread(id).catch(() => undefined);
 }
 
-const equalPairs = new WeakMap<ThreadDetail, WeakSet<ThreadDetail>>();
+function sameAddresses(a: Address[] | undefined, b: Address[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]!.name !== b[i]!.name || a[i]!.address !== b[i]!.address) return false;
+  }
+  return true;
+}
 
-/** Deep equality by JSON, remembered per pair so a re-render does not stringify big threads again. */
-function sameThread(a: ThreadDetail, b: ThreadDetail): boolean {
-  if (equalPairs.get(a)?.has(b)) return true;
-  let same = false;
-  try {
-    same = JSON.stringify(a) === JSON.stringify(b);
-  } catch {
+function sameMessage(a: MessageView, b: MessageView): boolean {
+  if (a === b) return true;
+  if (
+    a.id !== b.id ||
+    a.accountId !== b.accountId ||
+    a.threadId !== b.threadId ||
+    a.messageId !== b.messageId ||
+    a.subject !== b.subject ||
+    a.date !== b.date ||
+    a.seen !== b.seen ||
+    a.pinned !== b.pinned ||
+    a.isFromMe !== b.isFromMe ||
+    a.snippet !== b.snippet ||
+    a.bodyLoaded !== b.bodyLoaded ||
+    a.remoteImages !== b.remoteImages ||
+    a.safeImages !== b.safeImages ||
+    a.hasTrackers !== b.hasTrackers ||
+    a.html !== b.html ||
+    a.text !== b.text
+  ) {
     return false;
   }
-  if (same) {
-    const set = equalPairs.get(a) ?? new WeakSet<ThreadDetail>();
-    set.add(b);
-    equalPairs.set(a, set);
+  if (
+    !sameAddresses(a.from, b.from) ||
+    !sameAddresses(a.to, b.to) ||
+    !sameAddresses(a.cc, b.cc) ||
+    !sameAddresses(a.bcc, b.bcc) ||
+    !sameAddresses(a.replyTo, b.replyTo)
+  ) {
+    return false;
   }
-  return same;
+  const aa = a.attachments ?? [];
+  const ba = b.attachments ?? [];
+  if (aa.length !== ba.length) return false;
+  for (let i = 0; i < aa.length; i++) {
+    const x = aa[i]!;
+    const y = ba[i]!;
+    if (x.id !== y.id || x.filename !== y.filename || x.contentType !== y.contentType || x.size !== y.size || x.inline !== y.inline || x.contentId !== y.contentId) return false;
+  }
+  if (a.unsubscribe !== b.unsubscribe) {
+    if (!a.unsubscribe || !b.unsubscribe) return false;
+    if (a.unsubscribe.url !== b.unsubscribe.url || a.unsubscribe.mailto !== b.unsubscribe.mailto || a.unsubscribe.oneClick !== b.unsubscribe.oneClick) return false;
+  }
+  if (a.verificationCode !== b.verificationCode) {
+    if (!a.verificationCode || !b.verificationCode) return false;
+    if (
+      a.verificationCode.id !== b.verificationCode.id ||
+      a.verificationCode.code !== b.verificationCode.code ||
+      a.verificationCode.service !== b.verificationCode.service ||
+      a.verificationCode.expiresAt !== b.verificationCode.expiresAt ||
+      a.verificationCode.used !== b.verificationCode.used
+    ) {
+      return false;
+    }
+  }
+  if (a.receipt !== b.receipt) {
+    if (!a.receipt || !b.receipt) return false;
+    if (a.receipt.trackedId !== b.receipt.trackedId || a.receipt.sentAt !== b.receipt.sentAt || a.receipt.events.length !== b.receipt.events.length || a.receipt.recipients.length !== b.receipt.recipients.length) return false;
+    if (JSON.stringify(a.receipt) !== JSON.stringify(b.receipt)) return false;
+  }
+  if (a.invite !== b.invite) {
+    if (!a.invite || !b.invite) return false;
+    if (a.invite.uid !== b.invite.uid || a.invite.state !== b.invite.state || a.invite.yourResponse !== b.invite.yourResponse || a.invite.start !== b.invite.start || a.invite.end !== b.invite.end || a.invite.title !== b.invite.title) return false;
+    if (JSON.stringify(a.invite) !== JSON.stringify(b.invite)) return false;
+  }
+  return true;
+}
+
+/** Structural thread comparison avoiding JSON.stringify of large HTML/text bodies on every refetch. */
+function sameThread(a: ThreadDetail, b: ThreadDetail): boolean {
+  if (a === b) return true;
+  const ad = a.draftIds ?? [];
+  const bd = b.draftIds ?? [];
+  const am = a.messages ?? [];
+  const bm = b.messages ?? [];
+  if (
+    a.id !== b.id ||
+    a.accountId !== b.accountId ||
+    a.subject !== b.subject ||
+    a.category !== b.category ||
+    a.pinned !== b.pinned ||
+    a.muted !== b.muted ||
+    a.snoozedUntil !== b.snoozedUntil ||
+    ad.length !== bd.length ||
+    am.length !== bm.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < ad.length; i++) {
+    if (ad[i] !== bd[i]) return false;
+  }
+  const ao = a.outgoing ?? [];
+  const bo = b.outgoing ?? [];
+  if (ao.length !== bo.length) return false;
+  for (let i = 0; i < ao.length; i++) {
+    if (ao[i]!.scheduledId !== bo[i]!.scheduledId || ao[i]!.draftId !== bo[i]!.draftId || ao[i]!.sendAt !== bo[i]!.sendAt || ao[i]!.status !== bo[i]!.status) return false;
+  }
+  for (let i = 0; i < am.length; i++) {
+    if (!sameMessage(am[i]!, bm[i]!)) return false;
+  }
+  return true;
 }
 
 /**
@@ -99,7 +192,11 @@ function sameThread(a: ThreadDetail, b: ThreadDetail): boolean {
  * only when it differs, keeping the same object so nothing re-renders.
  */
 export function useThread(id: ThreadId | null): { thread: ThreadDetail | undefined; error: Error | undefined; refetch: () => void } {
-  const q = useFlintQuery((api) => (api === flint ? loadThread(id as ThreadId) : api.getThread(id as ThreadId)), [id], { enabled: id !== null, threadId: id ?? undefined });
+  const q = useFlintQuery((api) => (api === flint ? loadThread(id as ThreadId) : api.getThread(id as ThreadId)), [id], {
+    enabled: id !== null,
+    threadId: id ?? undefined,
+    equals: sameThread,
+  });
   const fresh = q.data && q.data.id === id ? q.data : undefined;
   const held = useRef<ThreadDetail | undefined>(undefined);
   const next = fresh ?? (id !== null ? peekThread(id) : undefined);

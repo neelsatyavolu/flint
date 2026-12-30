@@ -48,9 +48,19 @@ export type QueryState<T> = { data: T | undefined; error: Error | undefined; loa
 export function useFlintQuery<T>(
   fetcher: (api: FlintApi) => Promise<T>,
   deps: DependencyList,
-  options: { refetchOn?: EventType[]; enabled?: boolean; threadId?: number; /** Set false for data that mail events never change. */ mail?: boolean } = {},
+  options: {
+    refetchOn?: EventType[];
+    enabled?: boolean;
+    threadId?: number;
+    /** Set false for data that mail events never change. */
+    mail?: boolean;
+    /** Custom equality check to avoid JSON.stringify on large payloads. */
+    equals?: (a: T, b: T) => boolean;
+  } = {},
 ): QueryState<T> {
-  const { refetchOn = [], enabled = true, threadId, mail = true } = options;
+  const { refetchOn = [], enabled = true, threadId, mail = true, equals } = options;
+  const equalsRef = useRef(equals);
+  equalsRef.current = equals;
   const [state, setState] = useState<{ data: T | undefined; error: Error | undefined; loading: boolean }>({
     data: undefined,
     error: undefined,
@@ -72,7 +82,10 @@ export function useFlintQuery<T>(
     fetchRef.current(flint).then(
       (data) => {
         if (id !== seq.current) return;
-        setState((s) => (s.error === undefined && sameData(s.data, data) ? (s.loading ? { ...s, loading: false } : s) : { data, error: undefined, loading: false }));
+        setState((s) => {
+          const same = s.data !== undefined && equalsRef.current ? equalsRef.current(s.data, data) : sameData(s.data, data);
+          return s.error === undefined && same ? (s.loading ? { ...s, loading: false } : s) : { data, error: undefined, loading: false };
+        });
       },
       (err: unknown) => {
         if (id === seq.current) setState((s) => ({ ...s, error: err instanceof Error ? err : new Error(String(err)), loading: false }));
@@ -115,7 +128,7 @@ export function useFlintQuery<T>(
  * Current settings, kept live through 'settings' events. update() merges a deep patch.
  * `error` is set when the first load failed and settings never arrived; reload() tries again.
  */
-export function useSettings(): {
+export function useSettings(enabled = true): {
   settings: Settings | undefined;
   update: (patch: DeepPartial<Settings>) => Promise<Settings>;
   error: Error | undefined;
@@ -125,6 +138,7 @@ export function useSettings(): {
   const [error, setError] = useState<Error | undefined>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     setError(undefined);
     flint.getSettings().then(
@@ -134,9 +148,14 @@ export function useSettings(): {
     return () => {
       alive = false;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  useFlintEvent("settings", (e) => setSettings(e.settings));
+  useEffect(() => {
+    if (!enabled) return;
+    return flint.subscribe((e) => {
+      if (e.type === "settings") setSettings(e.settings);
+    });
+  }, [enabled]);
   const update = useCallback(async (patch: DeepPartial<Settings>) => {
     const next = await flint.updateSettings(patch);
     setSettings(next);

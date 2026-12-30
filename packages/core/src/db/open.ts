@@ -9,8 +9,11 @@ export type Db = DatabaseSync;
 export function openDb(path: string): Db {
   if (path !== ":memory:" && path !== "") privatePlace(path);
   const db = new DatabaseSync(path);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;");
+  db.exec(
+    "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -32000; PRAGMA temp_store = MEMORY; PRAGMA mmap_size = 67108864;",
+  );
   migrate(db);
+  db.exec("PRAGMA optimize;");
   return db;
 }
 
@@ -38,6 +41,19 @@ export function migrate(db: Db): void {
   }
 }
 
+const postCommit = new WeakMap<Db, (() => void)[]>();
+
+/** Runs fn immediately after the outermost transaction on db commits (or right away if none is active). Discarded on rollback. */
+export function afterCommit(db: Db, fn: () => void): void {
+  if (!db.isTransaction) {
+    fn();
+    return;
+  }
+  const list = postCommit.get(db);
+  if (list) list.push(fn);
+  else postCommit.set(db, [fn]);
+}
+
 /** Runs fn inside a transaction (nested calls join the outer one). */
 export function tx<T>(db: Db, fn: () => T): T {
   if (db.isTransaction) return fn();
@@ -45,8 +61,14 @@ export function tx<T>(db: Db, fn: () => T): T {
   try {
     const out = fn();
     db.exec("COMMIT");
+    const hooks = postCommit.get(db);
+    if (hooks) {
+      postCommit.delete(db);
+      for (const hook of hooks) hook();
+    }
     return out;
   } catch (error) {
+    postCommit.delete(db);
     db.exec("ROLLBACK");
     throw error;
   }

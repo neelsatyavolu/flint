@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { flint } from "../../lib/api";
-import { useApp } from "../../state/AppContext";
+import { useAppCore } from "../../state/AppContext";
 import { listStore } from "../../state/listStore";
 import { buildQuery, navStore, useNav } from "../../state/nav";
 
@@ -11,7 +11,7 @@ const SERVER_SEARCH_DELAY_MS = 700;
 
 /** Keeps the list store on the query for the current navigation, and refetches on mail events. */
 export function useMailList(enabled: boolean): void {
-  const { settings } = useApp();
+  const { settings } = useAppCore();
   const view = useNav((s) => s.view);
   const accountId = useNav((s) => s.accountId);
   const folderId = useNav((s) => s.folderId);

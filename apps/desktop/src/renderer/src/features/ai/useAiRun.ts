@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { FlintError } from "@flint/core/types";
 import type { AiStatus, AiTask } from "@flint/core";
 import { flint } from "../../lib/api";
-import { useFlintEvent, useFlintQuery } from "../../lib/hooks";
+import { useFlintEvent } from "../../lib/hooks";
 import { idleRun, isBusy, runReducer, type RunState } from "./aiRun";
 
 const messageOf = (err: unknown): string =>
@@ -55,10 +55,68 @@ export function useAiRun(): { state: RunState; start: (task: AiTask) => Promise<
 
 export type AiAvailability = { status: AiStatus | undefined; loading: boolean; connected: boolean; enabled: boolean; ready: boolean };
 
-/** Whether AI features should show: a provider is connected and the user hasn't turned AI off. */
+const INITIAL_AVAILABILITY: AiAvailability = { status: undefined, loading: true, connected: false, enabled: false, ready: false };
+let availabilitySnapshot: AiAvailability = INITIAL_AVAILABILITY;
+const availabilityListeners = new Set<() => void>();
+let availabilityUnsub: (() => void) | null = null;
+let availabilitySeq = 0;
+
+function emitAvailability(next: AiAvailability): void {
+  if (
+    availabilitySnapshot.loading === next.loading &&
+    availabilitySnapshot.connected === next.connected &&
+    availabilitySnapshot.enabled === next.enabled &&
+    availabilitySnapshot.ready === next.ready &&
+    availabilitySnapshot.status?.provider === next.status?.provider &&
+    availabilitySnapshot.status?.model === next.status?.model
+  ) {
+    return;
+  }
+  availabilitySnapshot = next;
+  for (const fn of [...availabilityListeners]) fn();
+}
+
+function fetchAvailability(): void {
+  const seq = ++availabilitySeq;
+  flint.aiStatus().then(
+    (status) => {
+      if (seq !== availabilitySeq || availabilityListeners.size === 0) return;
+      const connected = status?.connected === true;
+      const enabled = status?.enabled === true;
+      emitAvailability({ status, loading: false, connected, enabled, ready: connected && enabled });
+    },
+    () => {
+      if (seq !== availabilitySeq || availabilityListeners.size === 0) return;
+      emitAvailability({ status: availabilitySnapshot.status, loading: false, connected: false, enabled: false, ready: false });
+    },
+  );
+}
+
+function subscribeAvailability(onChange: () => void): () => void {
+  const first = availabilityListeners.size === 0;
+  availabilityListeners.add(onChange);
+  if (first) {
+    availabilitySnapshot = INITIAL_AVAILABILITY;
+    availabilityUnsub = flint.subscribe((e) => {
+      if (e.type === "settings") fetchAvailability();
+    });
+    fetchAvailability();
+  }
+  return () => {
+    availabilityListeners.delete(onChange);
+    if (availabilityListeners.size === 0) {
+      availabilitySeq++;
+      availabilityUnsub?.();
+      availabilityUnsub = null;
+      availabilitySnapshot = INITIAL_AVAILABILITY;
+    }
+  };
+}
+
+const getAvailabilitySnapshot = (): AiAvailability => availabilitySnapshot;
+const getAvailabilityServerSnapshot = (): AiAvailability => INITIAL_AVAILABILITY;
+
+/** Whether AI features should show: a provider is connected and the user hasn't turned AI off. Shared across all consumers. */
 export function useAiAvailability(): AiAvailability {
-  const q = useFlintQuery((api) => api.aiStatus(), [], { refetchOn: ["settings"], mail: false });
-  const connected = q.data?.connected === true;
-  const enabled = q.data?.enabled === true;
-  return { status: q.data, loading: q.loading && !q.data, connected, enabled, ready: connected && enabled };
+  return useSyncExternalStore(subscribeAvailability, getAvailabilitySnapshot, getAvailabilityServerSnapshot);
 }

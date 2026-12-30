@@ -28,10 +28,12 @@ export async function openDemoField(onClosed?: () => void, onMoved?: (field: Scr
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.once("closed", () => onClosed?.());
   await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`);
+  if (win.isDestroyed()) throw new Error("Demo window closed");
   win.show();
   const r = (await win.webContents.executeJavaScript(
     `(() => { const b = document.getElementById("code").getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })()`,
   )) as ScreenRect;
+  if (win.isDestroyed()) throw new Error("Demo window closed");
   const place = (): ScreenRect => {
     const content = win.getContentBounds();
     return { x: content.x + r.x, y: content.y + r.y, width: r.width, height: r.height };

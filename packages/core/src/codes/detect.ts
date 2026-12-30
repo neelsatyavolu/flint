@@ -254,18 +254,23 @@ export function detectCode(input: DetectInput): DetectedCode | null {
 
   // Only mail whose subject names a code may hand one over without a strong cue next to it; never a meeting invite.
   const codeSubject = CUE_ANYWHERE.test(subject) && !NOT_A_CODE_CONTEXT.test(subject) && !NOT_A_HANDOVER.test(subject);
-  const bodies: string[] = [];
-  if (input.text?.trim()) bodies.push(input.text);
-  if (input.html?.trim()) bodies.push(htmlToText(input.html.slice(0, 200_000)));
-  for (const body of bodies) {
-    if (body.length > MAX_BODY_CHARS) continue;
+  const scanBody = (body: string): Hit | null => {
+    if (body.length > MAX_BODY_CHARS) return null;
     const meeting = MEETING_INVITE.test(body) || MEETING_INVITE.test(subject);
     const lines = bodyLines(body);
     for (const line of lines) {
       const hit = findInline(line, meeting);
-      if (hit) return resolve(hit.token);
+      if (hit) return hit;
     }
-    const hit = findAfterCueLine(lines, meeting) ?? (codeSubject && !meeting ? findLoneCode(lines, subject) : null);
+    return findAfterCueLine(lines, meeting) ?? (codeSubject && !meeting ? findLoneCode(lines, subject) : null);
+  };
+
+  if (input.text?.trim()) {
+    const hit = scanBody(input.text);
+    if (hit) return resolve(hit.token);
+  }
+  if (input.html?.trim()) {
+    const hit = scanBody(htmlToText(input.html.slice(0, 200_000)));
     if (hit) return resolve(hit.token);
   }
   return null;

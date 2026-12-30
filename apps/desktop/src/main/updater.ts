@@ -151,6 +151,7 @@ export function createUpdateController(deps: {
 
   return {
     start() {
+      for (const t of timers) clearTimeout(t);
       timers = [setTimeout(() => check(false), FIRST_CHECK_MS), setInterval(() => check(false), CHECK_EVERY_MS)];
     },
     check,

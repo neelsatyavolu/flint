@@ -4,7 +4,7 @@ import clsx from "clsx";
 import type { Account, AccountId } from "@flint/core";
 import { flint } from "../lib/api";
 import { errorText } from "../features/settings/useAccounts";
-import { useApp } from "../state/AppContext";
+import { useAppCore, useSidebar } from "../state/AppContext";
 import { navStore } from "../state/nav";
 import { syncSummary } from "../state/sidebarModel";
 import { useToast } from "../ui/Toast";
@@ -20,7 +20,7 @@ export function reauthSection(id: AccountId): string {
  * password accounts open their "Sign in again" dialog in Settings.
  */
 export function useSignInAgain(): (accountId: AccountId) => void {
-  const { accounts, refreshAccounts } = useApp();
+  const { accounts, refreshAccounts } = useAppCore();
   const toast = useToast();
   return useCallback(
     (accountId) => {
@@ -40,7 +40,7 @@ export function useSignInAgain(): (accountId: AccountId) => void {
 
 /** One line per account that needs a new sign-in, above the main content so it stays visible with the sidebar hidden. */
 export function AuthBanner() {
-  const { sidebar } = useApp();
+  const sidebar = useSidebar();
   const signInAgain = useSignInAgain();
   const expired = useMemo(() => syncSummary(sidebar).problems.filter((p) => p.needsSignIn), [sidebar]);
   if (expired.length === 0) return null;

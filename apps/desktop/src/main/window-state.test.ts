@@ -51,10 +51,29 @@ describe("window state", () => {
     vi.advanceTimersByTime(399);
     await expect(readFile(file)).rejects.toThrow();
     vi.advanceTimersByTime(2);
-    expect(loadWindowState(file, screen)).toMatchObject({ x: 1, y: 2, width: 1300, height: 850, maximized: false });
+    vi.useRealTimers();
+    await vi.waitFor(() => {
+      expect(loadWindowState(file, screen)).toMatchObject({ x: 1, y: 2, width: 1300, height: 850, maximized: false });
+    });
     bounds = { x: 3, y: 4, width: 500, height: 400 };
     handlers.get("close")?.();
     expect(loadWindowState(file, screen)).toMatchObject({ x: 3, y: 4, width: 960, height: 600 });
+  });
+
+  it("clears pending debounced timer on closed", async () => {
+    vi.useFakeTimers();
+    const handlers = new Map<string, () => void>();
+    const win: TrackableWindow = {
+      getNormalBounds: () => ({ x: 1, y: 2, width: 1300, height: 850 }),
+      isMaximized: () => false,
+      isDestroyed: () => false,
+      on: (ev, cb) => { handlers.set(ev, cb); },
+    };
+    trackWindowState(win, file, 400);
+    handlers.get("resize")?.();
+    handlers.get("closed")?.();
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(readFile(file)).rejects.toThrow();
   });
 
   it("does not save a destroyed window", () => {

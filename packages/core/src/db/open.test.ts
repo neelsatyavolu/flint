@@ -42,4 +42,29 @@ describe("openDb", () => {
     db.exec("DELETE FROM accounts WHERE id = 'acc1'");
     expect(db.prepare("SELECT COUNT(*) AS n FROM invite_responses").get()).toEqual({ n: 0 });
   });
+
+  it("migration 15 creates hot-path and covering indexes and configures pragmas", () => {
+    const db = openDb(":memory:");
+    const indexes = new Set(
+      (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]).map((r) => r.name),
+    );
+    for (const expected of [
+      "attachments_message",
+      "connector_deliveries_row",
+      "scheduled_sends_draft",
+      "drafts_server_msgid",
+      "drafts_server_uid",
+      "messages_invite_unchecked",
+      "reminders_thread",
+      "reminders_msgid",
+      "agent_activity_agent",
+      "agent_activity_status",
+      "messages_meta_cover",
+      "messages_thread_meta",
+    ]) {
+      expect(indexes.has(expected), `missing index ${expected}`).toBe(true);
+    }
+    expect(db.prepare("PRAGMA cache_size").get()).toEqual({ cache_size: -32000 });
+    expect(db.prepare("PRAGMA temp_store").get()).toEqual({ temp_store: 2 });
+  });
 });

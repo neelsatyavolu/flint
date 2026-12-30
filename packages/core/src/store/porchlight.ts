@@ -1,3 +1,4 @@
+import { tx } from "../db/open";
 import type { PorchlightPackage, ThreadId } from "../types";
 import type { Sql } from "./sql";
 
@@ -20,6 +21,11 @@ export type PorchlightImportRow = {
 
 /** The dedupe key Porchlight sees: the Message-ID in angle brackets, or a local stand-in when the mail has none. */
 const DEDUPE_KEY = "COALESCE(NULLIF(m.message_id, ''), 'flint-row-' || m.id)";
+
+/** Fast check so ingest can skip per-message Porchlight inserts when Porchlight is not actively paired. */
+export function hasActivePorchlight(q: Sql): boolean {
+  return q.get("SELECT 1 FROM porchlight_connection WHERE status = 'active' LIMIT 1") !== undefined;
+}
 
 /** Called inside the ingest transaction: queue recent mail for detection while Porchlight is paired. Cheap; detection runs later. */
 export function enqueuePorchlightIngest(q: Sql, messageRowId: number, now: number): void {
@@ -50,8 +56,10 @@ export class PorchlightRepo {
 
   /** Forgets the connection and every queued or imported row. */
   deletePorchlight(): void {
-    this.q.run("DELETE FROM porchlight_imports");
-    this.q.run("DELETE FROM porchlight_connection");
+    tx(this.q.db, () => {
+      this.q.run("DELETE FROM porchlight_imports");
+      this.q.run("DELETE FROM porchlight_connection");
+    });
   }
 
   /**
@@ -59,13 +67,16 @@ export class PorchlightRepo {
    * Rows still pending (queued while signed out) or given up start a fresh week, so pairing again never gives up at once.
    */
   queuePorchlightMessages(ids: number[], now: number): void {
-    for (const id of ids) {
-      this.q.run(`INSERT INTO porchlight_imports (message_id, message_row_id, created_at, next_attempt)
-        SELECT ${DEDUPE_KEY}, m.id, ?, ? FROM messages m WHERE m.id = ?
-        ON CONFLICT (message_id) DO UPDATE SET state = 'pending', attempts = 0, next_attempt = excluded.next_attempt,
-          created_at = excluded.created_at, message_row_id = excluded.message_row_id
-        WHERE porchlight_imports.state IN ('pending', 'skipped', 'failed')`, now, now, id);
-    }
+    if (ids.length === 0) return;
+    tx(this.q.db, () => {
+      for (const id of ids) {
+        this.q.run(`INSERT INTO porchlight_imports (message_id, message_row_id, created_at, next_attempt)
+          SELECT ${DEDUPE_KEY}, m.id, ?, ? FROM messages m WHERE m.id = ?
+          ON CONFLICT (message_id) DO UPDATE SET state = 'pending', attempts = 0, next_attempt = excluded.next_attempt,
+            created_at = excluded.created_at, message_row_id = excluded.message_row_id
+          WHERE porchlight_imports.state IN ('pending', 'skipped', 'failed')`, now, now, id);
+      }
+    });
   }
 
   nextPorchlightJob(): number | null {

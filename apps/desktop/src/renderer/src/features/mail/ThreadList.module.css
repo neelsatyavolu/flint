@@ -8,8 +8,6 @@
 .fill { flex: 1; min-height: 0; height: 100%; background: var(--plane-1); }
 .canvas { position: relative; width: 100%; }
 .row, .label { position: absolute; top: 0; left: 0; width: 100%; }
-/* Rows slide into place when a neighbour is archived or moved; reduced motion zeroes the duration token. */
-.row { transition: transform var(--dur-fast) var(--ease); }
 /*
  * Date groups (DESIGN §5 List): Label style in --fg with a --line rule above. In-flow and sticky labels share one band.
  * Both sit 1px high so their rule lands on the previous row's hairline instead of doubling it.

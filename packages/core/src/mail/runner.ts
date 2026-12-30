@@ -5,6 +5,8 @@ import { createImapClient, describeConnectError, type MailAuth } from "./connect
 /** Runs IMAP work on a connected client. AccountSync implements it with its long-lived command client. */
 export interface ImapRunner {
   run<T>(fn: (client: ImapFlow) => Promise<T>): Promise<T>;
+  /** Aborted when the owning sync stops, so background follow-up loops can cancel cleanly. */
+  readonly signal?: AbortSignal;
 }
 
 /** Opens a fresh connection per call and logs out afterwards. For one-off work such as send and tests. */

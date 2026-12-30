@@ -302,4 +302,54 @@ describe("lifecycle", () => {
     await s.start();
     expect(s.nextDueAt()).toBeNull();
   });
+
+  it("stop awaits an in-flight tick so closing the DB afterwards never hits finalized statements", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let tickDone = false;
+    const env = build({
+      sendDraft: async () => {
+        await gate;
+        tickDone = true;
+      },
+    });
+    env.store.createScheduledSend({ draftId: draftFor(env.store, env.seed).id, sendAt: T0 });
+    const started = env.scheduler.start();
+    await env.clock.settle();
+    const stopping = env.scheduler.stop();
+    expect(tickDone).toBe(false);
+    release();
+    await stopping;
+    await started;
+    expect(tickDone).toBe(true);
+    env.store.db.close();
+    expect(env.scheduler.nextDueAt()).toBeNull();
+    expect(() => env.scheduler.poke()).not.toThrow();
+  });
+
+  it("deduplicates ReceiptsCadence listPollable DB queries to one per nextDueAt check", async () => {
+    const store = makeStore();
+    const seed = seedImap(store);
+    store.createTracked({
+      accountId: seed.account.id, ref: "r-dedup", messageId: "m-dedup@example.com", threadId: null, subject: "S", sentAt: T0,
+      recipients: [{ email: "c@example.org", token: "r-dedup".padEnd(22, "x") }],
+    });
+    let pollableCalls = 0;
+    const proxied = new Proxy({} as Store, {
+      get(_target, prop) {
+        if (prop === "listPollable") {
+          return (sinceMs: number) => {
+            pollableCalls += 1;
+            return store.listPollable(sinceMs);
+          };
+        }
+        return Reflect.get(store, prop);
+      },
+    });
+    const clock = new FakeClock(T0);
+    const receipts = { pollEvents: vi.fn(async () => 0), seenPing: vi.fn(async () => true) };
+    const s = new Scheduler({ store: proxied, now: clock.nowFn, setTimer: clock.setTimer, clearTimer: clock.clearTimer, jobs: { receipts } });
+    expect(s.nextDueAt()).toBe(T0);
+    expect(pollableCalls).toBe(1);
+  });
 });

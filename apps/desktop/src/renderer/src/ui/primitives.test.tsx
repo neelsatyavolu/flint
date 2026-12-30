@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { Avatar, Checkbox, DateTimePanel, Dialog, ResizeHandle, SegmentedControl, Tabs, Toggle, usePersistedSize } from ".";
+import { Avatar, Checkbox, DateTimePanel, Dialog, ResizeHandle, SegmentedControl, Tabs, Toggle, Tooltip, usePersistedSize } from ".";
 import { avatarHue } from "../lib/avatar";
 
 describe("Avatar", () => {
@@ -115,5 +115,17 @@ describe("Dialog", () => {
   it("renders nothing when closed", () => {
     render(<Dialog open={false} onClose={() => undefined} title="x">y</Dialog>);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Tooltip", () => {
+  it("mounts Floating UI lazily on hover and keeps the trigger DOM node stable", async () => {
+    render(<Tooltip label="Archive" shortcut="e" delay={0}><button type="button">Act</button></Tooltip>);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    const btn = screen.getByRole("button", { name: "Act" });
+    fireEvent.pointerEnter(btn);
+    expect(await screen.findByRole("tooltip")).toBeTruthy();
+    expect(screen.getByRole("tooltip").textContent).toContain("Archive");
+    expect(screen.getByRole("button", { name: "Act" })).toBe(btn);
   });
 });

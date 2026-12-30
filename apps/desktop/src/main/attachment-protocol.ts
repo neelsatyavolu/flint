@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { logger } from "@flint/core/log";
@@ -15,19 +16,31 @@ export const attachmentSchemeRegistration = {
   privileges: { standard: true, secure: true, supportFetchAPI: true },
 } as const;
 
-/** Serves inline mail images by fetching the attachment through the service into a private temp dir. */
-export function serveAttachments(getApi: () => FlintApi | null, dataDir: string): void {
+type AttachmentApi = Pick<FlintApi, "saveAttachment"> & {
+  readAttachment?: (id: number) => Promise<Buffer>;
+};
+
+/** Serves inline mail images directly from memory when supported, falling back to a unique temp file. */
+export function serveAttachments(getApi: () => AttachmentApi | null, dataDir: string): void {
   const dir = join(dataDir, "attachment-tmp");
   protocol.handle(ATTACHMENT_SCHEME, async (request) => {
     const id = parseAttachmentUrl(request.url);
     const api = getApi();
     if (id === null || !api) return new Response("Not found", { status: 404 });
-    const path = join(dir, `${id}.bin`);
     try {
-      await mkdir(dir, { recursive: true, mode: 0o700 });
-      await api.saveAttachment(id, path);
-      const bytes = await readFile(path);
-      await rm(path, { force: true });
+      let bytes: Buffer;
+      if (typeof api.readAttachment === "function") {
+        bytes = await api.readAttachment(id);
+      } else {
+        const path = join(dir, `${id}-${randomUUID()}.bin`);
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+        try {
+          await api.saveAttachment(id, path);
+          bytes = await readFile(path);
+        } finally {
+          await rm(path, { force: true }).catch(() => undefined);
+        }
+      }
       return new Response(new Uint8Array(bytes), {
         headers: { "content-type": sniffImageType(bytes), "x-content-type-options": "nosniff", "cache-control": "private, max-age=3600" },
       });

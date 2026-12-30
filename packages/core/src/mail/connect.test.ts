@@ -43,6 +43,33 @@ describe("resolveAuth", () => {
     await expect(readSecret(memorySecrets({ "account:acc1": "{not json" }), "acc1")).rejects.toMatchObject({ code: "auth", message: expect.stringContaining("unreadable") });
     await expect(readSecret(memorySecrets({ "account:acc1": JSON.stringify({ other: 1 }) }), "acc1")).rejects.toMatchObject({ code: "auth" });
   });
+
+  it("deduplicates concurrent OAuth refreshes for the same account", async () => {
+    const secrets = memorySecrets({ "account:acc-dedup": JSON.stringify({ accessToken: "OLD", refreshToken: "RT", expiresAt: 0 }) });
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const fetch: FetchLike = async () => {
+      calls += 1;
+      await gate;
+      return { ok: true, status: 200, json: async () => ({ access_token: "SHARED", expires_in: 3600 }) };
+    };
+    const acc = { id: "acc-dedup", username: "me@gmail.com" } as Account;
+    const pending = Promise.all([
+      resolveAuth(acc, { secrets, fetch, now: () => 1, google: () => ({ clientId: "c", clientSecret: "s" }) }),
+      resolveAuth(acc, { secrets, fetch, now: () => 1, google: () => ({ clientId: "c", clientSecret: "s" }) }),
+      resolveAuth(acc, { secrets, fetch, now: () => 1, google: () => ({ clientId: "c", clientSecret: "s" }) }),
+    ]);
+    await Promise.resolve();
+    release();
+    const results = await pending;
+    expect(calls).toBe(1);
+    expect(results).toEqual([
+      { user: "me@gmail.com", accessToken: "SHARED" },
+      { user: "me@gmail.com", accessToken: "SHARED" },
+      { user: "me@gmail.com", accessToken: "SHARED" },
+    ]);
+  });
 });
 
 describe("client options", () => {
@@ -60,6 +87,11 @@ describe("client options", () => {
     expect(imapOptions(server, { user: "u", pass: "p" }).tls).toBeUndefined();
     expect(imapOptions({ ...server, imapHost: "127.0.0.1" }, { user: "u", pass: "p" }).tls).toEqual({ rejectUnauthorized: false });
     expect(smtpOptions({ ...server, smtpHost: "localhost" }, { user: "u", pass: "p" }).tls).toEqual({ rejectUnauthorized: false });
+  });
+
+  it("sets socketTimeout on command IMAP clients and omits it on IDLE clients", () => {
+    expect(imapOptions(server, { user: "u", pass: "p" }).socketTimeout).toBe(60_000);
+    expect(imapOptions(server, { user: "u", pass: "p" }, { idle: true }).socketTimeout).toBeUndefined();
   });
 });
 

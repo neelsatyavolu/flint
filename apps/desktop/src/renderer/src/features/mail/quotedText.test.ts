@@ -49,6 +49,36 @@ describe("splitQuotedHtml", () => {
     const only = `<body><blockquote type="cite">All quote</blockquote></body>`;
     expect(splitQuotedHtml(only)).toEqual({ body: only, quoted: null });
   });
+  it("collapses a Proton Mail reply quote while keeping signature and forwarded Proton mail intact", () => {
+    const reply = `<html><head><style>.p{color:blue}</style></head><body><div>Got it, thanks!</div><div class="protonmail_signature_block">Sent with Proton Mail</div><div class="protonmail_quote">On Monday, Oct 5, 2026, Carla wrote:<blockquote class="protonmail_quote" type="cite"><div>Earlier message</div></blockquote></div></body></html>`;
+    const r = splitQuotedHtml(reply);
+    expect(text(r.body)).toContain("Got it, thanks!");
+    expect(text(r.body)).toContain("Sent with Proton Mail");
+    expect(text(r.body)).not.toContain("Earlier message");
+    expect(text(r.quoted)).toContain("Earlier message");
+    expect(r.body).toContain(".p{color:blue}");
+    expect(r.quoted).toContain(".p{color:blue}");
+
+    const fwd = `<body><div>FYI</div><div class="protonmail_quote">------- Forwarded Message -------<br>From: Carla<br>Date: Mon, Oct 5<br>Subject: Plans<br>To: Alex<div>The real forwarded content</div></div></body>`;
+    const f = splitQuotedHtml(fwd);
+    expect(f.quoted).toBeNull();
+    expect(text(f.body)).toContain("The real forwarded content");
+  });
+  it("never truncates nested newsletter tables or transactional From/Date cards", () => {
+    const newsletter = `<html><head><style>td{font-size:14px}</style></head><body><table><tr><td><p>Flight Confirmation</p><p><b>From:</b> San Francisco (SFO)<br><b>Date:</b> Oct 25, 2026</p></td></tr><tr><td><p>Gate B12 — Boarding 2:30 PM</p><blockquote>Pull quote inside article</blockquote></td></tr></table></body></html>`;
+    const r = splitQuotedHtml(newsletter);
+    expect(r.quoted).toBeNull();
+    expect(text(r.body)).toContain("Gate B12");
+    expect(text(r.body)).toContain("Pull quote inside article");
+  });
+  it("preserves body-level <style> blocks in both halves (e.g. dark-adapted mail)", () => {
+    const darkWrapped = `<div style="background-color:#1c1c1a"><style>.accent{color:#4c8dff}</style><div>New reply</div><div class="gmail_quote">Old quoted reply</div></div>`;
+    const r = splitQuotedHtml(darkWrapped);
+    expect(text(r.body)).toBe("New reply");
+    expect(text(r.quoted)).toBe("Old quoted reply");
+    expect(r.body).toContain(".accent{color:#4c8dff}");
+    expect(r.quoted).toContain(".accent{color:#4c8dff}");
+  });
 });
 
 describe("splitQuoted (plain text, Outlook)", () => {

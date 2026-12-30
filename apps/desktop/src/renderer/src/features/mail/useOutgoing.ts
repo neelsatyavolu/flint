@@ -31,9 +31,10 @@ export function useOutgoing(thread: ThreadDetail): OutgoingCardItem[] {
   const [departed, setDeparted] = useState<Departed[]>([]);
 
   useEffect(() => {
-    const before = prev.current.threadId === thread.id ? prev.current.outgoing : [];
+    const sameThread = prev.current.threadId === thread.id;
+    const before = sameThread ? prev.current.outgoing : [];
     prev.current = { threadId: thread.id, outgoing };
-    setDeparted((d) => settleDeparted(before, prev.current.threadId === thread.id ? d : [], { outgoing, draftIds: thread.draftIds, messages: thread.messages }, Date.now()));
+    setDeparted((d) => settleDeparted(before, sameThread ? d : [], { outgoing, draftIds: thread.draftIds, messages: thread.messages }, Date.now()));
     // thread is the input; outgoing is derived from it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thread]);

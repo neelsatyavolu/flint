@@ -21,11 +21,28 @@ async function writeUnique(dir: string, filename: string, data: Buffer): Promise
   throw new FlintError("conflict", "Too many files with that name in the downloads folder.");
 }
 
+const inflightReads = new WeakMap<ServiceContext, Map<number, Promise<Buffer>>>();
+
 function ownerOf(ctx: ServiceContext, attachmentId: number): { accountId: string; filename: string } {
   const att = ctx.store.getAttachment(attachmentId);
   const msg = att ? ctx.store.getMessage(att.messageRowId) : null;
   if (!att || !msg) throw new FlintError("not_found", "That attachment no longer exists.");
   return { accountId: msg.accountId, filename: att.filename };
+}
+
+/** Returns an attachment's bytes (serving from cache when available), deduplicating concurrent reads per context. */
+export function readAttachment(ctx: ServiceContext, attachmentId: number): Promise<Buffer> {
+  const { accountId } = ownerOf(ctx, attachmentId);
+  let map = inflightReads.get(ctx);
+  if (!map) {
+    map = new Map();
+    inflightReads.set(ctx, map);
+  }
+  const pending = map.get(attachmentId);
+  if (pending) return pending;
+  const work = ctx.syncs.get(accountId).fetchAttachment(attachmentId).finally(() => map.delete(attachmentId));
+  map.set(attachmentId, work);
+  return work;
 }
 
 /** Saves to the downloads folder under a unique name, or to `path` (a file the user picked). Agents may not choose a path. */

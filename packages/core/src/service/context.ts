@@ -14,12 +14,13 @@ import { Store } from "../store";
 import type { GoogleClient } from "../mail/connect";
 import type { Address, AccountId, DeepPartial, FlintEvent, MessageRowId, Settings } from "../types";
 import { buildAiContext } from "./aiContext";
-import { ensureBodies } from "./bodies";
+import { ensureBodies, type EnsureBodiesOptions } from "./bodies";
 import { EventBus } from "./events";
 import { createOptimistic, type Optimistic } from "./optimistic";
 import { notifyUser } from "./scheduler-wiring";
 import type { ServiceOptions } from "./index";
 import { GoogleSecret } from "./googleSecret";
+import { createInviteState, type InviteRuntimeState } from "./invites-read";
 import { googleClientFrom, SyncManager } from "./syncManager";
 import { UndoRegistry } from "./undo";
 
@@ -53,7 +54,7 @@ export type ServiceContext = {
   updateSettings(patch: DeepPartial<Settings>): Settings;
   googleClient(): GoogleClient | null;
   /** Downloads missing bodies for these messages (best effort). */
-  ensureBodies(messageIds: MessageRowId[]): Promise<void>;
+  ensureBodies(messageIds: MessageRowId[], opts?: EnsureBodiesOptions): Promise<void>;
   /** Resolves once the Google client secret is loaded from the secret store (and migrated out of settings). */
   readonly secretsReady: Promise<void>;
   readonly syncs: SyncManager;
@@ -69,6 +70,8 @@ export type ServiceContext = {
   readonly codes: CodeRegistry;
   /** Calendar invitation collaborators (Google Calendar client, iMIP sender); from ServiceOptions.calendar, defaults filled by service/invites. */
   readonly invites: InviteHooks;
+  /** Per-service runtime state for invite parsing and memoized views (cleared on service.stop). */
+  readonly inviteState: InviteRuntimeState;
 };
 
 export function createContext(platform: Platform, options: ServiceOptions = {}): ServiceContext {
@@ -144,8 +147,9 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
       return settings;
     },
     googleClient, secretsReady,
-    ensureBodies: (ids) => ensureBodies(store, syncs, ids),
+    ensureBodies: (ids, opts) => ensureBodies(store, syncs, ids, opts),
     syncs, undo, optimistic, scheduler, receipts, ai, compose, agent: { handle: null }, codes: createCodeRegistry(now),
     invites: { ...options.calendar },
+    inviteState: createInviteState(),
   };
 }

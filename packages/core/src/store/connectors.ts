@@ -1,10 +1,18 @@
-import type { ConnectorConnection, ConnectorManifest } from "../types";
+import { tx } from "../db/open";
+import type { ConnectorConnection, ConnectorManifest, Rule } from "../types";
 import { FlintError } from "../types";
 import { evaluateRules, senderMatchesBlocked } from "../rules";
 import { bodyTextFor } from "./fts";
 import { addresses } from "./mappers";
 import { RulesRepo } from "./rulesRepo";
 import { parseJson, type Sql } from "./sql";
+
+export type ConnectorEvalContext = {
+  blocked?: ReadonlySet<string>;
+  rules?: readonly Rule[];
+  excludedFolderPaths?: ReadonlySet<string>;
+  bodyText?: string;
+};
 
 export const CONNECTOR_DAY = 86_400_000;
 export type ConnectorDelivery = {
@@ -32,31 +40,46 @@ const ELIGIBLE = `m.draft = 0
 
 const DELIVERY_ID = "COALESCE(NULLIF(m.message_id, ''), CAST(m.id AS TEXT))";
 
+/** Fast check used to skip per-message connector eligibility work when no connectors can receive deliveries. */
+export function hasActiveConnectors(q: Sql): boolean {
+  return q.get("SELECT 1 FROM connector_connections WHERE status IN ('active','needs_approval') LIMIT 1") !== undefined;
+}
+
 /** Ingest may skip rule evaluation during history sync. Export always applies the current privacy filters. */
-function connectorEligible(q: Sql, id: number): boolean {
+function connectorEligible(q: Sql, id: number, ctx?: ConnectorEvalContext): boolean {
+  const cols = ctx?.bodyText !== undefined
+    ? "m.account_id, m.from_json, m.to_json, m.cc_json, m.bcc_json, m.subject, m.headers_json, m.has_attachments"
+    : "m.account_id, m.from_json, m.to_json, m.cc_json, m.bcc_json, m.subject, m.text_body, m.html_body, m.headers_json, m.has_attachments";
   const message = q.get<{
     account_id: string; from_json: string; to_json: string; cc_json: string; bcc_json: string;
-    subject: string; text_body: string | null; html_body: string | null; headers_json: string; has_attachments: number;
-  }>(`SELECT m.* FROM messages m WHERE m.id = ? AND ${ELIGIBLE}`, id);
+    subject: string; text_body?: string | null; html_body?: string | null; headers_json: string; has_attachments: number;
+  }>(`SELECT ${cols} FROM messages m WHERE m.id = ? AND ${ELIGIBLE}`, id);
   if (!message) return false;
-  const rules = new RulesRepo(q);
+  const rulesRepo = ctx?.blocked === undefined || ctx?.rules === undefined ? new RulesRepo(q) : null;
   const from = addresses(message.from_json);
-  const blocked = rules.blockedPatterns();
+  const blocked = ctx?.blocked ?? rulesRepo!.blockedPatterns();
   if (from.some((sender) => senderMatchesBlocked(sender.address, blocked))) return false;
-  const actions = evaluateRules(rules.listRulesFor(message.account_id), {
+  const rulesList = ctx?.rules ?? rulesRepo!.listRulesFor(message.account_id);
+  const body = ctx?.bodyText !== undefined ? ctx.bodyText : bodyTextFor(message.text_body, message.html_body);
+  const actions = evaluateRules(rulesList, {
     accountId: message.account_id, from, to: addresses(message.to_json), cc: addresses(message.cc_json), bcc: addresses(message.bcc_json),
-    subject: message.subject, body: bodyTextFor(message.text_body, message.html_body),
+    subject: message.subject, body,
     headers: parseJson<Record<string, string>>(message.headers_json, {}), hasAttachments: message.has_attachments === 1,
   });
-  return !actions.some((action) => action.type === "trash" || (action.type === "move" && Boolean(q.get(
-    "SELECT id FROM folders WHERE account_id = ? AND path = ? AND role IN ('spam','trash','sent','drafts')",
-    message.account_id, action.folderPath,
-  ))));
+  return !actions.some((action) => action.type === "trash" || (action.type === "move" && (
+    ctx?.excludedFolderPaths
+      ? ctx.excludedFolderPaths.has(action.folderPath)
+      : Boolean(q.get(
+        "SELECT id FROM folders WHERE account_id = ? AND path = ? AND role IN ('spam','trash','sent','drafts')",
+        message.account_id, action.folderPath,
+      ))
+  )));
 }
 
 /** Called inside the ingest transaction. Matching/body fetching happen later, after commit. */
-export function enqueueConnectorIngest(q: Sql, messageRowId: number, now: number): void {
-  if (!connectorEligible(q, messageRowId)) return;
+export function enqueueConnectorIngest(q: Sql, messageRowId: number, now: number, ctx?: ConnectorEvalContext): void {
+  if (!ctx && !hasActiveConnectors(q)) return;
+  if (!connectorEligible(q, messageRowId, ctx)) return;
   q.run(`INSERT INTO connector_deliveries (connection_id, message_id, message_row_id, created_at, next_attempt)
     SELECT c.id, ${DELIVERY_ID}, m.id, ?, ? FROM connector_connections c CROSS JOIN messages m
     WHERE m.id = ? AND c.status IN ('active','needs_approval')
@@ -104,18 +127,41 @@ export class ConnectorsRepo {
   }
 
   connectorHistory(since: number): number[] {
-    return this.q.all<{ id: number }>(`SELECT MIN(m.id) AS id FROM messages m WHERE m.date >= ? AND ${ELIGIBLE}
-      GROUP BY ${DELIVERY_ID} ORDER BY MAX(m.date) DESC`, since).map((r) => r.id).filter((id) => this.connectorEligible(id));
+    const rows = this.q.all<{ id: number; account_id: string }>(`SELECT MIN(m.id) AS id, m.account_id FROM messages m WHERE m.date >= ? AND ${ELIGIBLE}
+      GROUP BY ${DELIVERY_ID} ORDER BY MAX(m.date) DESC`, since);
+    if (rows.length === 0) return [];
+    const rulesRepo = new RulesRepo(this.q);
+    const blocked = rulesRepo.blockedPatterns();
+    const rulesByAccount = new Map<string, Rule[]>();
+    const excludedByAccount = new Map<string, Set<string>>();
+    const out: number[] = [];
+    for (const r of rows) {
+      let rules = rulesByAccount.get(r.account_id);
+      if (!rules) { rules = rulesRepo.listRulesFor(r.account_id); rulesByAccount.set(r.account_id, rules); }
+      let excluded = excludedByAccount.get(r.account_id);
+      if (!excluded) {
+        excluded = new Set(this.q.all<{ path: string }>(
+          "SELECT path FROM folders WHERE account_id = ? AND role IN ('spam','trash','sent','drafts')", r.account_id,
+        ).map((f) => f.path));
+        excludedByAccount.set(r.account_id, excluded);
+      }
+      if (connectorEligible(this.q, r.id, { blocked, rules, excludedFolderPaths: excluded })) out.push(r.id);
+    }
+    return out;
   }
 
   backfillConnector(id: string, since: number, now: number): void {
-    for (const messageId of this.connectorHistory(since)) {
-      this.q.run(`INSERT INTO connector_deliveries (connection_id, message_id, message_row_id, created_at, next_attempt)
-        SELECT ?, ${DELIVERY_ID}, m.id, ?, ? FROM messages m WHERE m.id = ?
-        ON CONFLICT (connection_id, message_id) DO UPDATE SET state = 'pending', message_row_id = excluded.message_row_id,
-          attempts = 0, first_attempt = NULL, created_at = excluded.created_at, next_attempt = excluded.next_attempt
-        WHERE connector_deliveries.state = 'skipped'`, id, now, now, messageId);
-    }
+    const ids = this.connectorHistory(since);
+    if (ids.length === 0) return;
+    tx(this.q.db, () => {
+      for (const messageId of ids) {
+        this.q.run(`INSERT INTO connector_deliveries (connection_id, message_id, message_row_id, created_at, next_attempt)
+          SELECT ?, ${DELIVERY_ID}, m.id, ?, ? FROM messages m WHERE m.id = ?
+          ON CONFLICT (connection_id, message_id) DO UPDATE SET state = 'pending', message_row_id = excluded.message_row_id,
+            attempts = 0, first_attempt = NULL, created_at = excluded.created_at, next_attempt = excluded.next_attempt
+          WHERE connector_deliveries.state = 'skipped'`, id, now, now, messageId);
+      }
+    });
   }
 
   nextConnectorJob(): number | null {

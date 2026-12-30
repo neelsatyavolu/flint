@@ -19,7 +19,7 @@ import { ProjectsRepo } from "./projects";
 import { ReceiptsRepo } from "./receipts";
 import { RulesRepo } from "./rulesRepo";
 import { SettingsRepo } from "./settings";
-import { Sql } from "./sql";
+import { registerSql, Sql } from "./sql";
 import { ThreadActionsRepo } from "./threadActions";
 import { ThreadListRepo } from "./threadList";
 
@@ -39,8 +39,10 @@ export class Store {
 
   constructor(db: Db) {
     this.db = db;
-    ensureIndexes(db);
+    const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+    if (user_version < 15) ensureIndexes(db);
     const q = new Sql(db);
+    registerSql(this, q);
     const accounts = new AccountsRepo(q);
     const folders = new FoldersRepo(q);
     const contacts = new ContactsRepo(q);
@@ -82,7 +84,7 @@ export { htmlToPlain, bodyTextFor } from "./fts";
 export type * from "./types";
 export type { NewAccount, AccountPatch } from "./accounts";
 export type { StoredCalendarAccount, CalDavCalendarRef, NewCalendarAccount, CalendarAccountPatch } from "./calendarAccounts";
-export type { FolderInput } from "./folders";
+export type { FolderInput, FolderMeta } from "./folders";
 export type { NewDraft, DraftUpdate, DraftMeta, ScheduledSendRow } from "./drafts";
 export type { CalendarAttachment } from "./invites";
 export type { PendingKind, PendingOp, PendingOpSpec } from "./pendingOps";

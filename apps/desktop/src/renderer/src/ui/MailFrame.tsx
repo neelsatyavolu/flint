@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { MAIL_FRAME_SANDBOX, buildSrcdoc, interceptLinks, observeFrameHeight, uncapCollapsedImages } from "../lib/html";
 import { openExternal } from "../lib/host";
 import { readFrameColors, useResolvedTheme } from "../lib/theme";
@@ -40,7 +40,7 @@ function rememberHeight(key: string, px: number): void {
 const LIGHT = { bg: "#ffffff", fg: "#0a0a0c", link: "#2f6fe0" };
 
 /** Sandboxed mail iframe that sizes itself to its content. See lib/html.ts for why same-origin is needed. */
-export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, title = "Message", className, onLink, onReady }: Props) {
+export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colors, sheet, padding, title = "Message", className, onLink, onReady }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
   const theme = useResolvedTheme();
   const themed = sheet === "theme" && !colors;
@@ -55,6 +55,8 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
   const [height, setHeight] = useState(() => heights.get(key) ?? INITIAL_HEIGHT);
   const readyRef = useRef(onReady);
   readyRef.current = onReady;
+  const onLinkRef = useRef(onLink);
+  onLinkRef.current = onLink;
 
   useEffect(() => {
     const frame = ref.current;
@@ -90,7 +92,7 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
     const bind = () => {
       stopLinks();
       stopImages();
-      stopLinks = interceptLinks(frame, onLink ?? openExternal);
+      stopLinks = interceptLinks(frame, (url) => (onLinkRef.current ?? openExternal)(url));
       stopImages = uncapCollapsedImages(frame);
     };
     frame.addEventListener("load", bind);
@@ -102,7 +104,7 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
       stopImages();
       stopHeight();
     };
-  }, [srcDoc, key, onLink]);
+  }, [srcDoc, key]);
 
   return (
     <iframe
@@ -124,4 +126,4 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
       scrolling="no"
     />
   );
-}
+});

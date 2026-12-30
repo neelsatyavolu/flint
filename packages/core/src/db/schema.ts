@@ -440,4 +440,18 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE threads ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL;
   CREATE INDEX threads_project ON threads (project_id) WHERE project_id IS NOT NULL;
   `,
+  /* 15: hot-path indexes and covering metadata indexes on messages so folder/unread/thread rollups stay off the body heap. */ `
+  CREATE INDEX IF NOT EXISTS attachments_message ON attachments (message_id);
+  CREATE INDEX IF NOT EXISTS connector_deliveries_row ON connector_deliveries (message_row_id) WHERE message_row_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS scheduled_sends_draft ON scheduled_sends (draft_id, status);
+  CREATE INDEX IF NOT EXISTS drafts_server_msgid ON drafts (account_id, server_message_id) WHERE server_message_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS drafts_server_uid ON drafts (account_id, server_uid) WHERE server_uid IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS messages_invite_unchecked ON messages (date DESC) WHERE invite_checked = 0 AND draft = 0;
+  CREATE INDEX IF NOT EXISTS reminders_thread ON reminders (thread_id);
+  CREATE INDEX IF NOT EXISTS reminders_msgid ON reminders (account_id, message_id) WHERE message_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS agent_activity_agent ON agent_activity (agent, at DESC);
+  CREATE INDEX IF NOT EXISTS agent_activity_status ON agent_activity (status, at DESC);
+  CREATE INDEX IF NOT EXISTS messages_meta_cover ON messages (id, seen, draft, thread_id, account_id, date, has_attachments);
+  CREATE INDEX IF NOT EXISTS messages_thread_meta ON messages (thread_id, draft, seen, date DESC, has_attachments);
+  `,
 ];

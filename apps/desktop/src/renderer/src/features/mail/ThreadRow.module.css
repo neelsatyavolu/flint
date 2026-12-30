@@ -1,24 +1,22 @@
 /* Hairline rows on the list plane (DESIGN §5 List): no cards, no side bars. Vertical padding counts the 1px rule. */
 .row {
-  --row-tint: transparent;
   position: relative;
   display: flex;
   gap: 12px;
   height: 100%;
   padding: 12px 16px 11px;
-  background-color: var(--row-tint);
+  background-color: transparent;
   border-bottom: 1px solid var(--line);
   cursor: default;
   outline: none;
-  transition: --row-tint var(--dur-fast) var(--ease);
+  contain: layout style;
+  transition: background-color var(--dur-fast) var(--ease);
 }
 .compact { padding-top: 0; padding-bottom: 0; align-items: center; }
-.row:hover { --row-tint: var(--hover); }
+.row:hover { background-color: var(--hover); }
 /* Keyboard cursor: the pressed tint. Selected (open or checked): the accent wash only. */
-.cursor { --row-tint: var(--active); }
-.selected, .selected:hover { --row-tint: var(--accent-soft); }
-/* Registered so the hover, cursor and selected tints fade instead of snapping. */
-@property --row-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.cursor { background-color: var(--active); }
+.selected, .selected:hover { background-color: var(--accent-soft); }
 /*
  * The dot sits inside line 1 but is placed against the row: with no top set it keeps its static position, which a
  * centring flex line puts on the line's middle, so it lines up with the sender at every density.
@@ -60,7 +58,10 @@
   background-color: var(--plane-1);
   opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease);
 }
-.actions::before { content: ""; position: absolute; inset: 0; z-index: -1; background-color: var(--row-tint); }
+.actions::before { content: ""; position: absolute; inset: 0; z-index: -1; background-color: transparent; transition: background-color var(--dur-fast) var(--ease); }
+.row:hover .actions::before { background-color: var(--hover); }
+.cursor .actions::before { background-color: var(--active); }
+.selected .actions::before, .selected:hover .actions::before { background-color: var(--accent-soft); }
 .compact .actions { top: 16px; }
 .row:hover .actions, .row:focus-within .actions { opacity: 1; pointer-events: auto; }
 .row:hover .time, .row:hover .receipt, .row:hover .pin { visibility: hidden; }

@@ -1,10 +1,11 @@
 import type { InviteStore, ParsedInvite, StoredInvite, StoredResponse } from "../calendar/contracts";
 import { seriesEnd } from "../calendar/recurrence";
 import { localZone, wallIn } from "../calendar/zones";
+import { tx } from "../db/open";
 import { roleMember } from "../search/sql";
 import type { AccountId, MessageRowId, RsvpResponse, ThreadId } from "../types";
 
-import { parseJson, Sql, type Param } from "./sql";
+import { chunks, parseJson, Sql, type Param } from "./sql";
 
 type InviteRow = {
   message_id: number; account_id: string; data_json: string; ics: string; parser_version: number; parsed_at: number;
@@ -59,7 +60,12 @@ export class InvitesRepo implements InviteStore {
   }
 
   markInviteChecked(messageIds: MessageRowId[]): void {
-    for (const id of messageIds) this.q.run("UPDATE messages SET invite_checked = 1 WHERE id = ?", id);
+    if (messageIds.length === 0) return;
+    tx(this.q.db, () => {
+      for (const part of chunks(messageIds)) {
+        this.q.run(`UPDATE messages SET invite_checked = 1 WHERE id IN (${Sql.marks(part.length)})`, ...part);
+      }
+    });
   }
 
   uncheckedInviteMessages(limit: number): { messageId: MessageRowId; accountId: AccountId }[] {

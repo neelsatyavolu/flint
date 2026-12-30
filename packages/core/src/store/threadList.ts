@@ -1,4 +1,4 @@
-import { buildSearchWhere, isEmptySearch, parseSearch, roleMember } from "../search";
+import { isEmptySearch, parseSearch } from "../search";
 import { logger } from "../log";
 import { FlintError, type Address, type Bundle, type ThreadId, type ThreadListItem, type ThreadPage, type ThreadQuery } from "../types";
 import type { AccountsRepo } from "./accounts";
@@ -7,7 +7,7 @@ import type { ReceiptsRepo } from "./receipts";
 import type { RulesRepo } from "./rulesRepo";
 import { bool, inUnified, Sql, type Param } from "./sql";
 import { localDraftEntries, NOT_QUEUED_DRAFT } from "./draftList";
-import { categoryClause, viewPredicate } from "./threadViews";
+import { buildStoreSearchWhere, categoryClause, NOT_TRASH_OR_SPAM, viewPredicate } from "./threadViews";
 
 const log = logger("store.threads");
 export const DEFAULT_LIMIT = 50;
@@ -66,7 +66,7 @@ export class ThreadListRepo {
   /** List items for specific threads (home screen). Counts and snippets cover messages outside trash and spam. Input order is kept. */
   itemsForThreads(ids: ThreadId[]): ThreadListItem[] {
     if (ids.length === 0) return [];
-    const where: Where = { sql: `NOT ${roleMember("trash")} AND NOT ${roleMember("spam")}`, params: [] };
+    const where: Where = { sql: NOT_TRASH_OR_SPAM, params: [] };
     const items = this.#hydrate(ids, where);
     const byId = new Map(items.map((i) => [i.id, i]));
     return ids.map((id) => byId.get(id)).filter((i): i is ThreadListItem => i !== undefined);
@@ -113,10 +113,15 @@ export class ThreadListRepo {
     if (query.view !== "search") return [];
     const where = this.#buildWhere(query, now, { keepTrashSpam: true });
     if (!where?.excludedTrashSpam) return [];
-    const roles = ["trash", "spam"] as const;
-    return roles.filter((role) => this.q.get(
-      `SELECT 1 FROM messages m JOIN threads t ON t.id = m.thread_id WHERE ${where.sql} AND ${roleMember(role)} LIMIT 1`, ...where.params,
-    ) !== undefined);
+    const found = new Set(this.q.all<{ role: string }>(
+      `SELECT DISTINCT xr.role FROM messages m
+       JOIN threads t ON t.id = m.thread_id
+       JOIN message_folders xf ON xf.message_id = m.id
+       JOIN folders xr ON xr.id = xf.folder_id
+       WHERE (${where.sql}) AND xr.role IN ('trash', 'spam')`,
+      ...where.params,
+    ).map((r) => r.role));
+    return (["trash", "spam"] as const).filter((role) => found.has(role));
   }
 
   // ---- query building
@@ -131,11 +136,11 @@ export class ThreadListRepo {
     if (query.view === "search") {
       const parsed = parseSearch(query.search ?? "");
       if (isEmptySearch(parsed)) return null;
-      const s = buildSearchWhere(parsed, now);
+      const s = buildStoreSearchWhere(parsed, now);
       parts.push(s.sql);
       params.push(...s.params);
       excludedTrashSpam = s.excludeTrashSpam;
-      if (s.excludeTrashSpam && !opts.keepTrashSpam) parts.push(`NOT ${roleMember("trash")} AND NOT ${roleMember("spam")}`);
+      if (s.excludeTrashSpam && !opts.keepTrashSpam) parts.push(NOT_TRASH_OR_SPAM);
     }
     if (query.accountId) { parts.push("m.account_id = ?"); params.push(query.accountId); }
     else if (query.view !== "folder" && query.view !== "project" && query.view !== "blocked") parts.push(inUnified("m.account_id"));
@@ -214,27 +219,55 @@ export class ThreadListRepo {
     const rows = this.q.all<{ id: number; category: string; k: number; unread: number }>(
       `SELECT t.id AS id, t.category AS category, ${KEY} AS k, SUM(m.seen = 0 AND m.draft = 0) AS unread
        FROM messages m JOIN threads t ON t.id = m.thread_id
-       WHERE ${where.sql} AND t.category <> 'people' GROUP BY t.id ORDER BY k DESC, t.id DESC`,
+       WHERE ${where.sql} AND t.category <> 'people' GROUP BY t.id`,
       ...where.params,
+    );
+    type Acc = { total: number; unread: number; top: { id: number; k: number }[] };
+    const buckets: Record<"notifications" | "newsletters", Acc> = {
+      notifications: { total: 0, unread: 0, top: [] },
+      newsletters: { total: 0, unread: 0, top: [] },
+    };
+    for (const r of rows) {
+      if (r.category !== "notifications" && r.category !== "newsletters") continue;
+      const b = buckets[r.category];
+      b.total += 1;
+      if (r.unread > 0) b.unread += 1;
+      if (b.top.length < 3) {
+        b.top.push({ id: r.id, k: r.k });
+        b.top.sort((a, c) => c.k - a.k || c.id - a.id);
+      } else {
+        const tail = b.top[2]!;
+        if (r.k > tail.k || (r.k === tail.k && r.id > tail.id)) {
+          b.top[2] = { id: r.id, k: r.k };
+          b.top.sort((a, c) => c.k - a.k || c.id - a.id);
+        }
+      }
+    }
+    const topIds = [...buckets.notifications.top, ...buckets.newsletters.top].map((x) => x.id);
+    if (topIds.length === 0) return [];
+    const latestRows = this.q.all<{ thread_id: number; from_json: string; subject: string }>(
+      `WITH ranked AS (
+         SELECT m.thread_id, m.from_json, m.subject,
+                ROW_NUMBER() OVER (PARTITION BY m.thread_id ORDER BY m.date DESC, m.id DESC) AS rn
+         FROM messages m JOIN threads t ON t.id = m.thread_id
+         WHERE m.thread_id IN (${Sql.marks(topIds.length)}) AND (${where.sql})
+       )
+       SELECT thread_id, from_json, subject FROM ranked WHERE rn = 1`,
+      ...topIds, ...where.params,
+    );
+    const latestByThread = new Map<number, { from: Address; subject: string }>(
+      latestRows.map((r) => [r.thread_id, { from: addresses(r.from_json)[0] ?? { name: "", address: "" }, subject: r.subject }]),
     );
     const out: Bundle[] = [];
     for (const category of ["notifications", "newsletters"] as const) {
-      const mine = rows.filter((r) => r.category === category);
-      if (mine.length === 0) continue;
+      const b = buckets[category];
+      if (b.total === 0) continue;
       out.push({
-        category, unreadCount: mine.filter((r) => r.unread > 0).length, totalCount: mine.length, lastDate: mine[0]!.k,
-        latest: mine.slice(0, 3).map((r) => this.#latestOf(r.id, where)),
+        category, unreadCount: b.unread, totalCount: b.total, lastDate: b.top[0]!.k,
+        latest: b.top.map((r) => latestByThread.get(r.id) ?? { from: { name: "", address: "" }, subject: "" }),
       });
     }
     return out;
-  }
-
-  #latestOf(threadId: ThreadId, where: Where): { from: Address; subject: string } {
-    const r = this.q.get<{ from_json: string; subject: string }>(
-      `SELECT m.from_json, m.subject FROM messages m JOIN threads t ON t.id = m.thread_id
-       WHERE m.thread_id = ? AND ${where.sql} ORDER BY m.date DESC, m.id DESC LIMIT 1`, threadId, ...where.params,
-    );
-    return { from: addresses(r?.from_json)[0] ?? { name: "", address: "" }, subject: r?.subject ?? "" };
   }
 }
 

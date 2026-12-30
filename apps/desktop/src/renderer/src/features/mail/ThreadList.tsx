@@ -3,9 +3,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { AccountId, Bundle, SidebarAccount, ThreadListItem } from "@flint/core";
-import { ContextMenu, EmptyState, SkeletonRows, Button } from "../../ui";
+import { AnchoredMenu, EmptyState, SkeletonRows, Button } from "../../ui";
 import type { MenuItem } from "../../ui";
-import { useApp } from "../../state/AppContext";
+import { useAppCore, useSidebar } from "../../state/AppContext";
 import { groupByDate, rangeIds } from "../../state/grouping";
 import { listStore, useList } from "../../state/listStore";
 import { filterable, navStore, useNav, type ListFilter } from "../../state/nav";
@@ -87,8 +87,43 @@ function openRowMenu(cursorKey: string | null): boolean {
   return true;
 }
 
+/** Empty state shown when the list has no rows; isolated so only an empty list subscribes to sidebar sync ticks. */
+function EmptyThreadList({ nav }: { nav: { view: string; accountId?: AccountId; folderId?: number; projectId?: number; category?: string; search: string; searchOpen: boolean; listFilter: ListFilter } }) {
+  const sidebar = useSidebar();
+  const filtered = nav.listFilter !== "all" && filterable(nav as Parameters<typeof filterable>[0]);
+  const syncing = !filtered && !(nav.searchOpen && nav.search.trim()) ? firstSyncProgress(sidebar?.accounts ?? [], nav.accountId) : null;
+  if (syncing) {
+    const pct = syncing.total > 0 ? Math.min(100, Math.round((syncing.done / syncing.total) * 100)) : null;
+    return (
+      <div className={styles.fill}>
+        <EmptyState
+          title="Getting your mail…"
+          description={pct === null ? "Your first sync has started." : `${syncing.done.toLocaleString()} of ${syncing.total.toLocaleString()} messages`}
+          action={pct === null ? undefined : <div className={styles.progress} role="progressbar" aria-label="First sync" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>}
+          markSize={48}
+        />
+      </div>
+    );
+  }
+  const copy = filtered ? { title: FILTER_EMPTY[nav.listFilter as Exclude<ListFilter, "all">] } : emptyCopy(nav as Parameters<typeof emptyCopy>[0]);
+  return (
+    <div className={styles.fill}>
+      <EmptyState
+        title={copy.title}
+        description={"description" in copy ? copy.description : undefined}
+        action={filtered ? <Button variant="ghost" onClick={() => navStore.getState().setListFilter("all")}>Show all</Button> : undefined}
+        markSize={48}
+      />
+    </div>
+  );
+}
+
+type OpenMenuState =
+  | { x: number; y: number; kind: "bundle"; bundle: Bundle }
+  | { x: number; y: number; kind: "thread"; item: ThreadListItem; ids: number[] };
+
 export function ThreadList() {
-  const { settings, accounts, sidebar } = useApp();
+  const { settings, accounts } = useAppCore();
   const nav = useNav(useShallow((s) => ({
     view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, search: s.search, searchOpen: s.searchOpen,
     openId: s.openId, cursorKey: s.cursorKey, selected: s.selected, listFilter: s.listFilter,
@@ -111,6 +146,7 @@ export function ThreadList() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const [stickyAt, setStickyAt] = useState(-1);
+  const [menuState, setMenuState] = useState<OpenMenuState | null>(null);
   const pending = (status === "loading" || status === "idle") && entries.length === 0;
   const showSkeleton = useDelayedFlag(pending, SKELETON_DELAY_MS);
 
@@ -122,6 +158,12 @@ export function ThreadList() {
   const { density, previewLines, avatars, accountColors } = settings.appearance;
   const compact = density === "compact";
   const rows = useMemo(() => groupByDate(entries, now), [entries, now]);
+  const rowIndexByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < rows.length; i++) map.set(rows[i]!.key, i);
+    return map;
+  }, [rows]);
+  const selectedSet = useMemo(() => new Set(nav.selected), [nav.selected]);
   const threadH = rowHeight(density, previewLines);
   const heights = useMemo(() => rows.map((r) => (r.kind === "label" ? LABEL_ROW_HEIGHT : threadH)), [rows, threadH]);
   const offsets = useMemo(() => rowOffsets(heights), [heights]);
@@ -183,8 +225,8 @@ export function ThreadList() {
 
   useEffect(() => {
     if (!nav.cursorKey) return;
-    const at = rows.findIndex((r) => r.key === nav.cursorKey);
-    if (at === -1) return;
+    const at = rowIndexByKey.get(nav.cursorKey);
+    if (at === undefined) return;
     virt.scrollToIndex(at, { align: "auto" });
     // Navigating away clears the cursor first; only a cursor on this list's rows is worth remembering.
     listStore.getState().savePlace({ cursorKey: nav.cursorKey });
@@ -246,6 +288,25 @@ export function ThreadList() {
     { id: "archive-all", label: "Archive all", onSelect: () => onTriage(b, "archive") },
   ], [onBundle, onTriage]);
 
+  const onCanvasContextMenu = useCallback((e: MouseEvent<HTMLDivElement>) => {
+    const target = (e.target as Element | null)?.closest("[data-row-key]");
+    const key = target?.getAttribute("data-row-key");
+    if (!key) return;
+    const idx = rowIndexByKey.get(key);
+    const row = idx !== undefined ? rows[idx] : undefined;
+    if (!row || row.kind === "label") return;
+    e.preventDefault();
+    if (row.kind === "bundle") {
+      setMenuState({ x: e.clientX, y: e.clientY, kind: "bundle", bundle: row.bundle });
+    } else {
+      const selected = navStore.getState().selected;
+      const ids = selected.includes(row.item.id) ? selected : [row.item.id];
+      setMenuState({ x: e.clientX, y: e.clientY, kind: "thread", item: row.item, ids });
+    }
+  }, [rowIndexByKey, rows]);
+
+  const closeMenu = useCallback(() => setMenuState(null), []);
+
   // Both handlers act only on the listbox itself: focus and keys from a row checkbox, or from a menu or dialog that
   // React bubbles up through its portal, are not the list's.
   const onFocus = useCallback((e: FocusEvent<HTMLDivElement>) => {
@@ -280,39 +341,18 @@ export function ThreadList() {
   }
   if (rows.length === 0) {
     if (olderOnServer || serverSearch !== "idle" || loadingOlder || hiddenIn.length > 0) return <div className={styles.fill}><ListFooter empty /></div>;
-    const filtered = nav.listFilter !== "all" && filterable(nav);
-    const syncing = !filtered && !(nav.searchOpen && nav.search.trim()) ? firstSyncProgress(sidebar?.accounts ?? [], nav.accountId) : null;
-    if (syncing) {
-      const pct = syncing.total > 0 ? Math.min(100, Math.round((syncing.done / syncing.total) * 100)) : null;
-      return (
-        <div className={styles.fill}>
-          <EmptyState
-            title="Getting your mail…"
-            description={pct === null ? "Your first sync has started." : `${syncing.done.toLocaleString()} of ${syncing.total.toLocaleString()} messages`}
-            action={pct === null ? undefined : <div className={styles.progress} role="progressbar" aria-label="First sync" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>}
-            markSize={48}
-          />
-        </div>
-      );
-    }
-    const copy = filtered ? { title: FILTER_EMPTY[nav.listFilter as Exclude<ListFilter, "all">] } : emptyCopy(nav);
-    return (
-      <div className={styles.fill}>
-        <EmptyState
-          title={copy.title}
-          description={"description" in copy ? copy.description : undefined}
-          action={filtered ? <Button variant="ghost" onClick={() => navStore.getState().setListFilter("all")}>Show all</Button> : undefined}
-          markSize={48}
-        />
-      </div>
-    );
+    return <EmptyThreadList nav={nav} />;
   }
 
   const stickyLabel = stickyAt >= 0 ? rows[stickyAt] : undefined;
   const inboxLike = INBOX_LIKE.has(nav.view);
   const selecting = nav.selected.length > 0;
   const activeKey = nav.cursorKey ?? (nav.openId !== null ? `t${nav.openId}` : null);
-  const activeShown = activeKey !== null && rows.some((r) => r.key === activeKey);
+  const activeShown = activeKey !== null && rowIndexByKey.has(activeKey);
+  const openMenuItems =
+    menuState === null ? null
+    : menuState.kind === "bundle" ? bundleMenu(menuState.bundle)
+    : rowMenuItems(menuState.item, menuState.ids, menuHandlers, inboxLike, nav.view);
 
   return (
     <div
@@ -330,7 +370,7 @@ export function ThreadList() {
       inert={stale || undefined}
     >
       {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden>{stickyLabel.label}</div> : null}
-      <div className={styles.canvas} style={{ height: virt.getTotalSize() }}>
+      <div className={styles.canvas} style={{ height: virt.getTotalSize() }} onContextMenu={onCanvasContextMenu}>
         {items.map((v) => {
           const row = rows[v.index];
           if (!row) return null;
@@ -340,43 +380,39 @@ export function ThreadList() {
           }
           if (row.kind === "bundle") {
             return (
-              <div key={row.key} className={styles.row} style={style}>
-                <ContextMenu className={styles.fill} items={bundleMenu(row.bundle)}>
-                  <BundleRow bundle={row.bundle} compact={compact} cursor={nav.cursorKey === row.key} now={now} onOpen={onBundle} onTriage={onTriage} />
-                </ContextMenu>
+              <div key={row.key} className={styles.row} style={style} data-row-key={row.key}>
+                <BundleRow bundle={row.bundle} compact={compact} cursor={nav.cursorKey === row.key} now={now} onOpen={onBundle} onTriage={onTriage} />
               </div>
             );
           }
           const item = row.item;
-          const inSelection = nav.selected.includes(item.id);
-          const ids = inSelection ? nav.selected : [item.id];
+          const inSelection = selectedSet.has(item.id);
           return (
-            <div key={row.key} className={styles.row} style={style}>
-              <ContextMenu className={styles.fill} items={rowMenuItems(item, ids, menuHandlers, inboxLike, nav.view)}>
-                <ThreadRow
-                  item={item}
-                  compact={compact}
-                  previewLines={previewLines}
-                  avatars={avatars !== "off"}
-                  accountColor={showAccountColor ? colors.get(item.accountId) ?? null : null}
-                  open={nav.openId === item.id}
-                  cursor={nav.cursorKey === row.key}
-                  checked={inSelection}
-                  selecting={selecting}
-                  now={now}
-                  onSelect={onSelect}
-                  onCheck={onCheck}
-                  onDragStart={startDrag}
-                  onPin={onPin}
-                  onArchive={onArchive}
-                  onTrash={onTrash}
-                  onSnooze={onSnooze}
-                />
-              </ContextMenu>
+            <div key={row.key} className={styles.row} style={style} data-row-key={row.key}>
+              <ThreadRow
+                item={item}
+                compact={compact}
+                previewLines={previewLines}
+                avatars={avatars !== "off"}
+                accountColor={showAccountColor ? colors.get(item.accountId) ?? null : null}
+                open={nav.openId === item.id}
+                cursor={nav.cursorKey === row.key}
+                checked={inSelection}
+                selecting={selecting}
+                now={now}
+                onSelect={onSelect}
+                onCheck={onCheck}
+                onDragStart={startDrag}
+                onPin={onPin}
+                onArchive={onArchive}
+                onTrash={onTrash}
+                onSnooze={onSnooze}
+              />
             </div>
           );
         })}
       </div>
+      {menuState && openMenuItems ? <AnchoredMenu x={menuState.x} y={menuState.y} items={openMenuItems} onClose={closeMenu} /> : null}
       <ListFooter />
       {/* Room for the floating Ask field, so it never covers the last rows. */}
       <div className={styles.clearance} aria-hidden />

@@ -97,50 +97,78 @@ export const TRACKER_RULES: readonly TrackerRule[] = [
   { host: "polymail.io", path: /\/(open|track|v2\/track)/i },
 ];
 
+/** Host-suffix index for O(labels) tracker lookup instead of scanning all TRACKER_RULES per image. */
+const RULES_BY_HOST: Record<string, TrackerRule[]> = Object.create(null) as Record<string, TrackerRule[]>;
+for (const rule of TRACKER_RULES) {
+  const key = rule.host.toLowerCase();
+  (RULES_BY_HOST[key] ??= []).push(rule);
+}
+
 /** Image URL paths that look like an open pixel on any host. Used only for tiny or hidden images. */
 const GENERIC_PIXEL_PATH = /(?:^|[/._-])(?:open(?:ed)?|track(?:ing)?|pixel|beacon|trk|wf\/open|e\/o|o\.gif)(?:[/._?-]|$)/i;
 
-export function hostOf(url: string): string | null {
+export function parseHttpUrl(url: string): URL | null {
   try {
-    const normalized = url.startsWith("//") ? `https:${url}` : url;
-    return new URL(normalized).hostname.toLowerCase();
+    return new URL(url.startsWith("//") ? `https:${url}` : url);
   } catch {
     return null;
   }
+}
+
+export function hostOf(url: string): string | null {
+  const u = parseHttpUrl(url);
+  return u ? u.hostname.toLowerCase() : null;
 }
 
 export function hostMatches(host: string, rule: string): boolean {
   return host === rule || host.endsWith(`.${rule}`);
 }
 
+export function normalizeReceiptsHost(receiptsHost: string | undefined): string | null {
+  if (!receiptsHost) return null;
+  return hostOf(receiptsHost.includes("://") ? receiptsHost : `https://${receiptsHost}`);
+}
+
 /** True when the URL points at the user's own receipts service (their pixel on mail they sent). */
 export function isReceiptsUrl(url: string, receiptsHost: string | undefined): boolean {
-  if (!receiptsHost) return false;
+  const wanted = normalizeReceiptsHost(receiptsHost);
+  if (!wanted) return false;
   const host = hostOf(url);
-  const wanted = hostOf(receiptsHost.includes("://") ? receiptsHost : `https://${receiptsHost}`);
-  return Boolean(host && wanted && hostMatches(host, wanted));
+  return Boolean(host && hostMatches(host, wanted));
+}
+
+/** Checks tracker rules against an already-parsed URL (avoids repeated `new URL()` allocations). */
+export function matchesTrackerUrl(u: URL): boolean {
+  const host = u.hostname.toLowerCase();
+  if (!host) return false;
+  const path = u.pathname + u.search;
+  let suffix = host;
+  for (;;) {
+    const rules = RULES_BY_HOST[suffix];
+    if (rules) {
+      for (const r of rules) {
+        if (!r.path || r.path.test(path)) return true;
+      }
+    }
+    const dot = suffix.indexOf(".");
+    if (dot < 0) return false;
+    suffix = suffix.slice(dot + 1);
+  }
 }
 
 /** Known tracker host and path rules only (no size heuristics). */
 export function matchesTrackerRule(url: string): boolean {
-  const host = hostOf(url);
-  if (!host) return false;
-  let path = "";
-  try {
-    const u = new URL(url.startsWith("//") ? `https:${url}` : url);
-    path = u.pathname + u.search;
-  } catch {
-    return false;
-  }
-  return TRACKER_RULES.some((r) => hostMatches(host, r.host) && (!r.path || r.path.test(path)));
+  const u = parseHttpUrl(url);
+  return u ? matchesTrackerUrl(u) : false;
+}
+
+/** Generic open-pixel heuristic for a tiny or hidden image using an already-parsed URL. */
+export function looksLikePixelUrlParsed(u: URL): boolean {
+  return GENERIC_PIXEL_PATH.test(u.pathname);
 }
 
 /** Generic open-pixel heuristic for a tiny or hidden image. */
 export function looksLikePixelUrl(url: string): boolean {
-  try {
-    const u = new URL(url.startsWith("//") ? `https:${url}` : url);
-    return GENERIC_PIXEL_PATH.test(u.pathname);
-  } catch {
-    return false;
-  }
+  const u = parseHttpUrl(url);
+  return u ? GENERIC_PIXEL_PATH.test(u.pathname) : false;
 }

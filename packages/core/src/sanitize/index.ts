@@ -1,8 +1,8 @@
 import sanitizeHtml from "sanitize-html";
 import { cleanCss } from "./css";
 import { htmlToText, snippetFrom } from "./htmlToText";
-import { isSafeImageUrl } from "./safeImage";
-import { hostOf, isReceiptsUrl, looksLikePixelUrl, matchesTrackerRule } from "./trackers";
+import { createSafeImageMatcher, isSafeImageUrl } from "./safeImage";
+import { hostMatches, looksLikePixelUrlParsed, matchesTrackerUrl, normalizeReceiptsHost, parseHttpUrl } from "./trackers";
 
 export { htmlToText, snippetFrom };
 export { TRACKER_RULES, matchesTrackerRule, isReceiptsUrl } from "./trackers";
@@ -55,15 +55,24 @@ const TABLE_ATTRS = ["cellpadding", "cellspacing", "colspan", "rowspan", "backgr
 
 const DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon)[;,]/i;
 const SAFE_HREF = /^(?:https?:|mailto:|tel:|#)/i;
+const PARSE_SIZE_RE = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i;
+const STYLE_WIDTH_RE = /(?:^|[;\s])width\s*:\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*(?:!important)?\s*(?:;|$)/i;
+const STYLE_HEIGHT_RE = /(?:^|[;\s])height\s*:\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*(?:!important)?\s*(?:;|$)/i;
+const HIDDEN_STYLE_RE = /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)|max-height\s*:\s*0|font-size\s*:\s*0/;
+const REMOTE_URL_RE = /^(?:https?:)?\/\//i;
+const TO_HTTPS_RE = /^(?:http:)?\/\//i;
+const CID_URL_RE = /^cid:/i;
+const DATA_URL_RE = /^data:/i;
+const STYLE_BLOCK_RE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi;
 
 function parseSize(v: string | undefined): number | null {
   if (!v) return null;
-  const m = /^\s*(\d+(?:\.\d+)?)\s*(px)?\s*$/i.exec(v);
+  const m = PARSE_SIZE_RE.exec(v);
   return m ? Number(m[1]) : null;
 }
 
 function styleSize(style: string, prop: "width" | "height"): number | null {
-  const m = new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*(\\d+(?:\\.\\d+)?)\\s*(?:px)?\\s*(?:!important)?\\s*(?:;|$)`, "i").exec(style);
+  const m = (prop === "width" ? STYLE_WIDTH_RE : STYLE_HEIGHT_RE).exec(style);
   return m ? Number(m[1]) : null;
 }
 
@@ -72,16 +81,7 @@ function isTinyOrHidden(attribs: Record<string, string>): boolean {
   const w = parseSize(attribs["width"]) ?? styleSize(style, "width");
   const h = parseSize(attribs["height"]) ?? styleSize(style, "height");
   if ((w !== null && w <= 1) || (h !== null && h <= 1)) return true;
-  return /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|$)|max-height\s*:\s*0|font-size\s*:\s*0/.test(style);
-}
-
-function isRemote(src: string): boolean {
-  return /^(?:https?:)?\/\//i.test(src.trim());
-}
-
-/** The readers load remote images over https only (desktop CSP, iOS App Transport Security), so http:// and // are upgraded. */
-function toHttps(url: string): string {
-  return url.replace(/^(?:http:)?\/\//i, "https://");
+  return HIDDEN_STYLE_RE.test(style);
 }
 
 /**
@@ -99,6 +99,8 @@ export function sanitizeForDisplay(html: string, opts: SanitizeOptions): Sanitiz
   let hasRemoteImages = false;
   let blockedImages = false;
   const blockTrackers = opts.blockTrackers !== false;
+  const receiptsHost = normalizeReceiptsHost(opts.receiptsHost);
+  const safeImageCheck = opts.safeImages ? createSafeImageMatcher(opts.safeImages.recipients) : null;
 
   const cssFor = (css: string): string => {
     const r = cleanCss(css, { allowRemote: opts.allowRemoteImages });
@@ -117,22 +119,25 @@ export function sanitizeForDisplay(html: string, opts: SanitizeOptions): Sanitiz
     delete out["srcset"];
     delete out["background"];
     if (!src) return drop();
-    if (/^cid:/i.test(src)) {
+    if (CID_URL_RE.test(src)) {
       const resolved = opts.cidResolver?.(src.slice(4).replace(/^<|>$/g, "")) ?? null;
       if (resolved) return { tagName, attribs: { ...out, src: resolved } };
       return placeholder();
     }
-    if (/^data:/i.test(src)) return DATA_IMAGE.test(src) ? { tagName, attribs: out } : drop();
-    if (!isRemote(src)) return drop();
-    const full = toHttps(src);
-    if (isReceiptsUrl(full, opts.receiptsHost)) return drop();
-    if (blockTrackers && (matchesTrackerRule(full) || (isTinyOrHidden(out) && looksLikePixelUrl(full)))) {
+    if (DATA_URL_RE.test(src)) return DATA_IMAGE.test(src) ? { tagName, attribs: out } : drop();
+    if (!REMOTE_URL_RE.test(src)) return drop();
+    const full = src.replace(TO_HTTPS_RE, "https://");
+    const parsed = parseHttpUrl(full);
+    const host = parsed?.hostname.toLowerCase() ?? "";
+    if (!parsed || !host) return drop();
+    if (receiptsHost && hostMatches(host, receiptsHost)) return drop();
+    const tiny = isTinyOrHidden(out);
+    if (blockTrackers && (matchesTrackerUrl(parsed) || (tiny && looksLikePixelUrlParsed(parsed)))) {
       hasTrackers = true;
       return drop();
     }
-    if (!hostOf(full)) return drop();
     hasRemoteImages = true;
-    const safe = opts.safeImages && !isTinyOrHidden(out) && isSafeImageUrl(full, opts.safeImages.recipients);
+    const safe = safeImageCheck !== null && !tiny && safeImageCheck(full, parsed);
     if (!opts.allowRemoteImages && !safe) {
       blockedImages = true;
       return placeholder();
@@ -145,11 +150,16 @@ export function sanitizeForDisplay(html: string, opts: SanitizeOptions): Sanitiz
     if (out["style"] !== undefined) out["style"] = cssFor(out["style"]);
     if (out["background"] !== undefined) {
       const bg = out["background"].trim();
-      if (isRemote(bg)) {
+      if (REMOTE_URL_RE.test(bg)) {
         hasRemoteImages = true;
         if (!opts.allowRemoteImages) blockedImages = true;
-        if (!opts.allowRemoteImages || isReceiptsUrl(bg, opts.receiptsHost) || (blockTrackers && matchesTrackerRule(bg))) delete out["background"];
-        else out["background"] = toHttps(bg);
+        const parsedBg = parseHttpUrl(bg);
+        const bgHost = parsedBg?.hostname.toLowerCase() ?? "";
+        const dropBg = !opts.allowRemoteImages
+          || (receiptsHost !== null && Boolean(bgHost) && hostMatches(bgHost, receiptsHost))
+          || (blockTrackers && parsedBg !== null && matchesTrackerUrl(parsedBg));
+        if (dropBg) delete out["background"];
+        else out["background"] = bg.replace(TO_HTTPS_RE, "https://");
       } else delete out["background"];
     }
     return { tagName, attribs: out };
@@ -196,6 +206,6 @@ export function sanitizeForDisplay(html: string, opts: SanitizeOptions): Sanitiz
 
   // sanitize-html passes <style> text through untouched, so the blocks are cleaned here. The input is already
   // sanitized markup, where a style block ends at the first closing tag, so the match cannot span other elements.
-  const withCleanStyles = clean.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, open: string, css: string, close: string) => `${open}${cssFor(css)}${close}`);
+  const withCleanStyles = clean.replace(STYLE_BLOCK_RE, (_m, open: string, css: string, close: string) => `${open}${cssFor(css)}${close}`);
   return { html: withCleanStyles, hasTrackers, hasRemoteImages, blockedImages };
 }

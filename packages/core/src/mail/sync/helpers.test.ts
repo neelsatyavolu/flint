@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { attachmentPath, readCached, safeFilename, writeCached } from "./attachments";
 import { decodeTextPart } from "./body";
 import { hasRealAttachments, walkStructure } from "./bodystructure";
+import { compressUidRanges } from "./folderSync";
 import { classifyMailboxes, gmailLabelPaths } from "./folders";
 import { parseHeaders, parseReferences } from "./headers";
 import { flagsOf, toIngestMessage } from "./mapping";
@@ -74,6 +75,64 @@ describe("decodeTextPart", () => {
 
   it("copes with a missing charset", async () => {
     expect(await decodeTextPart(Buffer.from("plain"), { part: "1", type: "text/plain", charset: null, encoding: "7bit" })).toBe("plain");
+  });
+
+  it("handles quoted-printable soft line breaks, windows-1252, and CRLF base64 in the fast path", async () => {
+    const qp = await decodeTextPart(
+      Buffer.from("hello =\r\nworld =E2=80=94 ok=\n!"),
+      { part: "1", type: "text/plain", charset: "utf-8", encoding: "quoted-printable" },
+    );
+    expect(qp).toBe("hello world — ok!");
+
+    const win1252 = await decodeTextPart(
+      Buffer.from("=93smart=94 =80"),
+      { part: "1", type: "text/plain", charset: "windows-1252", encoding: "quoted-printable" },
+    );
+    expect(win1252).toBe("\u201csmart\u201d \u20ac");
+
+    const b64Raw = Buffer.from("Line 1\r\nLine 2").toString("base64").replace(/(.{4})/g, "$1\r\n");
+    const b64 = await decodeTextPart(Buffer.from(b64Raw), { part: "1", type: "text/plain", charset: "utf-8", encoding: "base64" });
+    expect(b64).toBe("Line 1\nLine 2");
+  });
+
+  it("handles multi-byte UTF-8 split across QP soft line breaks, concatenated base64, format=flowed, and non-UTF8 charsets", async () => {
+    // Multi-byte UTF-8 em-dash (E2 80 94) and emoji (F0 9F 98 80) split across soft line breaks
+    const splitUtf8 = await decodeTextPart(
+      Buffer.from("em=E2=80=\r\n=94dash emoji=F0=9F=\r\n=98=80!"),
+      { part: "1", type: "text/plain", charset: "utf-8", encoding: "quoted-printable" },
+    );
+    expect(splitUtf8).toBe("em—dash emoji😀!");
+
+    // Concatenated base64 blocks (e.g. mailing-list footer appended after '=' padding) fall back to mailparser
+    const concatB64 = Buffer.from(`${Buffer.from("Hello").toString("base64")}\r\n${Buffer.from(" World").toString("base64")}`);
+    expect(await decodeTextPart(concatB64, { part: "1", type: "text/plain", charset: "utf-8", encoding: "base64" })).toBe("Hello World");
+
+    // Unpadded base64 HTML
+    const unpadded = Buffer.from(Buffer.from("<p>café</p>").toString("base64").replace(/=+$/, ""));
+    expect(await decodeTextPart(unpadded, { part: "1", type: "text/html", charset: "utf-8", encoding: "base64" })).toBe("<p>café</p>");
+
+    // Missing charset with raw latin1/windows-1252 bytes recovers cleanly instead of emitting replacement chars
+    expect(await decodeTextPart(Buffer.from([0x63, 0x61, 0x66, 0xe9]), { part: "1", type: "text/plain", charset: null, encoding: "8bit" })).toBe("café");
+    // Missing charset with valid UTF-8 bytes preserves UTF-8
+    expect(await decodeTextPart(Buffer.from("café 🚀", "utf8"), { part: "1", type: "text/plain", charset: null, encoding: "8bit" })).toBe("café 🚀");
+
+    // Non-UTF8 / non-Latin1 charsets fall back to mailparser accurately
+    expect(await decodeTextPart(Buffer.from([0x1b, 0x24, 0x42, 0x24, 0x22, 0x1b, 0x28, 0x42]), { part: "1", type: "text/plain", charset: "iso-2022-jp", encoding: "7bit" })).toBe("あ");
+    expect(await decodeTextPart(Buffer.from([0xf0, 0xd2, 0xc9, 0xd7, 0xc5, 0xd4]), { part: "1", type: "text/plain", charset: "koi8-r", encoding: "8bit" })).toBe("Привет");
+
+    // format=flowed (Apple Mail / Thunderbird / Proton Bridge) unwraps soft-wrapped lines
+    const flowedStructure = walkStructure(node("text/plain", { parameters: { charset: "utf-8", format: "flowed" }, encoding: "7bit" }));
+    expect(flowedStructure.text[0]).toMatchObject({ format: "flowed" });
+    expect(await decodeTextPart(Buffer.from("hello \r\nworld\r\n\r\nnext\r\n"), flowedStructure.text[0]!)).toBe("hello world\n\nnext");
+  });
+});
+
+describe("compressUidRanges", () => {
+  it("compresses contiguous runs, sorts unsorted input, and deduplicates", () => {
+    expect(compressUidRanges([])).toBe("");
+    expect(compressUidRanges([42])).toBe("42");
+    expect(compressUidRanges([1, 2, 3, 5, 7, 8, 9, 10])).toBe("1:3,5,7:10");
+    expect(compressUidRanges([10, 3, 1, 2, 2, 3, 8, 7])).toBe("1:3,7:8,10");
   });
 });
 

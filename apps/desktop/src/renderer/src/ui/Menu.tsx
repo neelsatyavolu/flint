@@ -1,4 +1,4 @@
-import { cloneElement, useRef, useState, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { cloneElement, useLayoutEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import {
   FloatingFocusManager, FloatingPortal, autoUpdate, flip, offset, shift, size, useClick, useDismiss, useFloating,
   useInteractions, useListNavigation, useMergeRefs, useRole, useTypeahead, type Placement, type UseFloatingReturn,
@@ -87,7 +87,13 @@ function MenuPopup({ items, floating, context, getFloatingProps, getItemProps, l
   );
 }
 
-function useMenuFloating(items: MenuItem[], open: boolean, setOpen: (o: boolean) => void, placement: Placement, extra: Parameters<typeof useInteractions>[0] = []) {
+function useMenuFloating(
+  items: MenuItem[],
+  open: boolean,
+  setOpen: (o: boolean) => void,
+  placement: Placement,
+  extra: Parameters<typeof useInteractions>[0] = [],
+) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const listRef = useRef<(HTMLElement | null)[]>([]);
   const labelsRef = useRef<(string | null)[]>([]);
@@ -149,32 +155,39 @@ export function Menu({ items, trigger, placement = "bottom-start" }: MenuProps) 
   );
 }
 
-/** Right-click menu over `children`. */
+/** Controlled context menu positioned at viewport coordinates (x, y). Only mounts Floating UI while open. */
+export function AnchoredMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+  const m = useMenuFloating(items, true, (next) => { if (!next) onClose(); }, "bottom-start");
+  useLayoutEffect(() => {
+    m.floating.refs.setPositionReference({
+      getBoundingClientRect: () => ({ x, y, width: 0, height: 0, top: y, right: x, bottom: y, left: x }),
+    });
+  }, [m.floating.refs, x, y]);
+  return (
+    <MenuPopup
+      items={items}
+      floating={m.floating}
+      context={m.floating.context}
+      activeIndex={m.activeIndex}
+      getFloatingProps={m.getFloatingProps}
+      getItemProps={m.getItemProps}
+      listRef={m.listRef}
+      close={onClose}
+    />
+  );
+}
+
+/** Right-click menu over `children`. Defers mounting Floating UI until opened. */
 export function ContextMenu({ items, children, className }: { items: MenuItem[]; children: ReactNode; className?: string }) {
-  const [open, setOpen] = useState(false);
-  const m = useMenuFloating(items, open, setOpen, "bottom-start");
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
-    m.floating.refs.setPositionReference({
-      getBoundingClientRect: () => ({ x: e.clientX, y: e.clientY, width: 0, height: 0, top: e.clientY, right: e.clientX, bottom: e.clientY, left: e.clientX }),
-    });
-    setOpen(true);
+    setPos({ x: e.clientX, y: e.clientY });
   };
   return (
     <div className={className} onContextMenu={onContextMenu}>
       {children}
-      {open ? (
-        <MenuPopup
-          items={items}
-          floating={m.floating}
-          context={m.floating.context}
-          activeIndex={m.activeIndex}
-          getFloatingProps={m.getFloatingProps}
-          getItemProps={m.getItemProps}
-          listRef={m.listRef}
-          close={() => setOpen(false)}
-        />
-      ) : null}
+      {pos ? <AnchoredMenu x={pos.x} y={pos.y} items={items} onClose={() => setPos(null)} /> : null}
     </div>
   );
 }

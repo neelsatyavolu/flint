@@ -4,11 +4,11 @@ import type { AccountsRepo } from "./accounts";
 import type { FoldersRepo } from "./folders";
 import type { MessagesRepo } from "./messages";
 import type { ProjectsRepo } from "./projects";
-import { recomputeThreads } from "./rollup";
+import { deleteMessages, recomputeThreads } from "./rollup";
 import { bool, chunks, Sql } from "./sql";
 import type { ActionResult, MoveTarget, ThreadSnapshot } from "./types";
 
-type MsgState = { id: number; thread_id: number; account_id: string; seen: number; flagged: number; draft: number; folder_id: number; uid: number; answered: number; category: string | null; category_source: string | null };
+type MsgState = { id: number; thread_id: number; account_id: string; date: number; seen: number; flagged: number; draft: number; folder_id: number; uid: number; answered: number; category: string | null; category_source: string | null };
 
 /** Local (optimistic) thread state changes. Each returns an undo snapshot and the locations of messages the mail engine must update on the server. */
 export class ThreadActionsRepo {
@@ -16,23 +16,40 @@ export class ThreadActionsRepo {
 
   /** Serializable copy of the thread state, message flags and folder membership. Pass to restoreSnapshot to undo. */
   snapshotThreads(threadIds: ThreadId[]): ThreadSnapshot {
+    return this.#snapshotWithMsgs(threadIds).snapshot;
+  }
+
+  #snapshotWithMsgs(threadIds: ThreadId[]): { snapshot: ThreadSnapshot; msgs: MsgState[]; members: Map<number, number[]> } {
     const threads: ThreadSnapshot["threads"] = [];
+    const allMsgs: MsgState[] = [];
+    const allMembers = new Map<number, number[]>();
     for (const part of chunks(threadIds)) {
       const marks = Sql.marks(part.length);
-      const rows = this.q.all<{ id: number; pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null; project_id: number | null }>(`SELECT id, pinned, muted, snoozed_until, resurfaced_at, project_id FROM threads WHERE id IN (${marks})`, ...part);
-      const msgs = this.q.all<MsgState>(`SELECT id, thread_id, account_id, seen, flagged, answered, draft, folder_id, uid, category, category_source FROM messages WHERE thread_id IN (${marks}) ORDER BY id`, ...part);
+      const rows = this.q.all<{ id: number; pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null; project_id: number | null }>(
+        `SELECT id, pinned, muted, snoozed_until, resurfaced_at, project_id FROM threads WHERE id IN (${marks})`, ...part,
+      );
+      const msgs = this.q.all<MsgState>(
+        `SELECT id, thread_id, account_id, date, seen, flagged, answered, draft, folder_id, uid, category, category_source FROM messages WHERE thread_id IN (${marks}) ORDER BY id`, ...part,
+      );
+      const byThread = new Map<number, MsgState[]>();
+      for (const m of msgs) {
+        allMsgs.push(m);
+        const list = byThread.get(m.thread_id);
+        if (list) list.push(m); else byThread.set(m.thread_id, [m]);
+      }
       const members = this.#members(msgs.map((m) => m.id));
+      for (const [k, v] of members) allMembers.set(k, v);
       for (const t of rows) {
         threads.push({
           id: t.id, pinned: bool(t.pinned), muted: bool(t.muted), snoozedUntil: t.snoozed_until, resurfacedAt: t.resurfaced_at, projectId: t.project_id,
-          messages: msgs.filter((m) => m.thread_id === t.id).map((m) => ({
+          messages: (byThread.get(t.id) ?? []).map((m) => ({
             id: m.id, folderId: m.folder_id, uid: m.uid, seen: bool(m.seen), flagged: bool(m.flagged), answered: bool(m.answered),
             memberFolderIds: members.get(m.id) ?? [], category: m.category, categorySource: m.category_source,
           })),
         });
       }
     }
-    return { version: 1, threads };
+    return { snapshot: { version: 1, threads }, msgs: allMsgs, members: allMembers };
   }
 
   /**
@@ -118,7 +135,7 @@ export class ThreadActionsRepo {
   wakeSnoozed(threadId: ThreadId, now: number): ActionResult {
     return this.#apply([threadId], (msgs) => {
       this.q.run("UPDATE threads SET snoozed_until = NULL, resurfaced_at = ? WHERE id = ?", now, threadId);
-      const latest = [...msgs].filter((m) => m.draft === 0).sort((a, b) => b.id - a.id)[0];
+      const latest = [...msgs].filter((m) => m.draft === 0).sort((a, b) => b.date - a.date || b.id - a.id)[0];
       if (!latest || latest.seen === 0) return [];
       this.#setColumn("seen", false, [latest.id]);
       return [latest.id];
@@ -136,13 +153,12 @@ export class ThreadActionsRepo {
    * Sent and draft messages stay where they are for archive, inbox and folder moves.
    */
   moveThreads(threadIds: ThreadId[], target: MoveTarget): ActionResult {
-    return this.#apply(threadIds, (msgs) => {
-      const members = this.#members(msgs.map((m) => m.id));
+    return this.#apply(threadIds, (msgs, members) => {
       const folderCache = new Map<string, number | null>();
       const lookup = (accountId: string, role: MailboxRole, create = false): number | null => {
         const key = `${accountId}:${role}`;
         if (!folderCache.has(key)) {
-          const f = create ? this.folders.ensureFolderByRole(accountId, role) : this.folders.getFolderByRole(accountId, role);
+          const f = create ? this.folders.ensureFolderMetaByRole(accountId, role) : this.folders.getFolderMetaByRole(accountId, role);
           folderCache.set(key, f?.id ?? null);
         }
         return folderCache.get(key) ?? null;
@@ -154,7 +170,7 @@ export class ThreadActionsRepo {
       };
       const roles = this.#roleMap();
       const providers = new Map(this.accounts.listAccounts().map((a) => [a.id, a.provider]));
-      const targetFolder = target.kind === "folder" ? this.folders.requireFolder(target.folderId) : null;
+      const targetFolder = target.kind === "folder" ? this.folders.requireFolderMeta(target.folderId) : null;
       if (target.kind === "inbox" && !target.keepProject) this.#assignProject(threadIds, null);
       if (targetFolder?.role === "inbox") this.#assignProject(msgs.filter((m) => m.account_id === targetFolder.accountId).map((m) => m.thread_id), null);
       const changed: MessageRowId[] = [];
@@ -194,10 +210,7 @@ export class ThreadActionsRepo {
   relocateMessage(messageRowId: MessageRowId, folderId: FolderId, uid: number): void {
     tx(this.q.db, () => {
       const clash = this.q.get<{ id: number }>("SELECT id FROM messages WHERE folder_id = ? AND uid = ? AND id <> ?", folderId, uid, messageRowId);
-      if (clash) {
-        this.q.run("DELETE FROM messages_fts WHERE rowid = ?", clash.id);
-        this.q.run("DELETE FROM messages WHERE id = ?", clash.id);
-      }
+      if (clash) deleteMessages(this.q, [clash.id]);
       this.q.run("UPDATE messages SET folder_id = ?, uid = ? WHERE id = ?", folderId, uid, messageRowId);
       this.q.run("INSERT OR IGNORE INTO message_folders (message_id, folder_id) VALUES (?,?)", messageRowId, folderId);
     });
@@ -209,15 +222,11 @@ export class ThreadActionsRepo {
     for (const part of chunks(threadIds)) this.q.run(`UPDATE threads SET project_id = ? WHERE id IN (${Sql.marks(part.length)})`, projectId, ...part);
   }
 
-  #apply(threadIds: ThreadId[], change: (msgs: MsgState[]) => MessageRowId[]): ActionResult {
+  #apply(threadIds: ThreadId[], change: (msgs: MsgState[], members: Map<number, number[]>) => MessageRowId[]): ActionResult {
     return tx(this.q.db, () => {
       const ids = [...new Set(threadIds)];
-      const snapshot = this.snapshotThreads(ids);
-      const msgs: MsgState[] = [];
-      for (const part of chunks(ids)) {
-        msgs.push(...this.q.all<MsgState>(`SELECT id, thread_id, account_id, seen, flagged, answered, draft, folder_id, uid, category, category_source FROM messages WHERE thread_id IN (${Sql.marks(part.length)}) ORDER BY date, id`, ...part));
-      }
-      const changed = change(msgs);
+      const { snapshot, msgs, members } = this.#snapshotWithMsgs(ids);
+      const changed = change(msgs, members);
       recomputeThreads(this.q, ids);
       return { snapshot, locations: this.messages.getMessageLocations(changed) };
     });
@@ -231,7 +240,8 @@ export class ThreadActionsRepo {
     const out = new Map<number, number[]>();
     for (const part of chunks(messageIds)) {
       for (const r of this.q.all<{ message_id: number; folder_id: number }>(`SELECT message_id, folder_id FROM message_folders WHERE message_id IN (${Sql.marks(part.length)}) ORDER BY folder_id`, ...part)) {
-        out.set(r.message_id, [...(out.get(r.message_id) ?? []), r.folder_id]);
+        const list = out.get(r.message_id);
+        if (list) list.push(r.folder_id); else out.set(r.message_id, [r.folder_id]);
       }
     }
     return out;

@@ -8,7 +8,7 @@ import { hasOlderOnServer } from "./historyFolders";
 import { allowImages } from "./imagePolicy";
 import { badgeFor } from "./codes";
 import { chipsForThreads, ensureInvitesFor, withInvite } from "./invites-read";
-import { toMessageView, viewEnv } from "./messageView";
+import { clearSanitizeCache, toMessageView, viewEnv } from "./messageView";
 
 const log = logger("service.reading");
 
@@ -141,6 +141,7 @@ export function readingApi(ctx: ServiceContext): ReadingApi {
       const row = store.getMessage(messageId);
       if (!row) throw new FlintError("not_found", "That message no longer exists.");
       allowImages(store, messageId, row.from, always);
+      clearSanitizeCache(always ? undefined : messageId);
       ctx.emit({ type: "mail_changed", accountId: row.accountId, threadIds: [row.threadId] });
       return messageView(messageId);
     },

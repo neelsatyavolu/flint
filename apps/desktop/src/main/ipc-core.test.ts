@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { FlintError } from "@flint/core/types";
-import { dispatchCall, extensionFolder, isSafeExternalUrl, isTrustedFrameUrl, parseCall, serializeError } from "./ipc-core";
+import { createEventCoalescer, dispatchCall, extensionFolder, isSafeExternalUrl, isTrustedFrameUrl, parseCall, serializeError } from "./ipc-core";
 
 describe("parseCall", () => {
   it("accepts a known method with an args array", () => {
@@ -75,5 +75,39 @@ describe("extensionFolder", () => {
     expect(extensionFolder("/r/browser-extension", "firefox")).toBe("/r/browser-extension/firefox");
     expect(extensionFolder("/r/browser-extension", "../../etc")).toBeNull();
     expect(extensionFolder(null, "chromium")).toBeNull();
+  });
+});
+
+describe("createEventCoalescer", () => {
+  it("coalesces mail_changed and sync per account while forwarding other events immediately", () => {
+    vi.useFakeTimers();
+    const emitted: unknown[] = [];
+    const c = createEventCoalescer((e) => emitted.push(e), 60);
+
+    c.push({ type: "toast", level: "info", message: "now" });
+    expect(emitted).toHaveLength(1);
+
+    c.push({ type: "mail_changed", accountId: "a1", threadIds: [1, 2] });
+    c.push({ type: "mail_changed", accountId: "a1", threadIds: [2, 3] });
+    c.push({ type: "mail_changed", accountId: "a2", threadIds: [9] });
+    c.push({ type: "mail_changed", accountId: "a2", threadIds: [] });
+    c.push({ type: "mail_changed", accountId: "a2", threadIds: [10] });
+    c.push({ type: "sync", status: { accountId: "a1", state: "syncing", progress: { done: 1, total: 10 } } });
+    c.push({ type: "sync", status: { accountId: "a1", state: "idle" } });
+
+    expect(emitted).toHaveLength(1);
+    vi.advanceTimersByTime(60);
+    expect(emitted).toEqual([
+      { type: "toast", level: "info", message: "now" },
+      { type: "sync", status: { accountId: "a1", state: "idle" } },
+      { type: "mail_changed", accountId: "a1", threadIds: [1, 2, 3] },
+      { type: "mail_changed", accountId: "a2", threadIds: [] },
+    ]);
+
+    c.push({ type: "mail_changed", accountId: "a1", threadIds: [5] });
+    c.dispose();
+    vi.advanceTimersByTime(100);
+    expect(emitted).toHaveLength(4);
+    vi.useRealTimers();
   });
 });

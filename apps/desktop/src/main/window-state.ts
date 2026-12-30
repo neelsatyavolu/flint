@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
 
@@ -41,40 +42,86 @@ export function loadWindowState(file: string, workAreas: readonly Rect[]): Windo
   return rest;
 }
 
+let asyncWriteSeq = 0;
+
 export function saveWindowState(file: string, state: WindowState): void {
   mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${process.pid}.sync.tmp`;
   writeFileSync(tmp, JSON.stringify(state), "utf8");
   renameSync(tmp, file);
+}
+
+async function saveWindowStateAsync(file: string, state: WindowState, shouldCommit: () => boolean): Promise<void> {
+  if (!shouldCommit()) return;
+  await mkdir(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${++asyncWriteSeq}.tmp`;
+  try {
+    await writeFile(tmp, JSON.stringify(state), "utf8");
+    if (!shouldCommit()) {
+      await rm(tmp, { force: true }).catch(() => undefined);
+      return;
+    }
+    await rename(tmp, file);
+  } catch (err) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw err;
+  }
 }
 
 export type TrackableWindow = {
   getNormalBounds(): Rect;
   isMaximized(): boolean;
   isDestroyed(): boolean;
-  on(event: "resize" | "move" | "close" | "maximize" | "unmaximize", cb: () => void): unknown;
+  on(event: "resize" | "move" | "close" | "closed" | "maximize" | "unmaximize", cb: () => void): unknown;
 };
 
-/** Persists bounds on resize, move and close (debounced; close flushes). */
+/** Persists bounds on resize, move and close (debounced async writes; sync flush on close). */
 export function trackWindowState(win: TrackableWindow, file: string, debounceMs = 400): void {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const save = (): void => {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    if (win.isDestroyed()) return;
+  let writeChain = Promise.resolve();
+  let closed = false;
+
+  const snapshot = (): WindowState | null => {
+    if (win.isDestroyed()) return null;
     const b = win.getNormalBounds();
-    saveWindowState(file, {
+    return {
       x: Math.round(b.x),
       y: Math.round(b.y),
       width: Math.max(MIN_WIDTH, Math.round(b.width)),
       height: Math.max(MIN_HEIGHT, Math.round(b.height)),
       maximized: win.isMaximized(),
-    });
+    };
   };
+
+  let saveGen = 0;
+
+  const saveAsync = (): void => {
+    clearTimeout(timer ?? undefined);
+    timer = null;
+    const state = snapshot();
+    if (!state || closed) return;
+    const gen = ++saveGen;
+    writeChain = writeChain.then(() => saveWindowStateAsync(file, state, () => !closed && gen === saveGen)).catch(() => undefined);
+  };
+
+  const saveSync = (): void => {
+    closed = true;
+    clearTimeout(timer ?? undefined);
+    timer = null;
+    const state = snapshot();
+    if (!state) return;
+    saveWindowState(file, state);
+  };
+
   const schedule = (): void => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(save, debounceMs);
+    clearTimeout(timer ?? undefined);
+    timer = setTimeout(saveAsync, debounceMs);
   };
   for (const ev of ["resize", "move", "maximize", "unmaximize"] as const) win.on(ev, schedule);
-  win.on("close", save);
+  win.on("close", saveSync);
+  win.on("closed", () => {
+    closed = true;
+    clearTimeout(timer ?? undefined);
+    timer = null;
+  });
 }

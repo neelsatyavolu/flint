@@ -15,7 +15,7 @@ import { APP_ORIGIN, APP_URL, registerAppScheme, serveRenderer } from "./app-pro
 import { serveAttachments } from "./attachment-protocol";
 import type { AutofillManager } from "./autofill/manager";
 import { createDesktopAutofill } from "./autofill/wire";
-import { badgeCount, createBadgeUpdater } from "./badge";
+import { badgeCount, createBadgeUpdater, type BadgeUpdater } from "./badge";
 import { forwardEvents, registerIpc } from "./ipc";
 import { installMenu } from "./menu";
 import { parseMailto } from "./mailto";
@@ -56,8 +56,13 @@ function bundledExtensionDir(): string {
     ? join(process.resourcesPath, "browser-extension")
     : fileURLToPath(new URL("../../../browser-extension/dist", import.meta.url));
 }
-let service: FlintService | null = null;
+type SuspendableService = FlintService & { suspend?: () => void };
+let service: SuspendableService | null = null;
 let autofill: AutofillManager | null = null;
+let badge: BadgeUpdater | null = null;
+let updates: UpdateController | null = null;
+let resumeTimer: ReturnType<typeof setTimeout> | null = null;
+let wakeUpdateTimer: ReturnType<typeof setTimeout> | null = null;
 let rendererReady = false;
 let quitting = false;
 const pendingMenu: { action: string; arg?: string }[] = [];
@@ -65,6 +70,16 @@ const pendingMenu: { action: string; arg?: string }[] = [];
 const pendingLinks: string[] = [];
 /** Opens the window again if it was closed (macOS keeps running). Set once the service is up. */
 let ensureWindow: (() => void) | null = null;
+
+const RESUME_DEBOUNCE_MS = 2_500;
+const RESUME_UPDATE_DELAY_MS = 15_000;
+
+function clearPowerTimers(): void {
+  clearTimeout(resumeTimer ?? undefined);
+  resumeTimer = null;
+  clearTimeout(wakeUpdateTimer ?? undefined);
+  wakeUpdateTimer = null;
+}
 
 function sendToRenderer(channel: string, ...args: unknown[]): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, ...args);
@@ -156,10 +171,18 @@ function registerFlintScheme(): void {
 function openWindow(dataDir: string): void {
   rendererReady = false;
   mainWindow = createMainWindow({ appUrl, appOrigin, stateFile: join(dataDir, "window.json") });
+  mainWindow.webContents.on("render-process-gone", () => {
+    rendererReady = false;
+  });
+  mainWindow.webContents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) rendererReady = false;
+  });
   mainWindow.webContents.on("did-finish-load", () => {
     rendererReady = true;
     for (const m of pendingMenu.splice(0)) sendToRenderer(CHANNELS.menu, m.action, m.arg);
-    for (const url of pendingLinks.splice(0)) openFlintLink(url);
+    if (service) {
+      for (const url of pendingLinks.splice(0)) openFlintLink(url);
+    }
   });
   mainWindow.on("closed", () => {
     mainWindow = null;
@@ -187,12 +210,21 @@ async function main(): Promise<void> {
   secureSession(session.defaultSession, { appOrigin, dev: isDev, filter });
   if (!devUrl) serveRenderer(fileURLToPath(new URL("../renderer", import.meta.url)));
 
+  let resolveServiceReady!: (s: FlintService) => void;
+  let rejectServiceReady!: (err: Error) => void;
+  const serviceReady = new Promise<FlintService>((resolve, reject) => {
+    resolveServiceReady = resolve;
+    rejectServiceReady = reject;
+  });
+  // Prevent unhandledRejection if startup fails before any renderer IPC awaits serviceReady.
+  serviceReady.catch(() => undefined);
+
   serveAttachments(() => service, dataDir);
-  registerIpc({ getWindow: () => mainWindow, getService: () => service, appOrigin, pairing: { dataDir, secrets: platform.secrets } });
+  registerIpc({ getWindow: () => mainWindow, getService: () => service, serviceReady, appOrigin, pairing: { dataDir, secrets: platform.secrets } });
   // Packaged builds update themselves from GitHub Releases (app-update.yml is written by electron-builder).
   // settings.updates.mode is applied below once the service has loaded the settings.
   let updateMode: UpdateMode = "ask";
-  const updates: UpdateController | null = app.isPackaged
+  updates = app.isPackaged
     ? createUpdateController({
         updater: electronUpdater.autoUpdater,
         currentVersion: app.getVersion(),
@@ -208,6 +240,9 @@ async function main(): Promise<void> {
         // Stop the service first so the before-quit handler doesn't hold up the installer's quit and relaunch.
         beforeInstall: async () => {
           quitting = true;
+          clearPowerTimers();
+          badge?.dispose();
+          updates?.stop();
           await flushDrafts();
           await autofill?.stop();
           await service?.stop().catch((err: unknown) => logger("main").error("service stop failed", { message: String(err) }));
@@ -219,7 +254,17 @@ async function main(): Promise<void> {
         },
       })
     : null;
-  installMenu({ isMac, isDev, send: sendMenu, ...(updates ? { checkForUpdates: () => updates.check(true) } : {}) });
+  installMenu({ isMac, isDev, send: sendMenu, ...(updates ? { checkForUpdates: () => updates?.check(true) } : {}) });
+
+  // Open the window immediately so renderer HTML/JS/CSS load in parallel with mail-engine startup.
+  const launchLink = process.argv.find(isFlintLink);
+  if (launchLink) pendingLinks.push(launchLink);
+  ensureWindow = () => { if (!mainWindow) openWindow(dataDir); };
+  openWindow(dataDir);
+  app.on("activate", () => {
+    if (!mainWindow) openWindow(dataDir);
+    else focusWindow(mainWindow);
+  });
 
   autofill = createDesktopAutofill();
   const result = await bootstrapService({
@@ -229,6 +274,7 @@ async function main(): Promise<void> {
     options: { cliPath: bundledCliPath(), extensionDir: bundledExtensionDir(), autofill, ...(BUILT_IN_GOOGLE.clientId ? { googleClient: BUILT_IN_GOOGLE } : {}) },
   });
   if (!result.ok) {
+    rejectServiceReady(new Error(result.message));
     dialog.showErrorBox("Flint can't start", `The mail engine failed to load.\n\n${result.message}`);
     quitting = true;
     app.exit(1);
@@ -236,20 +282,10 @@ async function main(): Promise<void> {
   }
   service = result.service;
   autofill.attach(service);
-  if (result.mock) log.warn("running with the mock service");
-  else {
-    await applyDefaultReceiptsEndpoint(service, dataDir);
-    // Keep an installed flint skill in step with this version's command.
-    try {
-      const changed = refreshSkill(homedir(), app.getVersion());
-      if (changed) log.info("refreshed the flint agent skill", { changed });
-    } catch (err) {
-      log.warn("could not refresh the flint agent skill", { message: String(err) });
-    }
-  }
 
-  let badgeMode: Settings["notifications"]["badge"] = (await service.getSettings()).notifications.badge;
-  const badge = createBadgeUpdater({
+  const initialSettings = await service.getSettings();
+  let badgeMode: Settings["notifications"]["badge"] = initialSettings.notifications.badge;
+  badge = createBadgeUpdater({
     getUnread: async () => badgeCount(badgeMode, service!),
     setBadge: (n) => app.setBadgeCount(n),
   });
@@ -260,35 +296,58 @@ async function main(): Promise<void> {
     filter.update({ receiptsHost: receiptsHostFromEndpoint(s.receipts.endpoint), blockTrackers: s.inbox.blockTrackers });
     nativeTheme.themeSource = s.appearance.theme;
   };
-  applySettings(await service.getSettings());
+  applySettings(initialSettings);
 
   service.subscribe((e) => {
     if (e.type === "settings") {
       applySettings(e.settings);
       if (e.settings.notifications.badge !== badgeMode) {
         badgeMode = e.settings.notifications.badge;
-        badge.request();
+        badge?.request();
       }
     }
-    if (e.type === "mail_changed" || e.type === "sync") badge.request();
+    if (e.type === "mail_changed") badge?.request();
   });
   forwardEvents(service, () => mainWindow);
+  resolveServiceReady(service);
+  if (rendererReady) {
+    for (const url of pendingLinks.splice(0)) openFlintLink(url);
+  }
   badge.request();
-
-  const launchLink = process.argv.find(isFlintLink);
-  if (launchLink) pendingLinks.push(launchLink);
-  ensureWindow = () => { if (!mainWindow) openWindow(dataDir); };
-  openWindow(dataDir);
   updates?.start();
-  // Connections die while the Mac sleeps; reconnect on wake instead of waiting out a backoff grown while offline.
-  powerMonitor.on("resume", () => {
-    service?.resume();
-    // A Mac that slept through the hourly check looks again on wake.
-    updates?.check(false);
+
+  if (result.mock) {
+    log.warn("running with the mock service");
+  } else {
+    void applyDefaultReceiptsEndpoint(service, dataDir).catch((err: unknown) =>
+      log.warn("could not apply default receipts endpoint", { message: String(err) }),
+    );
+    // Keep an installed flint skill in step with this version's command without blocking startup.
+    setImmediate(() => {
+      try {
+        const changed = refreshSkill(homedir(), app.getVersion());
+        if (changed) log.info("refreshed the flint agent skill", { changed });
+      } catch (err) {
+        log.warn("could not refresh the flint agent skill", { message: String(err) });
+      }
+    });
+  }
+
+  // Close idle IMAP sockets cleanly before sleep and debounce wake so Wi-Fi, DNS and Proton Bridge recover first.
+  powerMonitor.on("suspend", () => {
+    clearPowerTimers();
+    service?.suspend?.();
   });
-  app.on("activate", () => {
-    if (!mainWindow) openWindow(dataDir);
-    else focusWindow(mainWindow);
+  powerMonitor.on("resume", () => {
+    clearPowerTimers();
+    resumeTimer = setTimeout(() => {
+      resumeTimer = null;
+      if (!quitting) service?.resume();
+    }, RESUME_DEBOUNCE_MS);
+    wakeUpdateTimer = setTimeout(() => {
+      wakeUpdateTimer = null;
+      if (!quitting) updates?.check(false);
+    }, RESUME_UPDATE_DELAY_MS);
   });
 }
 
@@ -312,6 +371,9 @@ if (!app.requestSingleInstanceLock()) {
     if (!isMac) app.quit();
   });
   app.on("before-quit", (event) => {
+    clearPowerTimers();
+    badge?.dispose();
+    updates?.stop();
     if (quitting || !service) return;
     event.preventDefault();
     quitting = true;

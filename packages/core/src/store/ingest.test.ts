@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { Sql } from "./sql";
+import { mergeThreads } from "./threadResolve";
 import { DAY, makeStore, me, msg, person, seedGmail, seedImap, T0 } from "./testkit";
 
 const seen = { seen: true, flagged: false, answered: false, draft: false };
@@ -41,6 +43,17 @@ describe("ingest: threading", () => {
     expect(rows.pinned).toBe(true);
     expect(rows.muted).toBe(true);
     expect(store.db.prepare("SELECT COUNT(*) AS n FROM threads").get()).toEqual({ n: 1 });
+  });
+
+  it("mergeThreads directly preserves pinned flag from either primary or merged threads", () => {
+    const store = makeStore();
+    const s = seedImap(store);
+    const [a] = store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 1, messageId: "a@x", subject: "A" })]);
+    const [b] = store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 2, messageId: "b@x", subject: "B", from: [person("Dan")] })]);
+    // Set pinned directly on thread b without recomputeThread to verify mergeThreads writes pinned itself
+    store.db.prepare("UPDATE threads SET pinned = 1 WHERE id = ?").run(b!.threadId);
+    mergeThreads(new Sql(store.db), a!.threadId, [b!.threadId]);
+    expect(store.db.prepare("SELECT pinned FROM threads WHERE id = ?").get(a!.threadId)).toEqual({ pinned: 1 });
   });
 
   it("joins by normalized subject within 14 days when participants overlap and no links exist", () => {
@@ -282,6 +295,22 @@ describe("ingest: search index and bodies", () => {
     (bad as { from: unknown }).from = null;
     expect(() => store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 1 }), bad])).toThrow();
     expect(store.listLocalUids(s.inbox.id)).toEqual([]);
+  });
+
+  it("does not fire onIngest listeners when an enclosing transaction rolls back", async () => {
+    const store = makeStore();
+    const s = seedImap(store);
+    let fired = 0;
+    store.onIngest(() => { fired += 1; });
+    expect(() => store.transaction(() => {
+      store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 1 })]);
+      throw new Error("abort outer tx");
+    })).toThrow(/abort outer tx/);
+    await Promise.resolve();
+    expect(fired).toBe(0);
+    store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 1 })]);
+    await Promise.resolve();
+    expect(fired).toBe(1);
   });
 });
 

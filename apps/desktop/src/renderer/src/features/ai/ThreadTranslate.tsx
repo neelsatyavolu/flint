@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type JSX } from "react";
 import { ChevronDown, ChevronRight, Languages } from "lucide-react";
+import type { ThreadDetail } from "@flint/core";
 import { useSettings } from "../../lib/hooks";
+import { useOptionalAppCore } from "../../state/AppContext";
 import { Button } from "../../ui/Button";
 import { Skeleton } from "../../ui/Skeleton";
 import { splitQuoted } from "../mail/quotedText";
@@ -16,8 +18,13 @@ import styles from "./ThreadTranslate.module.css";
 /** Wait this long before reading the thread for language detection, so skimming costs nothing. */
 export const TRANSLATE_PROBE_DELAY_MS = 400;
 const SAMPLE_MESSAGES = 3;
-
+const MAX_CACHE = 80;
 const cache = new Map<string, string>();
+function cacheTranslation(key: string, value: string): void {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as string);
+}
 
 /** What the people in the thread wrote, without quotes: the newest messages, newest first. */
 export function languageSample(messages: { text: string | null; html: string | null; isFromMe: boolean }[]): string {
@@ -37,11 +44,14 @@ const readable = (text: string): string => text.replace(/^\s*-{3,}\s*$/gm, "");
  * looks to be, or when automatic translation is off.
  * Renders nothing otherwise. The translation streams in above the messages and can be hidden.
  */
-export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element | null {
+export function ThreadTranslate({ threadId, thread: providedThread, staged = false }: { threadId: number; thread?: ThreadDetail; staged?: boolean }): JSX.Element | null {
   /** The thread that has been open long enough to look at. An id, so moving to another thread starts the wait again. */
   const [probedId, setProbedId] = useState<number | null>(null);
-  const { thread } = useThread(probedId === threadId ? threadId : null);
-  const { settings } = useSettings();
+  const fetched = useThread(providedThread || staged || probedId !== threadId ? null : threadId);
+  const thread = staged || probedId !== threadId ? undefined : (providedThread ?? fetched.thread);
+  const app = useOptionalAppCore();
+  const fallback = useSettings(app === null);
+  const settings = app?.settings ?? fallback.settings;
   const { state, start, reset } = useAiRun();
   const [open, setOpen] = useState(true);
   const [requested, setRequested] = useState<string | null>(null);
@@ -51,18 +61,22 @@ export function ThreadTranslate({ threadId }: { threadId: number }): JSX.Element
     setRequested(null);
     setOpen(true);
     reset();
+    if (staged) {
+      setProbedId(null);
+      return;
+    }
     const timer = setTimeout(() => setProbedId(threadId), TRANSLATE_PROBE_DELAY_MS);
     return () => clearTimeout(timer);
     // reset is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId]);
+  }, [threadId, staged]);
 
   const detected = useMemo(() => (thread ? detectLanguage(languageSample(thread.messages)) : null), [thread]);
   const cacheKey = thread ? `${threadId}:${thread.messages.length}:${target}` : "";
   const cached = cache.get(cacheKey);
 
   useEffect(() => {
-    if (state.status === "done" && state.text.trim() && cacheKey && requested === cacheKey) cache.set(cacheKey, state.text);
+    if (state.status === "done" && state.text.trim() && cacheKey && requested === cacheKey) cacheTranslation(cacheKey, state.text);
   }, [state.status, state.text, cacheKey, requested]);
 
   const foreign = detected !== null && detected.name.toLowerCase() !== target.toLowerCase();

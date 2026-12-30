@@ -1,7 +1,14 @@
 import type { MessageStructureObject } from "imapflow";
 import type { IngestAttachment } from "../../store/types";
 
-export type TextPart = { part: string; type: "text/plain" | "text/html"; charset: string | null; encoding: string };
+export type TextPart = {
+  part: string;
+  type: "text/plain" | "text/html";
+  charset: string | null;
+  encoding: string;
+  format?: string;
+  delsp?: string;
+};
 export type StructureInfo = { text: TextPart[]; attachments: IngestAttachment[] };
 
 const EXT: Record<string, string> = { jpeg: "jpg", "svg+xml": "svg", plain: "txt", calendar: "ics", "x-icon": "ico" };
@@ -37,7 +44,15 @@ export function walkStructure(root: MessageStructureObject | undefined): Structu
     const disposition = (node.disposition ?? "").toLowerCase();
     const filename = nameOf(node);
     if ((type === "text/plain" || type === "text/html") && disposition !== "attachment" && !filename) {
-      info.text.push({ part: leaf, type, charset: node.parameters?.["charset"] ?? null, encoding: (node.encoding ?? "7bit").toLowerCase() });
+      const format = node.parameters?.["format"]?.toLowerCase();
+      const delsp = node.parameters?.["delsp"]?.toLowerCase();
+      info.text.push({
+        part: leaf,
+        type,
+        charset: node.parameters?.["charset"] ?? null,
+        encoding: (node.encoding ?? "7bit").toLowerCase(),
+        ...(format === "flowed" ? { format, ...(delsp === "yes" ? { delsp } : {}) } : {}),
+      });
       return;
     }
     const contentId = stripBrackets(node.id);

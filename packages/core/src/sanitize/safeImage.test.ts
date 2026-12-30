@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sanitizeForDisplay } from "./index";
 import { isSafeImageUrl } from "./safeImage";
 
 const me = ["reader@example.com"];
@@ -29,5 +30,15 @@ describe("isSafeImageUrl", () => {
 
   it("tolerates a non-ascii recipient", () => {
     expect(isSafeImageUrl("https://cdn.brand.example/a.png", ["jörg@example.de"])).toBe(true);
+  });
+
+  it("does not throw when recipients is omitted or undefined", () => {
+    expect(isSafeImageUrl("https://cdn.brand.example/a.png", undefined as unknown as string[])).toBe(true);
+    const res = sanitizeForDisplay('<img src="https://cdn.brand.example/hero.jpg">', {
+      allowRemoteImages: false,
+      safeImages: {} as unknown as { recipients: string[] },
+    });
+    expect(res.html).toContain("https://cdn.brand.example/hero.jpg");
+    expect(res.blockedImages).toBe(false);
   });
 });

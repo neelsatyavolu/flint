@@ -1,5 +1,5 @@
 import type { Bundle, ThreadListItem } from "@flint/core";
-import { dateGroupLabel } from "../lib/format";
+import { createDateGrouper } from "../lib/format";
 
 export type ThreadEntry = { kind: "thread"; key: string; item: ThreadListItem };
 export type BundleEntry = { kind: "bundle"; key: string; bundle: Bundle };
@@ -33,9 +33,10 @@ export function buildEntries(items: ThreadListItem[], bundles: Bundle[], sort: "
 /** Inserts a date label before the first entry of each group. */
 export function groupByDate(entries: ListEntry[], now: number = Date.now()): DisplayRow[] {
   const rows: DisplayRow[] = [];
+  const labelFor = createDateGrouper(now);
   let current = "";
   for (const entry of entries) {
-    const label = dateGroupLabel(entryDate(entry), now);
+    const label = labelFor(entryDate(entry));
     if (label !== current) {
       current = label;
       rows.push({ kind: "label", key: `l:${label}:${rows.length}`, label });

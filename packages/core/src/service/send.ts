@@ -135,8 +135,14 @@ async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, de
       ctx.emit({ type: "toast", level: "error", message: `Sent "${draft.subject || "(no subject)"}" without read receipts: ${delivery.untrackedReason}.` });
     }
     ctx.emit({ type: "mail_changed", accountId: account.id, threadIds: draft.threadId === null ? [] : [draft.threadId] });
-    // Pull the Sent copy in so the thread, and the tracked row's thread link, show up now.
-    void ctx.syncs.get(account.id).syncNow().catch((e: Error) => log.warn("sync after send failed", { reason: e.message }));
+    // Pull the Sent copy in so the thread, and the tracked row's thread link, show up now without rescanning every folder.
+    const sentFolder = account.provider === "gmail"
+      ? (store.getFolderByRole(account.id, "all") ?? store.getFolderByRole(account.id, "sent"))
+      : store.getFolderByRole(account.id, "sent");
+    const syncSent = sentFolder
+      ? ctx.syncs.get(account.id).syncFolderNow(sentFolder.id)
+      : ctx.syncs.get(account.id).syncNow();
+    void syncSent.catch((e: Error) => log.warn("sync after send failed", { reason: e.message }));
   } catch (error) {
     log.warn("post-send bookkeeping failed", { reason: (error as Error).message });
   }

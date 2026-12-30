@@ -33,6 +33,11 @@ export function useAppCore(): AppCore {
   return ctx;
 }
 
+/** Like useAppCore(), but returns null when rendered outside the app shell (e.g. isolated component tests). */
+export function useOptionalAppCore(): AppCore | null {
+  return useContext(AppContext);
+}
+
 /** Sidebar counts and sync state, or undefined until they load. */
 export function useSidebar(): SidebarData | undefined {
   const box = useContext(SidebarContext);

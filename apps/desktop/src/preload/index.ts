@@ -55,11 +55,9 @@ const flint = { ...methods, subscribe } as unknown as FlintApi;
 
 // On quit, main asks for unsaved drafts first and closes the database once answered. With nothing registered (no
 // composer opened yet) the answer goes straight back, so quitting never waits on a missing handler.
-let flushDrafts: (() => Promise<unknown>) | null = null;
+const flushDraftHandlers = new Set<() => Promise<unknown>>();
 ipcRenderer.on(CHANNELS.flushDrafts, () => {
-  void Promise.resolve()
-    .then(() => flushDrafts?.())
-    .catch(() => undefined)
+  void Promise.allSettled([...flushDraftHandlers].map((fn) => Promise.resolve().then(() => fn())))
     .finally(() => ipcRenderer.send(CHANNELS.draftsFlushed));
 });
 
@@ -81,7 +79,10 @@ const flintHost: FlintHost = {
     onEvent: (cb) => listen<[PairingUiEvent]>(CHANNELS.pairingEvent, cb),
   },
   onFlushDrafts: (cb) => {
-    flushDrafts = cb;
+    flushDraftHandlers.add(cb);
+    return () => {
+      flushDraftHandlers.delete(cb);
+    };
   },
   getPathForFile: (file) => {
     try {

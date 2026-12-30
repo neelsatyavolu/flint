@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format, isSameDay, isSameYear, startOfWeek, subDays } from "date-fns";
+import { differenceInCalendarDays, format, isSameDay, isSameYear } from "date-fns";
 import type { Address } from "@flint/core";
 
 /** List time like Spark: "3:49 PM" today, "Tue" within the week, "Oct 23" this year, else "Oct 23, 2024". */
@@ -32,17 +32,42 @@ export function formatFullDate(ts: number): string {
   return format(new Date(ts), "MMM d, yyyy, h:mm a");
 }
 
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+/**
+ * Precomputes local-time epoch boundaries for `now` once so grouping thousands of thread rows
+ * does integer comparisons instead of repeated date-fns allocations.
+ */
+export function createDateGrouper(now: number = Date.now()): (ts: number) => string {
+  const n = new Date(now);
+  const year = n.getFullYear();
+  const month = n.getMonth();
+  const date = n.getDate();
+  const todayStart = new Date(year, month, date).getTime();
+  const tomorrowStart = new Date(year, month, date + 1).getTime();
+  const yesterdayStart = new Date(year, month, date - 1).getTime();
+  const mondayOffset = (n.getDay() + 6) % 7;
+  const weekStart = new Date(year, month, date - mondayOffset).getTime();
+  const lastWeekStart = new Date(year, month, date - mondayOffset - 7).getTime();
+  const yearStart = new Date(year, 0, 1).getTime();
+  const nextYearStart = new Date(year + 1, 0, 1).getTime();
+
+  return (ts: number): string => {
+    if (ts >= todayStart && ts < tomorrowStart) return "Today";
+    if (ts >= yesterdayStart && ts < todayStart) return "Yesterday";
+    if (ts >= weekStart) return "This week";
+    if (ts >= lastWeekStart) return "Last week";
+    if (ts >= yearStart && ts < nextYearStart) return MONTH_NAMES[new Date(ts).getMonth()]!;
+    return String(new Date(ts).getFullYear());
+  };
+}
+
 /** Group label for list sections, in sentence case (DESIGN.md §3 Label). */
 export function dateGroupLabel(ts: number, now: number = Date.now()): string {
-  const d = new Date(ts);
-  const n = new Date(now);
-  if (isSameDay(d, n)) return "Today";
-  if (isSameDay(d, subDays(n, 1))) return "Yesterday";
-  const weekStart = startOfWeek(n, { weekStartsOn: 1 });
-  if (d >= weekStart) return "This week";
-  if (d >= subDays(weekStart, 7)) return "Last week";
-  if (isSameYear(d, n)) return format(d, "MMMM");
-  return format(d, "yyyy");
+  return createDateGrouper(now)(ts);
 }
 
 export function formatFileSize(bytes: number): string {

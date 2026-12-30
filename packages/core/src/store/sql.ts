@@ -5,18 +5,26 @@ export type Param = SQLInputValue | boolean | undefined;
 
 const normalize = (p: Param): SQLInputValue => (p === undefined ? null : typeof p === "boolean" ? (p ? 1 : 0) : p);
 
-/** Thin typed wrapper over node:sqlite with a prepared-statement cache. The only place raw statements are executed. */
+const MAX_STMT_CACHE = 500;
+
+/** Thin typed wrapper over node:sqlite with an LRU prepared-statement cache. The only place raw statements are executed. */
 export class Sql {
   private cache = new Map<string, StatementSync>();
   constructor(readonly db: Db) {}
 
   #stmt(sql: string): StatementSync {
-    let s = this.cache.get(sql);
-    if (!s) {
-      if (this.cache.size > 300) this.cache.clear();
-      s = this.db.prepare(sql);
-      this.cache.set(sql, s);
+    const hit = this.cache.get(sql);
+    if (hit) {
+      this.cache.delete(sql);
+      this.cache.set(sql, hit);
+      return hit;
     }
+    if (this.cache.size >= MAX_STMT_CACHE) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest !== undefined) this.cache.delete(oldest);
+    }
+    const s = this.db.prepare(sql);
+    this.cache.set(sql, s);
     return s;
   }
 
@@ -66,3 +74,20 @@ export const bool = (v: unknown): boolean => v === 1 || v === true;
  * `col` is the account id column of the query. Queries for one account never use it.
  */
 export const inUnified = (col: string): string => `${col} NOT IN (SELECT id FROM accounts WHERE show_in_unified = 0)`;
+
+const ownerSql = new WeakMap<object, Sql>();
+
+/** Registers an owner's Sql instance so helper modules (e.g. aiSearch) share its prepared-statement cache. */
+export function registerSql(owner: object, q: Sql): void {
+  ownerSql.set(owner, q);
+}
+
+/** Returns the shared Sql instance for an owner, creating one on demand if unregistered. */
+export function sqlFor(owner: object, db: Db): Sql {
+  let q = ownerSql.get(owner);
+  if (!q) {
+    q = new Sql(db);
+    ownerSql.set(owner, q);
+  }
+  return q;
+}

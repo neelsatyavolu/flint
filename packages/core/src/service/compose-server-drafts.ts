@@ -17,12 +17,15 @@ export type ServerDrafts = {
   remove(draftId: number): Promise<void>;
   /** Uploads now (tests, shutdown). */
   flush(draftId: number): Promise<void>;
+  /** Cancels pending debounce timers on shutdown. */
+  stop(): void;
 };
 
 export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER_DRAFT_DELAY_MS): ServerDrafts {
   const { store } = ctx;
   const timers = new Map<number, NodeJS.Timeout>();
   const running = new Map<number, Promise<void>>();
+  let stopped = false;
 
   const isBlank = (d: { to: unknown[]; cc: unknown[]; bcc: unknown[]; subject: string; html: string; attachments: unknown[] }): boolean =>
     d.to.length + d.cc.length + d.bcc.length + d.attachments.length === 0 && !d.subject.trim() && !d.html.replace(/<[^>]*>/g, "").trim();
@@ -70,11 +73,12 @@ export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER
 
   return {
     touch(draftId) {
-      if (timers.has(draftId)) return;
+      if (stopped || timers.has(draftId)) return;
       const timer = setTimeout(() => {
         timers.delete(draftId);
+        if (stopped) return;
         const previous = running.get(draftId) ?? Promise.resolve();
-        void previous.then(() => start(draftId));
+        void previous.then(() => { if (!stopped) return start(draftId); });
       }, delayMs);
       timer.unref();
       timers.set(draftId, timer);
@@ -101,6 +105,12 @@ export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER
       } catch (error) {
         log.warn("could not remove a draft from the server", { draftId, reason: (error as Error).message });
       }
+    },
+
+    stop() {
+      stopped = true;
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
     },
   };
 }

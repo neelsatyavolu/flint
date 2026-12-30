@@ -35,9 +35,18 @@ class FakeGmail {
   }
   #uids(range: string): number[] {
     const all = this.selected!.messages.map((m) => m.uid);
-    if (range.includes(",") || !range.includes(":")) return range.split(",").map(Number).filter((u) => all.includes(u));
-    const [lo, hi] = range.split(":");
-    return all.filter((u) => u >= Number(lo) && (hi === "*" || u <= Number(hi)));
+    const out = new Set<number>();
+    for (const part of range.split(",")) {
+      if (!part) continue;
+      if (part.includes(":")) {
+        const [lo, hi] = part.split(":");
+        for (const u of all) if (u >= Number(lo) && (hi === "*" || u <= Number(hi))) out.add(u);
+      } else {
+        const u = Number(part);
+        if (all.includes(u)) out.add(u);
+      }
+    }
+    return [...out];
   }
   async search(query: { uid?: string; since?: Date; all?: boolean }): Promise<number[]> {
     if (query.uid) return this.#uids(query.uid);

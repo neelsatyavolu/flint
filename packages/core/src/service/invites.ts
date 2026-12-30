@@ -6,7 +6,7 @@ import { listCalendarAccounts, removeCalendarAccount, updateCalendarAccount } fr
 import { connectGoogleCalendar } from "./invites-google";
 import { inviteConflictsFor } from "./invites-calendars";
 import { createRsvp } from "./invites-imip";
-import { ensureInvite, getInvite, listInvites } from "./invites-read";
+import { ensureInvite, getInvite, invalidateInviteCache, listInvites } from "./invites-read";
 
 /** Calendar invitations. Contracts and ownership: ../calendar/contracts.ts. */
 export type InvitesApi = Pick<FlintApi, "getInvite" | "rsvp" | "inviteConflicts" | "connectGoogleCalendar" | "listInvites" | "listCalendarAccounts" | "addGoogleCalendarAccount" | "addCalDavAccount" | "updateCalendarAccount" | "removeCalendarAccount">;
@@ -18,6 +18,7 @@ export function invitesApi(ctx: ServiceContext): InvitesApi {
     rsvp: async (messageId, response, note) => {
       await ensureInvite(ctx, messageId); // the card may be answered before the calendar part was downloaded
       const invite = await answer(messageId, response, note);
+      invalidateInviteCache(ctx);
       const message = ctx.store.getMessage(messageId);
       if (message) ctx.emit({ type: "mail_changed", accountId: message.accountId, threadIds: [message.threadId] });
       return invite;
@@ -33,7 +34,14 @@ export function invitesApi(ctx: ServiceContext): InvitesApi {
     listCalendarAccounts: async () => listCalendarAccounts(ctx),
     addGoogleCalendarAccount: (input) => addGoogleCalendarAccount(ctx, input),
     addCalDavAccount: (input) => addCalDavAccount(ctx, input),
-    updateCalendarAccount: async (id, patch) => updateCalendarAccount(ctx, id, patch),
-    removeCalendarAccount: (id) => removeCalendarAccount(ctx, id),
+    updateCalendarAccount: async (id, patch) => {
+      const updated = updateCalendarAccount(ctx, id, patch);
+      invalidateInviteCache(ctx);
+      return updated;
+    },
+    removeCalendarAccount: async (id) => {
+      await removeCalendarAccount(ctx, id);
+      invalidateInviteCache(ctx);
+    },
   };
 }

@@ -1,6 +1,10 @@
 const ATTRIBUTION = /^(on .{5,200} wrote:|-{2,}\s*original message\s*-{2,}|-{2,}\s*forwarded message\s*-{2,})\s*$/i;
-/** Outlook puts "From: ..." and "Sent: ..." (or "Date: ...") header lines in front of the quoted mail. */
-const OUTLOOK_HEADER = /^\s*from:[\s\S]{1,300}?(sent|date):/i;
+/**
+ * Outlook/forwarded header block in front of quoted mail: "From: ... Sent: ..." or
+ * "From: ... Date: ... To:/Subject:/Cc:". Requiring To/Subject/Cc after Date avoids
+ * mis-splitting flight/order/event cards that merely list "From: SFO / Date: Oct 25".
+ */
+const OUTLOOK_HEADER = /^\s*from:[\s\S]{1,300}?(?:sent:|date:[\s\S]{1,300}?(?:to|subject|cc):)/i;
 const FORWARDED = /^-{2,}\s*forwarded message\s*-{2,}/i;
 const FORWARD_SUBJECT = /^\s*(fwd?|fw)\s*:/i;
 const WROTE_LINE = /^\s*(on .{5,200} wrote:|-{2,}\s*original message\s*-{2,})\s*$/i;
@@ -51,31 +55,78 @@ export function initialExpanded(messages: { id: number; seen: boolean }[]): Set<
   return out;
 }
 
-const textOf = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+const BLOCK_TAGS = new Set(["DIV", "P", "TABLE", "TBODY", "TR", "TD", "BLOCKQUOTE", "SECTION", "ARTICLE", "UL", "OL", "MAIN", "HEADER", "FOOTER"]);
+
+/** Reads at most `limit` collapsed text characters from `root` without materializing huge subtrees. */
+function leadingText(root: Element, limit: number): { text: string; truncated: boolean } {
+  let out = "";
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    const raw = node.nodeValue;
+    if (raw) {
+      const collapsed = raw.replace(/\s+/g, " ");
+      if (out.length === 0) {
+        const trimmed = collapsed.trimStart();
+        if (trimmed) out = trimmed;
+      } else if (out.endsWith(" ") && collapsed.startsWith(" ")) {
+        out += collapsed.slice(1);
+      } else {
+        out += collapsed;
+      }
+      if (out.length > limit) return { text: out.slice(0, limit).trimEnd(), truncated: true };
+    }
+    node = walker.nextNode();
+  }
+  return { text: out.trimEnd(), truncated: false };
+}
+
+/** True when `el` is a deep/wide container wrapper rather than a leaf or shallow attribution/header block. */
+function isDeepContainer(el: Element): boolean {
+  let blockChildren = 0;
+  for (let c = el.firstElementChild; c; c = c.nextElementSibling) {
+    if (BLOCK_TAGS.has(c.tagName)) {
+      blockChildren++;
+      if (blockChildren > 6) return true;
+      for (let g = c.firstElementChild; g; g = g.nextElementSibling) {
+        if (BLOCK_TAGS.has(g.tagName)) return true;
+      }
+    }
+  }
+  return false;
+}
 
 /** The first element that begins quoted history, by any of the known mail clients' markers. */
 function findQuoteStart(doc: Document): Element | null {
   const found: Element[] = [];
-  const add = (el: Element | null) => {
-    if (el) found.push(el);
-  };
-  // Gmail, Apple Mail, Outlook web.
-  // Gmail wraps forwarded messages in the same div, so a "Forwarded message" block is content, not history.
-  const marked = Array.from(doc.querySelectorAll("div.gmail_quote, blockquote.gmail_quote, .gmail_quote_container, blockquote[type='cite'], #divRplyFwdMsg, #appendonsend"));
-  const forwarded = marked.filter((el) => FORWARDED.test(textOf(el).slice(0, 120)));
-  add(marked.find((el) => !forwarded.includes(el)) ?? null);
+  // Gmail, Proton Mail, Apple Mail, Outlook web.
+  // Gmail and Proton wrap forwarded messages in the same quote container, so a "Forwarded message" block is content, not history.
+  const marked = Array.from(
+    doc.querySelectorAll(
+      "div.gmail_quote, blockquote.gmail_quote, .gmail_quote_container, .protonmail_quote, blockquote[type='cite'], #divRplyFwdMsg, #appendonsend",
+    ),
+  );
+  const forwarded = marked.filter((el) => FORWARDED.test(leadingText(el, 120).text));
+  const firstMarked = marked.find((el) => !forwarded.includes(el)) ?? null;
+  if (firstMarked) found.push(firstMarked);
+
   for (const el of Array.from(doc.body.querySelectorAll("div, p, span, font, blockquote"))) {
+    // Nothing after an already-found client marker can be earlier in document order.
+    if (firstMarked && (el === firstMarked || firstMarked.contains(el) || (firstMarked.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))) break;
     if (forwarded.some((f) => f.contains(el))) continue;
-    const text = textOf(el);
-    if (text.length > 400) {
-      if (OUTLOOK_HEADER.test(text.slice(0, 400)) && /^\s*from:/i.test(text)) {
-        add(el);
+    // Never heuristic-split inside a table cell (newsletters, digests, receipts); explicit client markers above still apply.
+    if (el.closest("td, th")) continue;
+    if (isDeepContainer(el)) continue;
+    const { text, truncated } = leadingText(el, 400);
+    if (truncated) {
+      if (/^\s*from:/i.test(text) && OUTLOOK_HEADER.test(text)) {
+        found.push(el);
         break;
       }
       continue;
     }
     if (WROTE_LINE.test(text) || (/^from:/i.test(text) && OUTLOOK_HEADER.test(text))) {
-      add(el);
+      found.push(el);
       break;
     }
   }
@@ -83,35 +134,12 @@ function findQuoteStart(doc: Document): Element | null {
   found.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
   let start = found[0]!;
   const prev = start.previousElementSibling;
-  if (prev && (prev.tagName === "HR" || (prev.tagName !== "BLOCKQUOTE" && WROTE_LINE.test(textOf(prev))))) start = prev;
+  if (prev && (prev.tagName === "HR" || (prev.tagName !== "BLOCKQUOTE" && !isDeepContainer(prev) && WROTE_LINE.test(leadingText(prev, 260).text)))) start = prev;
   return start;
 }
 
-/** Drops `start` and everything after it (keep "before"), or everything before it (keep "after"), at every nesting level. */
-function partition(doc: Document, start: Element, keep: "before" | "after") {
-  let node: Element | null = start;
-  let first = true;
-  while (node && node !== doc.body) {
-    const parent: Element | null = node.parentElement;
-    if (keep === "before") {
-      let sib: ChildNode | null = first ? node : node.nextSibling;
-      while (sib) {
-        const next: ChildNode | null = sib.nextSibling;
-        sib.remove();
-        sib = next;
-      }
-    } else {
-      let sib: ChildNode | null = node.previousSibling;
-      while (sib) {
-        const prev: ChildNode | null = sib.previousSibling;
-        sib.remove();
-        sib = prev;
-      }
-    }
-    first = false;
-    node = parent;
-  }
-}
+const MAX_SPLIT_CACHE = 60;
+const splitHtmlCache = new Map<string, { body: string; quoted: string | null }>();
 
 /**
  * Splits mail HTML into what the sender wrote and the quoted history behind it. Returns `quoted: null` when no quote
@@ -121,17 +149,35 @@ function partition(doc: Document, start: Element, keep: "before" | "after") {
 export function splitQuotedHtml(html: string, subject = ""): { body: string; quoted: string | null } {
   // A forward's content is the point of the message, so nothing in it is hidden.
   if (typeof DOMParser === "undefined" || FORWARD_SUBJECT.test(subject)) return { body: html, quoted: null };
-  const parse = () => new DOMParser().parseFromString(html, "text/html");
-  const doc = parse();
+  const hit = splitHtmlCache.get(html);
+  if (hit) {
+    splitHtmlCache.delete(html);
+    splitHtmlCache.set(html, hit);
+    return hit;
+  }
+  const doc = new DOMParser().parseFromString(html, "text/html");
   const start = findQuoteStart(doc);
-  if (!start) return { body: html, quoted: null };
-  const index = Array.from(doc.querySelectorAll("*")).indexOf(start);
-  const rest = parse();
-  const restStart = rest.querySelectorAll("*")[index];
-  if (!restStart) return { body: html, quoted: null };
-  partition(doc, start, "before");
-  const hasContent = (doc.body.textContent ?? "").trim() !== "" || doc.body.querySelector("img, table, video") !== null;
-  if (!hasContent) return { body: html, quoted: null };
-  partition(rest, restStart, "after");
-  return { body: doc.documentElement.outerHTML, quoted: rest.documentElement.outerHTML };
+  let result: { body: string; quoted: string | null };
+  if (!start) {
+    result = { body: html, quoted: null };
+  } else {
+    const range = doc.createRange();
+    range.setStartBefore(start);
+    range.setEnd(doc.body, doc.body.childNodes.length);
+    const quotedFrag = range.extractContents();
+    // Hoist body-level <style> blocks into <head> so CSS text never counts as visible body content and both halves keep the styles.
+    for (const s of Array.from(doc.body.querySelectorAll("style"))) doc.head.appendChild(s);
+    const hasContent = (doc.body.textContent ?? "").trim() !== "" || doc.body.querySelector("img, table, video") !== null;
+    if (!hasContent) {
+      result = { body: html, quoted: null };
+    } else {
+      const body = doc.documentElement.outerHTML;
+      doc.body.replaceChildren(quotedFrag);
+      const quoted = doc.documentElement.outerHTML;
+      result = { body, quoted };
+    }
+  }
+  splitHtmlCache.set(html, result);
+  if (splitHtmlCache.size > MAX_SPLIT_CACHE) splitHtmlCache.delete(splitHtmlCache.keys().next().value as string);
+  return result;
 }

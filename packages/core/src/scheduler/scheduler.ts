@@ -8,6 +8,9 @@ const log = logger("scheduler");
 /** setTimeout cannot exceed 2^31-1 ms; re-arming hourly also absorbs clock changes and sleep. */
 const MAX_DELAY_MS = 60 * 60_000;
 
+const isClosedDbError = (err: unknown): boolean =>
+  err instanceof Error && /statement has been finalized|database is not open/i.test(err.message);
+
 /**
  * One timer wheel (SPEC section 5): a single timer is armed for the earliest due item
  * across sends, snoozes, reminders and receipt polling. State lives in the DB, so start() rebuilds it.
@@ -28,6 +31,7 @@ export class Scheduler {
 
   #running = false;
   #started = false;
+  #stopped = false;
   #inFlight: Promise<void> | null = null;
 
   constructor(deps: SchedulerDeps) {
@@ -44,31 +48,47 @@ export class Scheduler {
   async start(): Promise<void> {
     if (this.#started) return;
     this.#started = true;
+    this.#stopped = false;
     recoverInterruptedSends(this.#ctx);
     await this.#runOnce(false);
   }
 
-  stop(): void {
+  /** Stops the scheduler, disarms timers synchronously, and resolves once any in-flight tick has finished. */
+  stop(): Promise<void> {
     this.#started = false;
+    this.#stopped = true;
     this.#disarm();
+    return this.#inFlight?.catch(() => undefined) ?? Promise.resolve();
   }
 
   /** Call after changing scheduled sends, snoozes, reminders or tracked messages. */
   poke(): void {
-    if (!this.#started) return;
+    if (!this.#started || this.#stopped) return;
     if (this.#running) return; // the running tick re-arms when it finishes
     this.#arm();
   }
 
   /** The time the timer is armed for, or null. Exposed for tests and diagnostics. */
   nextDueAt(): number | null {
-    const times = [nextSendAt(this.#ctx), nextSnoozeAt(this.#ctx), nextReminderAt(this.#ctx), this.#receipts.nextPollAt(), this.#receipts.nextPingAt(), ...[...this.#background].map((j) => j.nextDueAt())]
-      .filter((t): t is number => t !== null);
-    return times.length ? Math.min(...times) : null;
+    if (this.#stopped) return null;
+    try {
+      const times = [
+        nextSendAt(this.#ctx),
+        nextSnoozeAt(this.#ctx),
+        nextReminderAt(this.#ctx),
+        this.#receipts.nextDueAt(),
+        ...[...this.#background].map((j) => j.nextDueAt()),
+      ].filter((t): t is number => t !== null);
+      return times.length ? Math.min(...times) : null;
+    } catch (err) {
+      if (this.#stopped && isClosedDbError(err)) return null;
+      throw err;
+    }
   }
 
   /** Runs everything due now, then re-arms. Overlapping calls share the run in progress. */
   tick(): Promise<void> {
+    if (this.#stopped) return Promise.resolve();
     return this.#runOnce(true);
   }
 
@@ -80,24 +100,35 @@ export class Scheduler {
 
   async #tick(withReceipts: boolean): Promise<void> {
     this.#disarm();
+    if (this.#stopped) return;
     this.#running = true;
     try {
-      await Promise.all([runSends(this.#ctx), runSnoozes(this.#ctx), runReminders(this.#ctx), withReceipts ? this.#receipts.run() : Promise.resolve(), ...(withReceipts ? [...this.#background].map((j) => j.run()) : [])].map((p) =>
-        p.catch((err: unknown) => log.error("job failed", { error: err instanceof Error ? err.message : String(err) }))));
+      const tasks: Promise<unknown>[] = [
+        runSends(this.#ctx),
+        runSnoozes(this.#ctx),
+        runReminders(this.#ctx),
+        withReceipts ? this.#receipts.run() : Promise.resolve(),
+        ...(withReceipts ? [...this.#background].map((j) => j.run()) : []),
+      ];
+      await Promise.all(tasks.map((p) => p.catch((err: unknown) => {
+        if (this.#stopped && isClosedDbError(err)) return;
+        log.error("job failed", { error: err instanceof Error ? err.message : String(err) });
+      })));
     } finally {
       this.#running = false;
-      if (this.#started) this.#arm();
+      if (this.#started && !this.#stopped) this.#arm();
     }
   }
 
   #arm(): void {
     this.#disarm();
+    if (this.#stopped) return;
     const due = this.nextDueAt();
     if (due === null) return;
     const delay = Math.min(Math.max(0, due - this.#deps.now()), MAX_DELAY_MS);
     this.#timer = this.#deps.setTimer(() => {
       this.#timer = null;
-      void this.tick();
+      if (!this.#stopped) void this.tick();
     }, delay);
   }
 

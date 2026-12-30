@@ -8,7 +8,7 @@ import { flint } from "../../lib/api";
 import { formatPresetTime } from "../../lib/time";
 import { Badge, Button, Dialog, Menu, Skeleton, useToast } from "../../ui";
 import { displayName } from "../../lib/format";
-import { useApp } from "../../state/AppContext";
+import { useAppCore } from "../../state/AppContext";
 import { replyTarget } from "../../state/compose";
 import { quickRepliesEligible, quickRepliesKey } from "../../state/quickRepliesGate";
 import { listStore } from "../../state/listStore";
@@ -37,14 +37,14 @@ import { PRINT_EVENT, printThread } from "./printThread";
 import styles from "./Reader.module.css";
 
 
-export function ThreadHeader({ thread }: { thread: ThreadDetail }) {
-  const { accounts } = useApp();
+export function ThreadHeader({ thread, staged = false }: { thread: ThreadDetail; staged?: boolean }) {
+  const { accounts } = useAppCore();
   const view = useNav((s) => s.view);
   const { run } = useThreadActions();
   const [confirmUnsub, setConfirmUnsub] = useState(false);
   const account = accounts.find((a) => a.id === thread.accountId);
   const unsub = thread.messages.findLast((m) => m.unsubscribe);
-  const packages = usePorchlightPackages(thread.id, thread.messages.length);
+  const packages = usePorchlightPackages(thread.id, thread.messages.length, staged);
   const chips = [
     thread.pinned ? <Badge key="pin"><Pin size={10} strokeWidth={1.5} />Pinned</Badge> : null,
     thread.muted ? <Badge key="mute"><BellOff size={10} strokeWidth={1.5} />Muted</Badge> : null,
@@ -94,16 +94,60 @@ export function ThreadHeader({ thread }: { thread: ThreadDetail }) {
   );
 }
 
-/** Packages from this thread that Flint sent to Porchlight. Rechecked when a message arrives; empty when not paired. */
-function usePorchlightPackages(threadId: ThreadId, messageCount: number): PorchlightPackage[] {
+let porchlightPaired: boolean | null = null;
+let porchlightProbe: Promise<boolean> | null = null;
+let porchlightSubscribed = false;
+const porchlightWatchers = new Set<() => void>();
+
+function ensurePorchlightWatch(): Promise<boolean> {
+  if (typeof flint.porchlightStatus !== "function") return Promise.resolve(true);
+  if (!porchlightSubscribed) {
+    porchlightSubscribed = true;
+    try {
+      flint.subscribe((e) => {
+        if (e.type !== "porchlight") return;
+        const next = Boolean(e.status.connection);
+        if (porchlightPaired !== next) {
+          porchlightPaired = next;
+          for (const w of [...porchlightWatchers]) w();
+        }
+      });
+    } catch {
+      /* ignore stripped test mocks */
+    }
+  }
+  if (porchlightPaired !== null) return Promise.resolve(porchlightPaired);
+  porchlightProbe ??= flint.porchlightStatus()
+    .then((s) => (porchlightPaired = Boolean(s.connection)))
+    .catch(() => (porchlightPaired = false))
+    .finally(() => { porchlightProbe = null; });
+  return porchlightProbe;
+}
+
+/** Packages from this thread that Flint sent to Porchlight. Rechecked when a message arrives; skipped when not paired or staged. */
+function usePorchlightPackages(threadId: ThreadId, messageCount: number, staged = false): PorchlightPackage[] {
   const [packages, setPackages] = useState<{ threadId: ThreadId; list: PorchlightPackage[] }>({ threadId, list: [] });
+  const [pairRev, setPairRev] = useState(0);
   useEffect(() => {
+    const bump = () => setPairRev((n) => n + 1);
+    porchlightWatchers.add(bump);
+    return () => { porchlightWatchers.delete(bump); };
+  }, []);
+  useEffect(() => {
+    if (staged) return;
     let live = true;
-    flint.listPorchlightPackages({ threadId, limit: 5 })
-      .then((list) => { if (live) setPackages({ threadId, list }); })
-      .catch(() => { if (live) setPackages({ threadId, list: [] }); });
+    void ensurePorchlightWatch().then((paired) => {
+      if (!live) return;
+      if (!paired) {
+        setPackages((cur) => (cur.threadId === threadId && cur.list.length === 0 ? cur : { threadId, list: [] }));
+        return;
+      }
+      flint.listPorchlightPackages({ threadId, limit: 5 })
+        .then((list) => { if (live) setPackages({ threadId, list }); })
+        .catch(() => { if (live) setPackages({ threadId, list: [] }); });
+    });
     return () => { live = false; };
-  }, [threadId, messageCount]);
+  }, [threadId, messageCount, staged, pairRev]);
   return packages.threadId === threadId ? packages.list : [];
 }
 
@@ -194,7 +238,7 @@ type BodyProps = {
 };
 
 function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
-  const { selfAddresses } = useApp();
+  const { selfAddresses } = useAppCore();
   const [expanded, setExpanded] = useState(() => initialExpanded(thread.messages));
   const stageRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -352,9 +396,9 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
   return (
     <FrameGateContext.Provider value={gate}>
       <div ref={stageRef} className={clsx(styles.stage, staged && styles.staged, stale && styles.stale)} aria-hidden={staged || undefined} inert={staged || stale || undefined}>
-        <ThreadHeader thread={thread} />
+        <ThreadHeader thread={thread} staged={staged} />
         <div className={styles.summarySlot}>
-          <ThreadSummary threadId={thread.id} messageCount={thread.messages.length} wordCount={words} />
+          <ThreadSummary threadId={thread.id} messageCount={thread.messages.length} wordCount={words} thread={thread} staged={staged} />
         </div>
         <div className={styles.messages} ref={messagesRef}>
           {thread.messages.map((m) => (
@@ -377,7 +421,7 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
         ) : null}
         {target && !dockOpen && quickRepliesEligible(thread.category, thread.messages) ? (
           <div className={styles.foot} ref={footRef}>
-            <QuickReplies threadId={thread.id} cacheKey={quickRepliesKey(thread.id, thread.messages)} onPick={quickReply} />
+            <QuickReplies threadId={thread.id} cacheKey={quickRepliesKey(thread.id, thread.messages)} onPick={quickReply} staged={staged} />
           </div>
         ) : null}
         {dockOpen ? (
@@ -493,19 +537,36 @@ function usePrintListener(thread: ThreadDetail | undefined) {
 
 export function Reader() {
   const openId = useNav((s) => s.openId);
-  const { settings } = useApp();
+  const { settings } = useAppCore();
   const { thread, error, refetch } = useThread(openId);
   const full = settings.appearance.layout === "full";
   const mode = settings.inbox.markReadOnOpen;
   // The thread on screen stays until the next one is laid out, so opening never flashes an empty or loading state.
-  const [shownId, setShownId] = useState<number | null>(null);
-  const shown = useRef<ThreadDetail | undefined>(undefined);
-  if (thread && thread.id === shownId) shown.current = thread;
-  const front = shownId !== null && shown.current?.id === shownId && openId !== null ? shown.current : undefined;
-  const staged = thread && thread.id !== front?.id ? thread : undefined;
-  const revealed = useCallback((id: number) => setShownId(id), []);
+  // Track openId and loaded thread in refs so a stale staged reveal from an earlier j/k step can never blank the front thread.
+  const openIdRef = useRef(openId);
+  openIdRef.current = openId;
+  const threadRef = useRef(thread);
+  threadRef.current = thread;
+  const [shown, setShown] = useState<ThreadDetail | null>(null);
+  useEffect(() => {
+    if (openId === null) {
+      setShown(null);
+    } else if (thread && shown && thread.id === shown.id && thread !== shown) {
+      setShown(thread);
+    }
+  }, [openId, thread, shown]);
+  const front =
+    openId === null ? undefined
+    : shown && shown.id === openId && thread && thread.id === openId ? thread
+    : shown ?? undefined;
+  const staged = thread && thread.id === openId && thread.id !== front?.id ? thread : undefined;
+  const revealed = useCallback((id: number) => {
+    if (id !== openIdRef.current) return;
+    const current = threadRef.current;
+    if (current && current.id === id) setShown(current);
+  }, []);
   const bodies = [
-    front ? <ThreadBody key={front.id} thread={front.id === thread?.id ? thread : front} refetch={refetch} staged={false} stale={front.id !== openId} onReady={revealed} /> : <ReaderSkeleton key="loading" />,
+    front ? <ThreadBody key={front.id} thread={front} refetch={refetch} staged={false} stale={front.id !== openId} onReady={revealed} /> : <ReaderSkeleton key="loading" />,
     staged ? <ThreadBody key={staged.id} thread={staged} refetch={refetch} staged onReady={revealed} /> : null,
   ];
   usePrefetchNeighbors(openId, thread !== undefined);
@@ -518,10 +579,6 @@ export function Reader() {
   useHoverPrefetch();
   useInputModality();
   usePrintListener(front?.id === openId ? front : undefined);
-
-  useEffect(() => {
-    if (openId === null) setShownId(null);
-  }, [openId]);
 
   // Once a newly opened thread is on screen: keyboard users get focus on its subject, everyone else an announcement.
   const sectionRef = useRef<HTMLElement>(null);

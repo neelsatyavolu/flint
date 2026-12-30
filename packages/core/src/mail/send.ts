@@ -1,4 +1,4 @@
-import type { ImapFlow } from "imapflow";
+import type { ImapFlow, MailboxLockObject } from "imapflow";
 import { createTransport, type Transporter } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { logger } from "../log";
@@ -48,12 +48,22 @@ export type SentFolders = {
   /** Waits between searches, after the APPEND, for copies the server files late. Given, the searches run before fileSentCopy returns. */
   recheckMs?: number[];
   sleep?: (ms: number) => Promise<void>;
+  /** Aborted on shutdown so background recheck loops stop promptly without dangling timers. */
+  signal?: AbortSignal;
 };
 
 /** Proton Bridge files its own copy, one per SMTP send, 5 to 15 seconds after the send; Exchange a few seconds after. */
 const RECHECK_MS = [2500, 5000, 10_000, 20_000, 30_000];
 
-const sleepReal = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const sleepReal = (ms: number, signal?: AbortSignal): Promise<void> => {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+    timer.unref?.();
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+};
 
 /** APPEND. When the server refuses, create the folder (it may not exist yet) and try once more. */
 async function appendCreating(c: ImapFlow, path: string, mime: Buffer, flags: string[]): Promise<Exclude<Awaited<ReturnType<ImapFlow["append"]>>, false>> {
@@ -77,8 +87,13 @@ const bareId = (id: string | undefined): string => (id ?? "").trim().replace(/^<
 
 async function findUids(runner: ImapRunner, path: string, messageId: string): Promise<number[]> {
   return runner.run(async (c) => {
-    if (!(await c.list()).some((m) => m.path === path)) return [];
-    return withMailbox(c, path, async () => {
+    let lock: MailboxLockObject;
+    try {
+      lock = await c.getMailboxLock(path, { readOnly: true });
+    } catch {
+      return [];
+    }
+    try {
       const found = await c.search({ header: { "message-id": `<${messageId}>` } }, { uid: true });
       if (found && found.length > 0) return found;
       // Some servers (Proton Bridge) answer SEARCH HEADER with nothing: match the newest envelopes instead.
@@ -87,7 +102,9 @@ async function findUids(runner: ImapRunner, path: string, messageId: string): Pr
       const rows = await c.fetchAll(`${Math.max(1, exists - ENVELOPE_SCAN + 1)}:*`, { uid: true, envelope: true });
       const want = bareId(messageId);
       return (rows || []).filter((r) => bareId(r.envelope?.messageId) === want).map((r) => r.uid);
-    }, true);
+    } finally {
+      lock.release();
+    }
   });
 }
 
@@ -141,11 +158,14 @@ export async function fileSentCopy(
   if (!sentPath) throw new FlintError("not_found", "This account has no Sent folder to save the message in.");
   const gmail = folders.provider === "gmail";
   const delays = folders.delaysMs ?? (gmail ? [0, 1500, 4000] : [0]);
-  const sleep = folders.sleep ?? sleepReal;
+  const signal = folders.signal ?? runner.signal;
+  const sleep = folders.sleep ?? ((ms: number) => sleepReal(ms, signal));
 
   let found: number[] = [];
   for (const wait of delays) {
+    if (signal?.aborted) break;
     if (wait > 0) await sleep(wait);
+    if (signal?.aborted) break;
     found = await findUids(runner, sentPath, messageId);
     if (found.length > 0) break;
   }
@@ -165,15 +185,16 @@ export async function fileSentCopy(
     let removed = found.length;
     try {
       for (const wait of schedule) {
-        if (ours === null || removed >= expected) return;
+        if (signal?.aborted || ours === null || removed >= expected) return;
         if (wait > 0) await sleep(wait);
+        if (signal?.aborted) return;
         const late = (await findUids(runner, sentPath, messageId)).filter((u) => u !== ours);
         if (late.length === 0) continue;
         await removeServerCopies(runner, folders, sentPath, late, messageId);
         removed += late.length;
       }
     } catch (error) {
-      log.warn("sent copy re-check failed", { reason: (error as Error).message });
+      if (!signal?.aborted) log.warn("sent copy re-check failed", { reason: (error as Error).message });
     }
   };
   if (folders.delaysMs || folders.recheckMs) await recheck();

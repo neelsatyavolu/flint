@@ -14,7 +14,89 @@ const log = logger("service.invites");
 /** How long opening a thread waits for calendar parts to download before showing the card later. */
 export const INVITE_WAIT_MS = 1_500;
 
-const inflight = new Map<MessageRowId, Promise<StoredInvite | null>>();
+const INVITE_CACHE_TTL_MS = 10_000;
+const MERGED_CACHE_MAX = 300;
+const CHIPS_CACHE_MAX = 100;
+
+type MergedEntry = { value: Invite; at: number; expiresAt: number; changes: number };
+type ChipsEntry = { value: Map<ThreadId, InviteChip>; at: number; expiresAt: number; changes: number };
+
+export type InviteRuntimeState = {
+  inflight: Map<MessageRowId, Promise<StoredInvite | null>>;
+  mergedCache: Map<string, MergedEntry>;
+  chipsCache: Map<string, ChipsEntry>;
+};
+
+export function createInviteState(): InviteRuntimeState {
+  return { inflight: new Map(), mergedCache: new Map(), chipsCache: new Map() };
+}
+
+const fallbackState = new WeakMap<ServiceContext, InviteRuntimeState>();
+const dbChangeReader = new WeakMap<object, () => number>();
+
+function runtimeState(ctx: ServiceContext): InviteRuntimeState {
+  if (ctx.inviteState) return ctx.inviteState;
+  let state = fallbackState.get(ctx);
+  if (!state) {
+    state = createInviteState();
+    fallbackState.set(ctx, state);
+  }
+  return state;
+}
+
+/** O(1) SQLite write counter for instant cache invalidation on any DB mutation (rsvp, trash, parseAndStore, account update). */
+function dbChanges(ctx: ServiceContext): number {
+  const db = ctx.store?.db;
+  if (!db || typeof db.prepare !== "function") return -1;
+  let read = dbChangeReader.get(db);
+  if (!read) {
+    const stmt = db.prepare("SELECT total_changes() AS n");
+    read = () => (stmt.get() as { n: number } | undefined)?.n ?? -1;
+    dbChangeReader.set(db, read);
+  }
+  try {
+    return read();
+  } catch {
+    return -1;
+  }
+}
+
+export function invalidateInviteCache(ctx: ServiceContext): void {
+  const state = runtimeState(ctx);
+  state.mergedCache.clear();
+  state.chipsCache.clear();
+}
+
+export function clearInviteState(ctx: ServiceContext): void {
+  const state = runtimeState(ctx);
+  state.inflight.clear();
+  state.mergedCache.clear();
+  state.chipsCache.clear();
+}
+
+function lruSet<V>(map: Map<string, V>, key: string, value: V, max: number): void {
+  if (map.has(key)) map.delete(key);
+  else if (map.size >= max) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
+function emitCoalescedMailChanged(ctx: ServiceContext, items: Iterable<{ accountId: AccountId; threadId: ThreadId }>): void {
+  const byAccount = new Map<AccountId, Set<ThreadId>>();
+  for (const { accountId, threadId } of items) {
+    let threads = byAccount.get(accountId);
+    if (!threads) {
+      threads = new Set();
+      byAccount.set(accountId, threads);
+    }
+    threads.add(threadId);
+  }
+  for (const [accountId, threads] of byAccount) {
+    ctx.emit({ type: "mail_changed", accountId, threadIds: [...threads] });
+  }
+}
 
 /** Re-reads a stored invite with the current parser when it was written by an older one. */
 function refreshed(ctx: ServiceContext, stored: StoredInvite): StoredInvite {
@@ -24,7 +106,7 @@ function refreshed(ctx: ServiceContext, stored: StoredInvite): StoredInvite {
   return parseAndStore(stored.ics, { store: ctx.store, accountId: stored.accountId, messageId: stored.messageId, ownAddresses: ownAddressesOf(account), now: ctx.now() }) ?? stored;
 }
 
-async function downloadAndParse(ctx: ServiceContext, messageId: MessageRowId): Promise<StoredInvite | null> {
+async function downloadAndParse(ctx: ServiceContext, messageId: MessageRowId, background = false): Promise<StoredInvite | null> {
   const { store } = ctx;
   const message = store.getMessage(messageId);
   const account = message ? store.getAccount(message.accountId) : null;
@@ -33,26 +115,31 @@ async function downloadAndParse(ctx: ServiceContext, messageId: MessageRowId): P
   for (const part of parts) {
     let data: Buffer;
     try {
-      data = await ctx.syncs.get(message.accountId).fetchAttachment(part.id);
+      const sync = ctx.syncs.get(message.accountId);
+      data = background ? await sync.fetchAttachment(part.id, { priority: "background" }) : await sync.fetchAttachment(part.id);
     } catch (error) {
       log.debug("could not download a calendar part", { messageId, reason: (error as Error).message });
       return null; // not marked as scanned: try again next time
     }
     const parsed = parseAndStore(decodeIcs(data), { store, accountId: message.accountId, messageId, ownAddresses: ownAddressesOf(account), now: ctx.now() });
-    if (parsed) return parsed;
+    if (parsed) {
+      invalidateInviteCache(ctx);
+      return parsed;
+    }
   }
   store.markInviteChecked([messageId]);
   return null;
 }
 
 /** The stored invite of a message, parsing it first (downloading the calendar part) when it has not been looked at. */
-export function ensureInvite(ctx: ServiceContext, messageId: MessageRowId): Promise<StoredInvite | null> {
+export function ensureInvite(ctx: ServiceContext, messageId: MessageRowId, opts?: { background?: boolean }): Promise<StoredInvite | null> {
   const stored = ctx.store.getStoredInvite(messageId);
   if (stored) return Promise.resolve(refreshed(ctx, stored));
   if (ctx.store.isInviteChecked(messageId)) return Promise.resolve(null);
+  const { inflight } = runtimeState(ctx);
   let work = inflight.get(messageId);
   if (!work) {
-    work = downloadAndParse(ctx, messageId).finally(() => inflight.delete(messageId));
+    work = downloadAndParse(ctx, messageId, opts?.background === true).finally(() => inflight.delete(messageId));
     inflight.set(messageId, work);
   }
   return work;
@@ -68,24 +155,44 @@ export async function ensureInvitesFor(ctx: ServiceContext, messages: readonly P
   const work = Promise.all(todo.map((m) => ensureInvite(ctx, m.id).catch(() => null)));
   if (ctx.caller()) { await work; return; }
   let timer: NodeJS.Timeout | undefined;
-  const settled = await Promise.race([work.then(() => true), new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), INVITE_WAIT_MS); timer.unref(); })]);
+  const settled = await Promise.race([
+    work.then(() => true),
+    new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), INVITE_WAIT_MS); timer.unref(); }),
+  ]);
   clearTimeout(timer);
   if (!settled) {
-    void work.then(() => { for (const m of todo) ctx.emit({ type: "mail_changed", accountId: m.accountId, threadIds: [m.threadId] }); });
+    void work.then(() => emitCoalescedMailChanged(ctx, todo));
   }
 }
 
 /** Merges a stored invite with its other versions and the user's answer. Synchronous: everything is local. */
 export function mergedInvite(ctx: ServiceContext, stored: StoredInvite): Invite {
+  const now = ctx.now();
+  const changes = dbChanges(ctx);
+  const state = runtimeState(ctx);
+  const recKey = stored.invite.recurrenceId ?? "";
+  const cacheKey = `${stored.accountId}|${stored.messageId}|${stored.invite.uid}|${recKey}|${stored.parserVersion}`;
+  if (changes >= 0) {
+    const hit = state.mergedCache.get(cacheKey);
+    if (hit && hit.changes === changes && now >= hit.at && now < hit.expiresAt) {
+      state.mergedCache.delete(cacheKey);
+      state.mergedCache.set(cacheKey, hit);
+      return hit.value;
+    }
+  }
   const { store } = ctx;
   const account = store.requireAccount(stored.accountId);
-  const key = stored.invite.recurrenceId ?? "";
-  const versions = store.invitesForEvent(stored.accountId, stored.invite.uid, key);
+  const versions = store.invitesForEvent(stored.accountId, stored.invite.uid, recKey);
   if (!versions.some((v) => v.messageId === stored.messageId)) versions.push(stored);
-  const response = store.getResponse(stored.accountId, stored.invite.uid, key) ?? (key ? store.getResponse(stored.accountId, stored.invite.uid, "") : null);
+  const response = store.getResponse(stored.accountId, stored.invite.uid, recKey) ?? (recKey ? store.getResponse(stored.accountId, stored.invite.uid, "") : null);
   const route = resolveRoute(store, account, stored.invite);
   const calendarVia = route.kind === "caldav" ? "caldav" : route.kind === "google" && route.via === "calendar" ? "google-calendar" : null;
-  return mergeInvite({ stored, versions, response }, { now: ctx.now(), ownAddresses: ownAddressesOf(account), account, calendarVia });
+  const value = mergeInvite({ stored, versions, response }, { now, ownAddresses: ownAddressesOf(account), account, calendarVia });
+  if (changes >= 0) {
+    const expiresAt = Math.min(now + INVITE_CACHE_TTL_MS, value.end > now ? value.end : now + INVITE_CACHE_TTL_MS);
+    lruSet(state.mergedCache, cacheKey, { value, at: now, expiresAt, changes }, MERGED_CACHE_MAX);
+  }
+  return value;
 }
 
 /** The merged invite for a message from what is already stored (no download). Null when the message has none. */
@@ -123,7 +230,20 @@ const weight = (state: Invite["state"]): number => (state === "new" || state ===
 export function chipsForThreads(ctx: ServiceContext, threadIds: readonly ThreadId[]): Map<ThreadId, InviteChip> {
   const out = new Map<ThreadId, InviteChip>();
   if (threadIds.length === 0) return out;
+  const now = ctx.now();
+  const changes = dbChanges(ctx);
+  const state = runtimeState(ctx);
+  const cacheKey = threadIds.join(",");
+  if (changes >= 0) {
+    const hit = state.chipsCache.get(cacheKey);
+    if (hit && hit.changes === changes && now >= hit.at && now < hit.expiresAt) {
+      state.chipsCache.delete(cacheKey);
+      state.chipsCache.set(cacheKey, hit);
+      return new Map(hit.value);
+    }
+  }
   const best = new Map<ThreadId, { chip: InviteChip; score: number; date: number }>();
+  let soonestEnd = now + INVITE_CACHE_TTL_MS;
   for (const row of ctx.store.invitesForThreads([...threadIds])) {
     let invite: Invite;
     try {
@@ -132,6 +252,7 @@ export function chipsForThreads(ctx: ServiceContext, threadIds: readonly ThreadI
       log.debug("skipped an invite for the thread chip", { messageId: row.messageId, reason: (error as Error).message });
       continue;
     }
+    if (invite.end > now && invite.end < soonestEnd) soonestEnd = invite.end;
     const score = weight(invite.state);
     const current = best.get(row.threadId);
     const sooner = current !== undefined && score === 3 && current.score === 3 && invite.start < current.chip.start;
@@ -139,6 +260,9 @@ export function chipsForThreads(ctx: ServiceContext, threadIds: readonly ThreadI
     if (better) best.set(row.threadId, { chip: chipOf(invite, row.messageId), score, date: row.messageDate });
   }
   for (const [id, b] of best) out.set(id, b.chip);
+  if (changes >= 0) {
+    lruSet(state.chipsCache, cacheKey, { value: new Map(out), at: now, expiresAt: soonestEnd, changes }, CHIPS_CACHE_MAX);
+  }
   return out;
 }
 
@@ -182,11 +306,11 @@ export async function backfillInvites(ctx: ServiceContext, maxMessages = BACKFIL
   const triedKey = (id: MessageRowId): string => `inviteBackfillTried:${id}`;
   const candidates = ctx.store.uncheckedInviteMessages(BACKFILL_SCAN).filter((m) => ctx.store.kvGet(triedKey(m.messageId), ctx.now()) === null);
   for (const { messageId, accountId } of candidates.slice(0, maxMessages)) {
-    const stored = await ensureInvite(ctx, messageId).catch(() => null);
+    const stored = await ensureInvite(ctx, messageId, { background: true }).catch(() => null);
     const message = ctx.store.getMessage(messageId);
     if (stored && message) { found += 1; touched.set(message.threadId, accountId); }
     else if (!ctx.store.isInviteChecked(messageId)) ctx.store.kvSet(triedKey(messageId), "1", BACKFILL_RETRY_MS, ctx.now());
   }
-  for (const [threadId, accountId] of touched) ctx.emit({ type: "mail_changed", accountId, threadIds: [threadId] });
+  emitCoalescedMailChanged(ctx, [...touched.entries()].map(([threadId, accountId]) => ({ accountId, threadId })));
   return found;
 }

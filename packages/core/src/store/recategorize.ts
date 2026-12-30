@@ -1,4 +1,5 @@
 import { categorize } from "../categorize";
+import { tx } from "../db/open";
 import type { Category, ThreadId } from "../types";
 import { asCategory } from "./mappers";
 import { recomputeThreads } from "./rollup";
@@ -39,12 +40,15 @@ export class RecategorizeRepo {
 
   /** Adds freshly fetched headers to stored messages (new values win; nothing is removed). */
   mergeHeaders(folderId: number, items: { uid: number; headers: Record<string, string> }[]): number {
-    let n = 0;
-    for (const it of items) {
-      if (Object.keys(it.headers).length === 0) continue;
-      n += Number(this.q.run("UPDATE messages SET headers_json = json_patch(headers_json, ?) WHERE folder_id = ? AND uid = ?", JSON.stringify(it.headers), folderId, it.uid).changes);
-    }
-    return n;
+    if (items.length === 0) return 0;
+    return tx(this.q.db, () => {
+      let n = 0;
+      for (const it of items) {
+        if (Object.keys(it.headers).length === 0) continue;
+        n += Number(this.q.run("UPDATE messages SET headers_json = json_patch(headers_json, ?) WHERE folder_id = ? AND uid = ?", JSON.stringify(it.headers), folderId, it.uid).changes);
+      }
+      return n;
+    });
   }
 
   /**
@@ -54,25 +58,27 @@ export class RecategorizeRepo {
    * Returns how many messages changed.
    */
   recategorizeAll(): number {
-    const own = new Set(this.q.all<{ email: string; aliases: string }>("SELECT email, aliases FROM accounts").flatMap((a) => [a.email.toLowerCase(), ...parseJson<string[]>(a.aliases, []).map((x) => x.toLowerCase())]));
-    const known = new Set(this.q.all<{ email: string }>("SELECT email FROM contacts WHERE sent_count > 0").map((c) => c.email));
-    const rows = this.q.all<Row>("SELECT id, thread_id, subject, from_json, headers_json, category, draft FROM messages WHERE draft = 0 AND category_source IS NULL");
-    const touched = new Set<number>();
-    let changed = 0;
-    for (const r of rows) {
-      const from = addresses(r.from_json)[0] ?? null;
-      const address = from?.address.toLowerCase() ?? "";
-      if (own.has(address)) continue;
-      const next: Category = categorize({
-        from, headers: parseJson<Record<string, string>>(r.headers_json, {}), isKnownContact: known.has(address), subject: r.subject,
-      });
-      if (next === (asCategory(r.category) ?? "people") && r.category !== null) continue;
-      this.q.run("UPDATE messages SET category = ? WHERE id = ?", next, r.id);
-      touched.add(r.thread_id);
-      changed += 1;
-    }
-    recomputeThreads(this.q, touched);
-    return changed;
+    return tx(this.q.db, () => {
+      const own = new Set(this.q.all<{ email: string; aliases: string }>("SELECT email, aliases FROM accounts").flatMap((a) => [a.email.toLowerCase(), ...parseJson<string[]>(a.aliases, []).map((x) => x.toLowerCase())]));
+      const known = new Set(this.q.all<{ email: string }>("SELECT email FROM contacts WHERE sent_count > 0").map((c) => c.email));
+      const rows = this.q.all<Row>("SELECT id, thread_id, subject, from_json, headers_json, category, draft FROM messages WHERE draft = 0 AND category_source IS NULL");
+      const touched = new Set<number>();
+      let changed = 0;
+      for (const r of rows) {
+        const from = addresses(r.from_json)[0] ?? null;
+        const address = from?.address.toLowerCase() ?? "";
+        if (own.has(address)) continue;
+        const next: Category = categorize({
+          from, headers: parseJson<Record<string, string>>(r.headers_json, {}), isKnownContact: known.has(address), subject: r.subject,
+        });
+        if (next === (asCategory(r.category) ?? "people") && r.category !== null) continue;
+        this.q.run("UPDATE messages SET category = ? WHERE id = ?", next, r.id);
+        touched.add(r.thread_id);
+        changed += 1;
+      }
+      recomputeThreads(this.q, touched);
+      return changed;
+    });
   }
 
   /**
@@ -80,12 +86,15 @@ export class RecategorizeRepo {
    * recategorizeAll() keeps it. Used by the rule "category" action and by manual changes.
    */
   pinCategory(threadIds: ThreadId[], category: Category, source: CategorySource): void {
-    for (const part of chunks(threadIds)) {
-      this.q.run(
-        `UPDATE messages SET category = ?, category_source = ? WHERE draft = 0 AND thread_id IN (${Sql.marks(part.length)})`,
-        category, source, ...part,
-      );
-    }
-    recomputeThreads(this.q, threadIds);
+    if (threadIds.length === 0) return;
+    tx(this.q.db, () => {
+      for (const part of chunks(threadIds)) {
+        this.q.run(
+          `UPDATE messages SET category = ?, category_source = ? WHERE draft = 0 AND thread_id IN (${Sql.marks(part.length)})`,
+          category, source, ...part,
+        );
+      }
+      recomputeThreads(this.q, threadIds);
+    });
   }
 }

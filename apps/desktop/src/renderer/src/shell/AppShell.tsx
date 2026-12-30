@@ -9,7 +9,7 @@ import { ScheduledView } from "../features/mail/ScheduledView";
 import { ReceiptsView } from "../features/receipts/ReceiptsView";
 import { applyTextSize, isMac, readTextSize } from "../lib/host";
 import { ResizeHandle, usePersistedSize } from "../ui";
-import { useApp } from "../state/AppContext";
+import { useAppCore, useSidebar } from "../state/AppContext";
 import { navStore, useNav } from "../state/nav";
 import { viewTitle } from "../state/viewMeta";
 import { AuthBanner } from "./AuthBanner";
@@ -52,11 +52,12 @@ function MainView() {
 }
 
 /**
- * The name of what fills the main area, announced to screen readers when it changes. Search is left out: the search
- * field has focus and says what it is, and announcing "Search" on the first typed character talks over the typing.
+ * The name of what fills the main area, announced to screen readers when it changes. Isolated so sidebar sync ticks
+ * re-render only this tiny live region, never the whole shell. Search is left out: the search field has focus and says
+ * what it is, and announcing "Search" on the first typed character talks over the typing.
  */
-function useViewAnnouncement(): string {
-  const { sidebar } = useApp();
+function ViewAnnouncer() {
+  const sidebar = useSidebar();
   const nav = useNav(useShallow((s) => ({ view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, settingsOpen: s.settingsOpen })));
   const folders = useMemo(() => (sidebar?.accounts ?? []).flatMap((a) => a.folders), [sidebar]);
   const name = nav.settingsOpen ? "Settings" : viewTitle({ ...nav, search: "", searchOpen: false }, folders, sidebar?.projects);
@@ -70,14 +71,14 @@ function useViewAnnouncement(): string {
     }
     setSaid(name);
   }, [name]);
-  return said;
+  return <div className="sr-only" aria-live="polite">{said}</div>;
 }
 
 /** "Ask anything" belongs on mail and Home. Settings, Read receipts, Agent activity and Scheduled have their own content to read. */
 const NO_ASK_VIEWS = new Set(["receipts", "agent_activity", "scheduled"]);
 
 export function AppShell() {
-  const { narrow } = useApp();
+  const { narrow } = useAppCore();
   const view = useNav((s) => s.view);
   const collapsed = useNav((s) => s.sidebarCollapsed);
   const narrowExpanded = useNav((s) => s.narrowExpanded);
@@ -87,7 +88,6 @@ export function AppShell() {
   const cmds = useAppCommands();
   useGlobalShortcuts(cmds);
   useHostBridge(cmds);
-  const announcement = useViewAnnouncement();
 
   const hidden = !narrow && collapsed;
   const rail = narrow;
@@ -137,7 +137,7 @@ export function AppShell() {
           )}
         </main>
       </div>
-      <div className="sr-only" aria-live="polite">{announcement}</div>
+      <ViewAnnouncer />
       <Suspense fallback={null}><ComposerHost /></Suspense>
       {/* Kept mounted (display: none) so an open conversation survives a trip through Settings. */}
       <div hidden={settingsOpen || NO_ASK_VIEWS.has(view)}><AskLauncher /></div>

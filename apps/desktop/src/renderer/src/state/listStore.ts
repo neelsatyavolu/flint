@@ -73,7 +73,67 @@ export function queryKey(query: ThreadQuery): string {
 }
 
 function sameItem(a: ThreadListItem, b: ThreadListItem): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (a === b) return true;
+  if (
+    a.id !== b.id ||
+    a.accountId !== b.accountId ||
+    a.subject !== b.subject ||
+    a.snippet !== b.snippet ||
+    a.lastDate !== b.lastDate ||
+    a.messageCount !== b.messageCount ||
+    a.unreadCount !== b.unreadCount ||
+    a.hasAttachments !== b.hasAttachments ||
+    a.pinned !== b.pinned ||
+    a.muted !== b.muted ||
+    a.snoozedUntil !== b.snoozedUntil ||
+    a.category !== b.category ||
+    a.hasDraft !== b.hasDraft
+  ) {
+    return false;
+  }
+  if (a.participants.length !== b.participants.length) return false;
+  for (let i = 0; i < a.participants.length; i++) {
+    if (a.participants[i]!.name !== b.participants[i]!.name || a.participants[i]!.address !== b.participants[i]!.address) return false;
+  }
+  if (a.receipt !== b.receipt) {
+    if (!a.receipt || !b.receipt) return false;
+    if (a.receipt.opened !== b.receipt.opened || a.receipt.total !== b.receipt.total || a.receipt.status !== b.receipt.status || a.receipt.lastOpenAt !== b.receipt.lastOpenAt) return false;
+  }
+  if (a.verificationCode !== b.verificationCode) {
+    if (!a.verificationCode || !b.verificationCode) return false;
+    if (
+      a.verificationCode.id !== b.verificationCode.id ||
+      a.verificationCode.code !== b.verificationCode.code ||
+      a.verificationCode.service !== b.verificationCode.service ||
+      a.verificationCode.expiresAt !== b.verificationCode.expiresAt ||
+      a.verificationCode.used !== b.verificationCode.used
+    ) {
+      return false;
+    }
+  }
+  if (a.invite !== b.invite) {
+    if (!a.invite || !b.invite) return false;
+    if (
+      a.invite.uid !== b.invite.uid ||
+      a.invite.method !== b.invite.method ||
+      a.invite.title !== b.invite.title ||
+      a.invite.start !== b.invite.start ||
+      a.invite.end !== b.invite.end ||
+      a.invite.allDay !== b.invite.allDay ||
+      a.invite.startDate !== b.invite.startDate ||
+      a.invite.state !== b.invite.state ||
+      a.invite.yourResponse !== b.invite.yourResponse ||
+      a.invite.organizerName !== b.invite.organizerName ||
+      a.invite.messageId !== b.invite.messageId
+    ) {
+      return false;
+    }
+  }
+  if (a.draft !== b.draft) {
+    if (!a.draft || !b.draft) return false;
+    if (a.draft.draftId !== b.draft.draftId || a.draft.messageId !== b.draft.messageId) return false;
+  }
+  return true;
 }
 
 /** Reuses unchanged row objects so memoized rows skip rendering after a refetch. */
@@ -186,7 +246,7 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
         set({ loadingMore: false });
         const want = Math.min(Math.max(raw.length, PAGE_SIZE), MAX_REFRESH);
         try {
-          let items: ThreadListItem[] = [];
+          const items: ThreadListItem[] = [];
           let bundles: Bundle[] = [];
           let cursor: string | undefined;
           let nextCursor: string | null = null;
@@ -195,7 +255,7 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
           do {
             const page = await api.listThreads({ ...query, limit: Math.min(MAX_PAGE, want - items.length), ...(cursor ? { cursor } : {}) });
             if (id !== seq) return;
-            items = [...items, ...page.items];
+            items.push(...page.items);
             if (!cursor) bundles = page.bundles;
             nextCursor = page.nextCursor;
             olderOnServer = page.olderOnServer === true;

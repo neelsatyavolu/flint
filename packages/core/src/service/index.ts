@@ -10,8 +10,9 @@ import { wireConnectors } from "./connectors";
 import { wirePorchlight } from "./porchlight";
 import { codesApi, wireCodes } from "./codes";
 import { autofillApi } from "./autofill";
+import { readAttachment } from "./attachments";
 import { codesHelperApi } from "./codesHelper";
-import { composeApi } from "./compose";
+import { wireCompose } from "./compose";
 import { createContext } from "./context";
 import { avatarsApi } from "./avatars";
 import { notifyApi, wireNotifications } from "./notify";
@@ -19,7 +20,7 @@ import { recategorizeIfStale, refreshHeadersIfStale } from "./recategorize";
 import { historyApi } from "./history";
 import { importSparkApi } from "./importSpark";
 import { invitesApi } from "./invites";
-import { backfillInvites } from "./invites-read";
+import { backfillInvites, clearInviteState } from "./invites-read";
 import { readingApi } from "./reading";
 import { receiptsApi } from "./receipts";
 import { settingsApi } from "./settings";
@@ -32,8 +33,14 @@ export type FlintService = FlintApi & {
   /** Opens the database, starts sync, the scheduler and (when enabled) the agent API server. */
   start(): Promise<void>;
   stop(): Promise<void>;
+  /** The computer is going to sleep: drop IMAP sockets cleanly and pause retry timers. */
+  suspend(): void;
   /** The computer woke from sleep: reconnect every account now instead of waiting out its retry backoff. */
   resume(): void;
+  /** Reads an attachment's bytes (serving from cache when available), deduplicating concurrent reads. */
+  readAttachment(attachmentId: number): Promise<Buffer>;
+  /** Unread thread count in the focused inbox (used by the desktop dock/tray badge). */
+  focusedInboxUnreadCount(): number;
 };
 
 export type ServiceOptions = {
@@ -85,6 +92,7 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
   const ctx = createContext(platform, opts);
   const connectors = wireConnectors(ctx);
   const porchlight = wirePorchlight(ctx);
+  const compose = wireCompose(ctx);
   const api: FlintApi = {
     ...connectors.api,
     ...porchlight.api,
@@ -95,7 +103,7 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
     ...readingApi(ctx),
     ...historyApi(ctx),
     ...actionsApi(ctx),
-    ...composeApi(ctx),
+    ...compose.api,
     ...importSparkApi(ctx),
     ...receiptsApi(ctx),
     ...invitesApi(ctx),
@@ -135,8 +143,20 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
       log.info("service started");
     },
 
+    suspend() {
+      if (state === "started") ctx.syncs.suspendAll();
+    },
+
     resume() {
       if (state === "started") ctx.syncs.resumeAll();
+    },
+
+    readAttachment(attachmentId: number) {
+      return readAttachment(ctx, attachmentId);
+    },
+
+    focusedInboxUnreadCount() {
+      return ctx.store.focusedInboxUnreadCount(ctx.now());
     },
 
     async stop() {
@@ -144,8 +164,10 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
       state = "stopped";
       if (headerRefresh) clearTimeout(headerRefresh);
       if (inviteBackfill) clearTimeout(inviteBackfill);
+      await ctx.scheduler.stop();
       unwire();
-      ctx.scheduler.stop();
+      compose.stop();
+      clearInviteState(ctx);
       await connectors.stop();
       await porchlight.stop();
       await stopAgentWiring(ctx);

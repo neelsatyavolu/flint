@@ -4,8 +4,9 @@ import type { CategorizeCandidate } from "../ai/autoCategorize";
 import { stripQuotedAndSignature } from "../ai/context";
 import type { Address, Category, ThreadId } from "../types";
 import { htmlToPlain } from "./fts";
-import { parseJson, Sql } from "./sql";
+import { chunks, parseJson, Sql, sqlFor } from "./sql";
 import { recomputeThreads } from "./rollup";
+import { addressJsonLike, NOT_TRASH_OR_SPAM } from "./threadViews";
 import type { Store } from "./index";
 
 // Queries that feed the AI features: OR-ranked retrieval for "ask your inbox",
@@ -17,16 +18,6 @@ const CANDIDATE_POOL = 300;
 const HALF_LIFE_DAYS = 60;
 const MAX_RECENCY_BOOST = 0.5;
 const BRIEF_TEXT_CHARS = 900;
-
-const sqlCache = new WeakMap<object, Sql>();
-function sqlOf(store: Store): Sql {
-  let q = sqlCache.get(store);
-  if (!q) {
-    q = new Sql(store.db);
-    sqlCache.set(store, q);
-  }
-  return q;
-}
 
 const words = (text: string): string[] => text.match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -51,20 +42,17 @@ type HitRow = { id: number; thread_id: number; date: number; score: number };
  * a thread takes its best message, and newer threads get a boost that halves every 60 days.
  */
 export function rankedThreadSearch(store: Store, query: AiRankedQuery, now: number = Date.now()) {
-  const q = sqlOf(store);
+  const q = sqlFor(store, store.db);
   const match = buildRankedMatch(query.terms, query.phrases);
-  const filters: string[] = [
-    "m.draft = 0",
-    `NOT ${roleMember("trash")}`,
-    `NOT ${roleMember("spam")}`,
-  ];
+  const filters: string[] = ["m.draft = 0", NOT_TRASH_OR_SPAM];
   const params: (string | number)[] = [];
   if (query.after !== undefined) { filters.push("m.date >= ?"); params.push(query.after); }
   if (query.before !== undefined) { filters.push("m.date < ?"); params.push(query.before); }
-  const senders = query.from.map((f) => f.trim().toLowerCase()).filter(Boolean);
+  const senders = query.from.map((f) => f.trim()).filter(Boolean);
   if (senders.length) {
-    filters.push(`(${senders.map(() => "lower(m.from_json) LIKE ? ESCAPE '\\'").join(" OR ")})`);
-    for (const s of senders) params.push(`%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const clauses = senders.map((s) => addressJsonLike("m.from_json", s));
+    filters.push(`(${clauses.map((c) => c.sql).join(" OR ")})`);
+    for (const c of clauses) params.push(...c.params);
   }
 
   let rows: HitRow[];
@@ -99,33 +87,13 @@ export function rankedThreadSearch(store: Store, query: AiRankedQuery, now: numb
 }
 
 type LastRow = {
-  id: number; from_json: string; date: number; seen: number; answered: number; subject: string;
+  id: number; thread_id: number; from_json: string; date: number; seen: number; answered: number; subject: string;
   text: string | null; html: string | null; snippet: string; account_id: string;
 };
 
-function briefOf(store: Store, q: Sql, own: Set<string>, item: { id: number; subject: string; unreadCount: number; messageCount: number }): AiThreadBrief | null {
-  const last = q.get<LastRow>(
-    `SELECT id, from_json, date, seen, answered, subject, snippet, account_id,
-            substr(text_body, 1, 6000) AS text, CASE WHEN text_body IS NULL OR text_body = '' THEN substr(html_body, 1, 20000) END AS html
-     FROM messages WHERE thread_id = ? AND draft = 0 ORDER BY date DESC, id DESC LIMIT 1`,
-    item.id,
-  );
-  if (!last) return null;
-  const from = parseJson<Address[]>(last.from_json, [])[0] ?? NOBODY;
-  const raw = last.text && last.text.trim() ? last.text : last.html ? htmlToPlain(last.html) : last.snippet;
-  const account = store.getAccount(last.account_id);
-  return {
-    threadId: item.id, subject: item.subject, date: last.date, from,
-    lastText: stripQuotedAndSignature(raw).slice(0, BRIEF_TEXT_CHARS),
-    unreadCount: item.unreadCount, messageCount: item.messageCount,
-    lastFromMe: own.has(from.address.toLowerCase()), answered: last.answered === 1,
-    ...(account ? { self: { name: account.name, addresses: [...new Set([account.email, ...account.aliases])] } } : {}),
-  };
-}
-
 /** Threads for the digest, bundle summaries and needs-reply detection, newest first. */
 export function aiThreadBriefs(store: Store, kind: AiThreadListKind, limit: number, now: number = Date.now()): AiThreadBrief[] {
-  const q = sqlOf(store);
+  const q = sqlFor(store, store.db);
   const items = (() => {
     switch (kind) {
       case "unread_people": return store.listThreads({ view: "inbox", focused: true, unreadOnly: true, limit }, now).items;
@@ -137,8 +105,42 @@ export function aiThreadBriefs(store: Store, kind: AiThreadListKind, limit: numb
       }
     }
   })();
+  if (items.length === 0) return [];
   const own = store.ownAddresses();
-  return items.map((i) => briefOf(store, q, own, i)).filter((b): b is AiThreadBrief => b !== null);
+  const accounts = new Map(store.listAccounts().map((a) => [a.id, a]));
+  const latestByThread = new Map<number, LastRow>();
+  for (const part of chunks(items.map((i) => i.id))) {
+    for (const row of q.all<LastRow>(
+      `WITH ranked AS (
+         SELECT id, thread_id, from_json, date, seen, answered, subject, snippet, account_id,
+                substr(text_body, 1, 6000) AS text,
+                CASE WHEN text_body IS NULL OR text_body = '' THEN substr(html_body, 1, 20000) END AS html,
+                ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY date DESC, id DESC) AS rn
+         FROM messages WHERE thread_id IN (${Sql.marks(part.length)}) AND draft = 0
+       )
+       SELECT id, thread_id, from_json, date, seen, answered, subject, snippet, account_id, text, html
+       FROM ranked WHERE rn = 1`,
+      ...part,
+    )) {
+      latestByThread.set(row.thread_id, row);
+    }
+  }
+  const out: AiThreadBrief[] = [];
+  for (const item of items) {
+    const last = latestByThread.get(item.id);
+    if (!last) continue;
+    const from = parseJson<Address[]>(last.from_json, [])[0] ?? NOBODY;
+    const raw = last.text && last.text.trim() ? last.text : last.html ? htmlToPlain(last.html) : last.snippet;
+    const account = accounts.get(last.account_id);
+    out.push({
+      threadId: item.id, subject: item.subject, date: last.date, from,
+      lastText: stripQuotedAndSignature(raw).slice(0, BRIEF_TEXT_CHARS),
+      unreadCount: item.unreadCount, messageCount: item.messageCount,
+      lastFromMe: own.has(from.address.toLowerCase()), answered: last.answered === 1,
+      ...(account ? { self: { name: account.name, addresses: [...new Set([account.email, ...account.aliases])] } } : {}),
+    });
+  }
+  return out;
 }
 
 // ---------- AI categorization ----------
@@ -152,7 +154,7 @@ type CandidateRow = {
 
 /** Recent inbox mail from people the user has never written to, still filed as people. Newest first. */
 export function categorizeCandidates(store: Store, now: number, limit: number): CategorizeCandidate[] {
-  const q = sqlOf(store);
+  const q = sqlFor(store, store.db);
   const own = store.ownAddresses();
   const rows = q.all<CandidateRow>(
     `SELECT m.id, m.thread_id, m.from_json, m.subject, m.date, m.snippet, m.in_reply_to,
@@ -164,10 +166,19 @@ export function categorizeCandidates(store: Store, now: number, limit: number): 
      ORDER BY m.date DESC LIMIT ${limit * 8}`,
     now - CANDIDATE_WINDOW_MS,
   );
+  const parsed = rows.map((r) => ({ r, from: parseJson<Address[]>(r.from_json, [])[0] }));
+  const checkEmails = [...new Set(parsed.map((p) => p.from?.address.toLowerCase()).filter((e): e is string => typeof e === "string" && e.length > 0 && !own.has(e)))];
+  const sentTo = new Set<string>();
+  for (const part of chunks(checkEmails)) {
+    for (const c of q.all<{ email: string }>(`SELECT email FROM contacts WHERE sent_count > 0 AND email IN (${Sql.marks(part.length)})`, ...part)) {
+      sentTo.add(c.email);
+    }
+  }
   const out: CategorizeCandidate[] = [];
-  for (const r of rows) {
-    const from = parseJson<Address[]>(r.from_json, [])[0];
-    if (!from || own.has(from.address.toLowerCase()) || store.hasSentTo(from.address)) continue;
+  for (const { r, from } of parsed) {
+    if (!from) continue;
+    const email = from.address.toLowerCase();
+    if (own.has(email) || sentTo.has(email)) continue;
     const text = r.text && r.text.trim() ? r.text : r.html ? htmlToPlain(r.html) : r.snippet;
     out.push({
       messageId: r.id, threadId: r.thread_id, from, subject: r.subject, text: text.slice(0, 3000),
@@ -183,7 +194,7 @@ export function categorizeCandidates(store: Store, now: number, limit: number): 
  * Returns the thread ids whose category changed, for a mail_changed event.
  */
 export function applyCategoryVerdicts(store: Store, verdicts: { messageId: number; category: Category }[]): ThreadId[] {
-  const q = sqlOf(store);
+  const q = sqlFor(store, store.db);
   const changed = new Set<ThreadId>();
   store.transaction(() => {
     for (const v of verdicts) {

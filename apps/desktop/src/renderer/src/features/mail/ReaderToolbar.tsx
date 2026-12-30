@@ -3,7 +3,7 @@ import type { ThreadDetail } from "@flint/core";
 import { flint } from "../../lib/api";
 import { IconButton, Menu, useToast } from "../../ui";
 import type { MenuItem } from "../../ui";
-import { useApp } from "../../state/AppContext";
+import { useAppCore } from "../../state/AppContext";
 import { navStore, useNav } from "../../state/nav";
 import { useThreadActions } from "../../state/useActions";
 import { replyTarget } from "../../state/compose";
@@ -19,7 +19,7 @@ const ICON = { size: 18, strokeWidth: 1.5 } as const;
 export const OUT_OF_INBOX = new Set(["archive", "trash", "spam", "blocked", "folder", "project"]);
 
 export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) {
-  const { settings } = useApp();
+  const { settings } = useAppCore();
   const view = useNav((s) => s.view);
   const { run } = useThreadActions();
   const toast = useToast();

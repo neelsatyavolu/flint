@@ -141,5 +141,9 @@ describe("badgeCount", () => {
     expect(await badgeCount("off", api)).toBe(0);
     expect(await badgeCount("people_unread", api)).toBe(203);
     expect(listThreads).toHaveBeenLastCalledWith(expect.objectContaining({ view: "inbox", focused: true, unreadOnly: true, cursor: "c1" }));
+
+    const focusedInboxUnreadCount = vi.fn(() => 12);
+    expect(await badgeCount("people_unread", { getSidebar, listThreads, focusedInboxUnreadCount } as never)).toBe(12);
+    expect(focusedInboxUnreadCount).toHaveBeenCalledOnce();
   });
 });

@@ -85,6 +85,7 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
   let unsubscribe: (() => void) | null = null;
   let wanted: Wanted = { enabled: false, autofill: false, shortcut: "" };
   let proc: HelperProcess | null = null;
+  let helperReady = false;
   let trusted: boolean | null = null;
   let waiting: HelperCode[] = [];
   let failures = 0;
@@ -97,6 +98,8 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
   let demoTimer: Timer | null = null;
   /** Accelerator that is free to use (probed or held); what status reports. */
   let shortcutActive: string | null = null;
+  /** Accelerator last probed or held, so unchanged shortcuts aren't re-probed on every refresh. */
+  let probedShortcut: string | null = null;
   /** Accelerator registered right now; only while a code is waiting. */
   let shortcutHeld: string | null = null;
   let pendingShutdown: Promise<void> | null = null;
@@ -140,7 +143,7 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
     }
     if (seq !== refreshSeq || stopped) return;
     waiting = on() ? list : [];
-    send({ op: "codes", codes: waiting });
+    if (helperReady) send({ op: "codes", codes: waiting });
     scheduleExpiry();
     syncShortcut();
   }
@@ -154,6 +157,11 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
       try { deps.shortcuts.unregister(shortcutHeld); } catch { /* already gone */ }
       shortcutHeld = null;
     }
+    if (!accel) {
+      shortcutActive = null;
+      probedShortcut = null;
+      return;
+    }
     if (shortcutActive && shortcutActive !== accel) shortcutActive = null;
     if (hold) {
       if (shortcutHeld !== hold) {
@@ -161,13 +169,15 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
         try { ok = deps.shortcuts.register(hold, onShortcut); } catch { ok = false; }
         shortcutHeld = ok ? hold : null;
         shortcutActive = shortcutHeld;
+        probedShortcut = hold;
         if (!ok) log("could not register the shortcut");
       }
-    } else if (accel && shortcutActive !== accel) {
-      // No code is waiting, so keep the key free for other apps; just check that it could be taken.
+    } else if (probedShortcut !== accel) {
+      // No code is waiting, so keep the key free for other apps; probe only when the shortcut changes.
       let ok = false;
       try { ok = deps.shortcuts.register(accel, () => {}); } catch { ok = false; }
       if (ok) { try { deps.shortcuts.unregister(accel); } catch { /* already gone */ } }
+      probedShortcut = accel;
       shortcutActive = ok ? accel : null;
       if (!ok) log("could not register the shortcut");
     }
@@ -190,6 +200,7 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
       return;
     }
     proc = p;
+    helperReady = false;
     trusted = null;
     startedAt = now();
     let intentional = false;
@@ -198,12 +209,12 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
     p.onExit(() => {
       if (proc !== p) return;
       proc = null;
+      helperReady = false;
       trusted = null;
       if (intentional || stopped) return;
       onHelperGone(now() - startedAt);
     });
     send({ op: "status" });
-    void refreshCodes();
   }
 
   function onHelperGone(uptime: number): void {
@@ -229,6 +240,7 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
     if (!p) return Promise.resolve();
     intentionalExit.get(p)?.();
     proc = null;
+    helperReady = false;
     trusted = null;
     const promise: Promise<void> = new Promise<void>((resolve) => {
       const timers: Timer[] = [];
@@ -260,8 +272,9 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
           void shutdownHelper();
           return;
         }
+        helperReady = true;
         trusted = ev.trusted;
-        send({ op: "codes", codes: liveCodes() });
+        void refreshCodes();
         return;
       case "permission":
         trusted = ev.trusted;

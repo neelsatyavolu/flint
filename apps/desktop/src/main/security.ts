@@ -1,7 +1,7 @@
 import type { BrowserWindow, Session } from "electron";
 import { app, shell } from "electron";
 import { buildCsp } from "./csp";
-import { isSafeExternalUrl, isSameOrigin } from "./ipc-core";
+import { createOriginMatcher, isSafeExternalUrl } from "./ipc-core";
 import type { RequestFilter } from "./request-filter";
 
 const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-sanitized-write"]);
@@ -10,7 +10,7 @@ const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-sanitized-write
 export function secureSession(ses: Session, opts: { appOrigin: string; dev: boolean; filter: RequestFilter }): void {
   const csp = buildCsp({ dev: opts.dev });
 
-  ses.webRequest.onHeadersReceived((details, callback) => {
+  ses.webRequest.onHeadersReceived({ urls: [`${opts.appOrigin}/*`] }, (details, callback) => {
     const isDocument = details.resourceType === "mainFrame" || details.resourceType === "subFrame";
     if (!isDocument || !details.url.startsWith(opts.appOrigin)) {
       callback({});
@@ -23,7 +23,7 @@ export function secureSession(ses: Session, opts: { appOrigin: string; dev: bool
     callback({ responseHeaders: { ...headers, "Content-Security-Policy": [csp] } });
   });
 
-  ses.webRequest.onBeforeRequest((details, callback) => {
+  ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
     callback({ cancel: opts.filter.shouldBlock(details.url) });
   });
 
@@ -36,9 +36,10 @@ export function lockNavigation(win: BrowserWindow, appOrigin: string): void {
   const openOutside = (url: string): void => {
     if (isSafeExternalUrl(url)) void shell.openExternal(url);
   };
+  const matchesOrigin = createOriginMatcher(appOrigin);
   const isInternal = (url: string): boolean => {
     if (url === "about:srcdoc" || url === "about:blank") return true;
-    return isSameOrigin(url, appOrigin);
+    return matchesOrigin(url);
   };
 
   win.webContents.setWindowOpenHandler(({ url }) => {

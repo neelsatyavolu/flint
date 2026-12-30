@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { MessageView } from "@flint/core";
 import { adaptMailForDarkCached } from "../../lib/mailDark";
 import { useResolvedTheme } from "../../lib/theme";
-import { useApp } from "../../state/AppContext";
+import { useAppCore } from "../../state/AppContext";
 
 /** How a message's HTML is presented. FROZEN: MessageBody and the message ... menu read this. */
 export type MailAppearance = {
@@ -35,7 +35,7 @@ export const useOriginalChoice = create<{ original: Record<number, boolean>; tog
  * With `enabled` false nothing is adapted (canToggle stays false), for callers that only need it later, like a menu.
  */
 export function useMailAppearance(message: MessageView, enabled = true): MailAppearance {
-  const { settings } = useApp();
+  const { settings } = useAppCore();
   const theme = useResolvedTheme();
   const flipped = useOriginalChoice((s) => s.original[message.id] === true);
   const toggle = useOriginalChoice((s) => s.toggle);

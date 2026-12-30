@@ -153,23 +153,39 @@ export class ReceiptsRepo {
   summariesForThreads(threadIds: ThreadId[], own: ReadonlySet<string>): Map<ThreadId, ReceiptSummary> {
     const out = new Map<ThreadId, ReceiptSummary>();
     if (threadIds.length === 0) return out;
-    const rows = this.q.all<TrackedRow>(
-      `SELECT t.* FROM tracked_messages t WHERE t.thread_id IN (${Sql.marks(threadIds.length)}) ORDER BY t.sent_at DESC, t.id DESC`, ...threadIds,
-    );
-    const latest = new Map<number, TrackedRow>();
-    for (const r of rows) if (r.thread_id !== null && !latest.has(r.thread_id)) latest.set(r.thread_id, r);
     const ownList = [...own];
-    for (const [threadId, t] of latest) {
-      if (ownList.length) {
-        const later = this.q.get<{ n: number }>(
-          `SELECT 1 AS n FROM messages WHERE thread_id = ? AND date > ? AND message_id IS NOT ? AND draft = 0
-             AND lower(json_extract(from_json, '$[0].address')) IN (${Sql.marks(ownList.length)}) LIMIT 1`,
-          threadId, t.sent_at, t.message_id, ...ownList,
-        );
-        if (later) continue;
+    const hasLaterExpr = ownList.length
+      ? `EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.thread_id AND m.date > t.sent_at AND m.message_id IS NOT t.message_id AND m.draft = 0 AND lower(json_extract(m.from_json, '$[0].address')) IN (${Sql.marks(ownList.length)}))`
+      : "0";
+    const latest = new Map<number, { id: number; hasLater: number }>();
+    for (const part of chunks(threadIds)) {
+      const rows = this.q.all<{ id: number; thread_id: number | null; has_later: number }>(
+        `SELECT t.id, t.thread_id, ${hasLaterExpr} AS has_later FROM tracked_messages t
+         WHERE t.thread_id IN (${Sql.marks(part.length)}) ORDER BY t.sent_at DESC, t.id DESC`,
+        ...ownList, ...part,
+      );
+      for (const r of rows) {
+        if (r.thread_id !== null && !latest.has(r.thread_id)) latest.set(r.thread_id, { id: r.id, hasLater: r.has_later });
       }
-      const recipients = this.q.all<RecipientRow>("SELECT * FROM tracked_recipients WHERE tracked_id = ?", t.id);
-      out.set(threadId, summarize(recipients.map((r) => ({ status: r.status as ReceiptStatus, lastOpenAt: r.last_open_at }))));
+    }
+    const activeByTracked = new Map<number, ThreadId>();
+    for (const [threadId, t] of latest) {
+      if (t.hasLater === 0) activeByTracked.set(t.id, threadId);
+    }
+    if (activeByTracked.size === 0) return out;
+    const recsByTracked = new Map<number, { status: ReceiptStatus; lastOpenAt: number | null }[]>();
+    for (const part of chunks([...activeByTracked.keys()])) {
+      for (const r of this.q.all<{ tracked_id: number; status: string; last_open_at: number | null }>(
+        `SELECT tracked_id, status, last_open_at FROM tracked_recipients WHERE tracked_id IN (${Sql.marks(part.length)})`,
+        ...part,
+      )) {
+        const entry = { status: r.status as ReceiptStatus, lastOpenAt: r.last_open_at };
+        const list = recsByTracked.get(r.tracked_id);
+        if (list) list.push(entry); else recsByTracked.set(r.tracked_id, [entry]);
+      }
+    }
+    for (const [trackedId, threadId] of activeByTracked) {
+      out.set(threadId, summarize(recsByTracked.get(trackedId) ?? []));
     }
     return out;
   }
@@ -186,7 +202,10 @@ export class ReceiptsRepo {
       events.push(...this.q.all<EventRow>(`SELECT * FROM receipt_events WHERE recipient_id IN (${Sql.marks(part.length)}) AND counted = 1 ORDER BY at`, ...part));
     }
     const eventsByRecipient = new Map<number, EventRow[]>();
-    for (const e of events) eventsByRecipient.set(e.recipient_id, [...(eventsByRecipient.get(e.recipient_id) ?? []), e]);
+    for (const e of events) {
+      const list = eventsByRecipient.get(e.recipient_id);
+      if (list) list.push(e); else eventsByRecipient.set(e.recipient_id, [e]);
+    }
     const byTracked = new Map<number, ReceiptRecipient[]>();
     for (const r of recipients) {
       const mapped: ReceiptRecipient = {
@@ -194,7 +213,8 @@ export class ReceiptsRepo {
         openCount: r.open_count, repliedAt: r.replied_at, note: r.note,
         possiblyForwarded: isPossiblyForwarded((eventsByRecipient.get(r.id) ?? []).map((e) => ({ at: e.at, fingerprint: e.fingerprint, client: e.client }))),
       };
-      byTracked.set(r.tracked_id, [...(byTracked.get(r.tracked_id) ?? []), mapped]);
+      const list = byTracked.get(r.tracked_id);
+      if (list) list.push(mapped); else byTracked.set(r.tracked_id, [mapped]);
     }
     return tracked.map((t) => {
       const recs = byTracked.get(t.id) ?? [];

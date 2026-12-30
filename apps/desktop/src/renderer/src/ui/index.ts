@@ -12,7 +12,7 @@ export { IconButton, type IconButtonProps } from "./IconButton";
 export { Input, TextArea, type InputProps, type TextAreaProps } from "./Input";
 export { Kbd } from "./Kbd";
 export { MailFrame } from "./MailFrame";
-export { Menu, ContextMenu, type MenuItem, type MenuAction } from "./Menu";
+export { AnchoredMenu, Menu, ContextMenu, type MenuItem, type MenuAction } from "./Menu";
 export { Popover } from "./Popover";
 export { ResizeHandle, usePersistedSize } from "./ResizeHandle";
 export { SectionLabel } from "./SectionLabel";

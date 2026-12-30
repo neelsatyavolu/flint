@@ -10,6 +10,7 @@ import { openAttachment } from "./attachments";
 import { ensureBodies } from "./bodies";
 import type { ServiceContext } from "./context";
 import { authOutcome, imagePolicy } from "./imagePolicy";
+import { clearSanitizeCache, toMessageView, viewEnv } from "./messageView";
 import type { SyncManager } from "./syncManager";
 import { isPublicAddress, isPublicHttpsUrl, resolvesToPublicOnly } from "./unsubscribe";
 
@@ -137,6 +138,63 @@ describe("body fetching", () => {
     await ensureBodies(store, syncs, ids, 50);
     expect(Date.now() - started).toBeLessThan(2000);
     expect(fetched).toEqual(ids.filter((i) => i !== hung));
+  });
+});
+
+describe("messageView sanitize cache", () => {
+  it("caches sanitized output across repeated views and invalidates when rawHtml or image allowance changes", () => {
+    clearSanitizeCache();
+    const store = makeStore();
+    const seed = seedImap(store);
+    const [o] = store.ingestMessages(seed.account.id, seed.inbox.id, [msg({ uid: 1, subject: "News" })]);
+    store.setBody(o!.messageRowId, { text: "hello", html: '<p>Hi</p><img src="https://cdn.example.org/pic.jpg">' });
+    const settings = { ...DEFAULT_SETTINGS, inbox: { ...DEFAULT_SETTINGS.inbox, remoteImages: "never" as const } };
+
+    const row1 = store.getThreadRows(o!.threadId)!.messages[0]!;
+    const v1 = toMessageView(viewEnv(store, settings), row1);
+    const v2 = toMessageView(viewEnv(store, settings), row1);
+    expect(v1.remoteImages).toBe("blocked");
+    expect(v2.html).toBe(v1.html);
+
+    // Updating body produces fresh output even for the same message id.
+    store.setBody(o!.messageRowId, { text: "updated", html: "<p>Updated</p>" });
+    const row2 = store.getThreadRows(o!.threadId)!.messages[0]!;
+    const v3 = toMessageView(viewEnv(store, settings), row2);
+    expect(v3.html).toContain("Updated");
+
+    // Allowing remote images produces unblocked HTML.
+    store.setBody(o!.messageRowId, { text: "hello", html: '<img src="https://cdn.example.org/pic.jpg">' });
+    const row3 = store.getThreadRows(o!.threadId)!.messages[0]!;
+    expect(toMessageView(viewEnv(store, settings), row3).remoteImages).toBe("blocked");
+    store.kvSet(`images:message:${o!.messageRowId}`, "1");
+    clearSanitizeCache(o!.messageRowId);
+    const v4 = toMessageView(viewEnv(store, settings), row3);
+    expect(v4.remoteImages).toBe("allowed");
+    expect(v4.html).toContain("https://cdn.example.org/pic.jpg");
+  });
+
+  it("resolves inline CID images including percent-encoded Content-IDs and preserves table/CSS layout", () => {
+    clearSanitizeCache();
+    const store = makeStore();
+    const seed = seedImap(store);
+    const [o] = store.ingestMessages(seed.account.id, seed.inbox.id, [msg({
+      uid: 2,
+      subject: "Newsletter",
+      attachments: [
+        { part: "2", filename: "logo.png", contentType: "image/png", size: 120, contentId: "logo@brand.example", inline: true },
+      ],
+    })]);
+    store.setBody(o!.messageRowId, {
+      text: "hi",
+      html: `<style>.hdr { color: #123456; }</style><table cellpadding="4"><tr><td class="hdr"><img src="cid:logo%40brand.example" width="120" height="40"><img src="cid:logo@brand.example"></td></tr></table>`,
+    });
+    const row = store.getThreadRows(o!.threadId)!.messages[0]!;
+    const attId = row.attachments[0]!.id;
+    const view = toMessageView(viewEnv(store, DEFAULT_SETTINGS), row);
+    expect(view.html).toContain(`flint-attachment://${attId}`);
+    expect(view.html?.match(new RegExp(`flint-attachment://${attId}`, "g"))?.length).toBe(2);
+    expect(view.html).toContain("<table");
+    expect(view.html).toContain(".hdr { color: #123456; }");
   });
 });
 

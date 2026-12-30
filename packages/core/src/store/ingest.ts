@@ -1,13 +1,13 @@
-import { enqueueConnectorIngest } from "./connectors";
-import { enqueuePorchlightIngest } from "./porchlight";
+import { enqueueConnectorIngest, hasActiveConnectors } from "./connectors";
+import { enqueuePorchlightIngest, hasActivePorchlight } from "./porchlight";
 import { categorize } from "../categorize";
-import { tx } from "../db/open";
+import { afterCommit, tx } from "../db/open";
 import { evaluateRules, resolveCategory, senderMatchesBlocked, type RuleMessage } from "../rules";
 import { cleanMessageId } from "../threading";
-import { FlintError, type Account, type AccountId, type Address, type Category, type Folder, type FolderId, type MessageRowId, type Rule, type RuleAction, type ThreadId } from "../types";
+import { FlintError, type Account, type AccountId, type Address, type Category, type FolderId, type MessageRowId, type Rule, type RuleAction, type ThreadId } from "../types";
 import type { AccountsRepo } from "./accounts";
 import type { ContactsRepo } from "./contacts";
-import type { FoldersRepo } from "./folders";
+import type { FolderMeta, FoldersRepo } from "./folders";
 import { bodyTextFor, snippetFrom, writeFts } from "./fts";
 import { addresses, lowerAddr } from "./mappers";
 import type { ReceiptsRepo } from "./receipts";
@@ -23,9 +23,12 @@ type Existing = {
 };
 const EXISTING_COLS = "id, thread_id, folder_id, uid, category, subject, from_json, to_json, cc_json, snippet";
 
+const EXCLUDED_EXPORT_ROLES: Record<string, true> = { spam: true, trash: true, sent: true, drafts: true };
+
 type Run = {
-  account: Account; folder: Folder; own: Set<string>; evaluate: boolean; rules: Rule[]; blocked: Set<string>;
-  folders: Map<string, { id: number; role: string | null }>; touched: Set<ThreadId>; now: number;
+  account: Account; folder: FolderMeta; own: Set<string>; evaluate: boolean; rules: Rule[]; blocked: Set<string>;
+  folders: Map<string, { id: number; role: string | null }>; inboxFolderIds: Set<number>;
+  bodyTexts: Map<number, string> | null; touched: Set<ThreadId>; now: number;
 };
 
 export class IngestRepo {
@@ -53,30 +56,53 @@ export class IngestRepo {
   ingestMessages(accountId: AccountId, folderId: FolderId, items: IngestMessage[], ctx: IngestContext = {}): IngestOutcome[] {
     return tx(this.q.db, () => {
       const account = this.accounts.requireAccount(accountId);
-      const folder = this.folders.requireFolder(folderId);
+      const folder = this.folders.requireFolderMeta(folderId);
       if (folder.accountId !== accountId) throw new FlintError("invalid", "That folder belongs to a different account.");
       const evaluate = ctx.evaluate !== false;
+      const folders = this.#folderMap(accountId);
+      const inboxFolderIds = new Set<number>();
+      for (const f of folders.values()) if (f.role === "inbox") inboxFolderIds.add(f.id);
+      const connectorsActive = items.length > 0 && hasActiveConnectors(this.q);
+      const porchlightActive = items.length > 0 && hasActivePorchlight(this.q);
       const run: Run = {
         account, folder, own: this.accounts.ownAddresses(), evaluate, now: ctx.now ?? Date.now(),
         rules: evaluate ? this.rulesRepo.listRulesFor(accountId) : [],
         blocked: evaluate ? this.rulesRepo.blockedPatterns() : new Set(),
-        folders: this.#folderMap(accountId), touched: new Set(),
+        folders, inboxFolderIds, bodyTexts: connectorsActive ? new Map() : null, touched: new Set(),
       };
       const outcomes = items.map((item) => this.#ingestOne(run, item));
       recomputeThreads(this.q, run.touched);
       this.#attachReceiptChanges(run, outcomes);
-      // Destructive rule actions run after body prefetch in the sync engine. Do not export mail while
-      // it is waiting to move to an excluded folder; archive actions intentionally remain eligible.
-      const excludedRoles = new Set(["spam", "trash", "sent", "drafts"]);
-      const excludedThreads = new Set(outcomes.filter((o) => o.blocked || o.ruleActions.some((action) =>
-        action.type === "trash" || (action.type === "move" && excludedRoles.has(run.folders.get(action.folderPath)?.role ?? "")),
-      )).map((o) => o.threadId));
-      for (const outcome of outcomes) {
-        if (excludedThreads.has(outcome.threadId)) continue;
-        enqueueConnectorIngest(this.q, outcome.messageRowId, run.now);
-        enqueuePorchlightIngest(this.q, outcome.messageRowId, run.now);
+      if (connectorsActive || porchlightActive) {
+        // Destructive rule actions run after body prefetch in the sync engine. Do not export mail while
+        // it is waiting to move to an excluded folder; archive actions intentionally remain eligible.
+        const excludedThreads = new Set(outcomes.filter((o) => o.blocked || o.ruleActions.some((action) =>
+          action.type === "trash" || (action.type === "move" && Object.prototype.hasOwnProperty.call(EXCLUDED_EXPORT_ROLES, run.folders.get(action.folderPath)?.role ?? "")),
+        )).map((o) => o.threadId));
+        const connBlocked = connectorsActive ? (run.evaluate ? run.blocked : this.rulesRepo.blockedPatterns()) : undefined;
+        const connRules = connectorsActive ? (run.evaluate ? run.rules : this.rulesRepo.listRulesFor(accountId)) : undefined;
+        const excludedFolderPaths = connectorsActive ? new Set<string>() : undefined;
+        if (excludedFolderPaths) {
+          for (const [path, f] of run.folders) {
+            if (f.role && Object.prototype.hasOwnProperty.call(EXCLUDED_EXPORT_ROLES, f.role)) excludedFolderPaths.add(path);
+          }
+        }
+        for (const outcome of outcomes) {
+          if (excludedThreads.has(outcome.threadId)) continue;
+          if (connectorsActive) {
+            enqueueConnectorIngest(this.q, outcome.messageRowId, run.now, {
+              blocked: connBlocked, rules: connRules, excludedFolderPaths,
+              bodyText: run.bodyTexts?.get(outcome.messageRowId),
+            });
+          }
+          if (porchlightActive) enqueuePorchlightIngest(this.q, outcome.messageRowId, run.now);
+        }
       }
-      queueMicrotask(() => { for (const listener of this.ingestListeners) listener(); });
+      afterCommit(this.q.db, () => {
+        if (this.ingestListeners.size > 0) {
+          queueMicrotask(() => { for (const listener of this.ingestListeners) listener(); });
+        }
+      });
       return outcomes;
     });
   }
@@ -117,7 +143,7 @@ export class IngestRepo {
   /** Gmail: replaces label membership (labels are folder paths) for messages located at (folder, uid). Returns changed thread ids. */
   applyGmailLabels(folderId: FolderId, updates: { uid: number; labels: string[] }[]): ThreadId[] {
     return tx(this.q.db, () => {
-      const folder = this.folders.requireFolder(folderId);
+      const folder = this.folders.requireFolderMeta(folderId);
       const map = this.#folderMap(folder.accountId);
       const changed = new Set<ThreadId>();
       for (const u of updates) {
@@ -161,7 +187,7 @@ export class IngestRepo {
     for (const path of labels ?? []) {
       let f = map.get(path);
       if (!f) {
-        const created = this.folders.upsertFolder(accountId, { path });
+        const created = this.folders.upsertFolderMeta(accountId, { path });
         f = { id: created.id, role: created.role };
         map.set(path, f);
       }
@@ -216,7 +242,10 @@ export class IngestRepo {
       msg.flags.seen, msg.flags.flagged, msg.flags.answered, msg.flags.draft, msg.hasAttachments, msg.size, row.id,
     );
     if (Object.keys(msg.headers).length) this.q.run("UPDATE messages SET headers_json = ? WHERE id = ?", JSON.stringify(msg.headers), row.id);
-    if (msg.textBody != null || msg.htmlBody != null) this.#writeBody(row, msg.textBody ?? null, msg.htmlBody ?? null);
+    if (msg.textBody != null || msg.htmlBody != null) {
+      const body = this.#writeBody(row, msg.textBody ?? null, msg.htmlBody ?? null);
+      if (run.bodyTexts) run.bodyTexts.set(row.id, body);
+    }
     if (msg.attachments && this.q.get<{ n: number }>("SELECT COUNT(*) AS n FROM attachments WHERE message_id = ?", row.id)!.n === 0) this.#replaceAttachments(row.id, msg.attachments);
 
     const labels = gmail ? msg.gmLabels : undefined;
@@ -258,6 +287,7 @@ export class IngestRepo {
     this.#setMembership(id, memberIds);
     if (msg.attachments?.length) this.#replaceAttachments(id, msg.attachments);
     writeFts(this.q, id, { subject: msg.subject, from: msg.from, to: msg.to, cc: msg.cc, body: bodyText });
+    if (run.bodyTexts) run.bodyTexts.set(id, bodyText);
 
     if (!msg.flags.draft) this.#updateContacts(run, msg, fromMe);
     if (fromMe && msg.messageId) this.receipts.linkSentMessage(run.account.id, msg.headers["x-flint-ref"] ?? null, msg.messageId, threadId);
@@ -266,7 +296,7 @@ export class IngestRepo {
     let actions: RuleAction[] = [];
     if (run.evaluate && !fromMe && !msg.flags.draft) {
       blocked = sender ? senderMatchesBlocked(sender.address, run.blocked) : false;
-      const inInbox = memberIds.some((fid) => [...run.folders.values()].some((f) => f.id === fid && f.role === "inbox"));
+      const inInbox = memberIds.some((fid) => run.inboxFolderIds.has(fid));
       if (!blocked && inInbox) {
         actions = evaluateRules(run.rules, this.#ruleMessage(run.account.id, msg, bodyText));
         const resolved = resolveCategory(actions, category);
@@ -293,11 +323,12 @@ export class IngestRepo {
     }
   }
 
-  #writeBody(row: Existing, text: string | null, html: string | null): void {
+  #writeBody(row: Existing, text: string | null, html: string | null): string {
     const body = bodyTextFor(text, html);
     const snippet = row.snippet || snippetFrom(body);
     this.q.run("UPDATE messages SET text_body = ?, html_body = ?, body_state = 'full', snippet = ? WHERE id = ?", text, html, snippet, row.id);
     writeFts(this.q, row.id, { subject: row.subject, from: addresses(row.from_json), to: addresses(row.to_json), cc: addresses(row.cc_json), body });
+    return body;
   }
 
   #replaceAttachments(messageId: number, list: IngestAttachment[]): void {
