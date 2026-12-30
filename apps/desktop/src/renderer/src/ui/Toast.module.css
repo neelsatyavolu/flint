@@ -1,8 +1,8 @@
 .viewport {
-  /* Bottom-right, above any minimized drafts, so it never covers the thread list. */
+  /* Bottom-right, above any minimized drafts and an open draft's Send button, so it never covers the thread list. */
   position: fixed;
   right: var(--s-4);
-  bottom: max(var(--s-4), var(--bottom-clearance, 0px));
+  bottom: max(var(--s-4), var(--bottom-clearance, 0px), var(--toast-lift, 0px));
   max-width: calc(100vw - 2 * var(--s-4));
   z-index: var(--z-toast);
   display: flex;

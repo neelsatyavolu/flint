@@ -53,6 +53,7 @@ try {
     await win.getByRole("button", { name: /Back to Inbox/ }).click();
   });
 
+  await win.evaluate(() => window.flint.updateSettings({ inbox: { remoteImages: "never" } }));
   await step("open newsletter: iframe renders, height correct, remote images blocked notice", async () => {
     await goTo(win, "Inbox");
     await win.getByRole("button", { name: /Back to Inbox/ }).click().catch(() => undefined);
@@ -85,6 +86,7 @@ try {
     await sh.shot("07-thread-people");
     await win.getByRole("button", { name: /^Reply to/ }).click();
     await sleep(700);
+    await win.getByRole("button", { name: "Send", exact: true }).click({ trial: true });
     await sh.shot("08-inline-reply");
   });
 
@@ -164,7 +166,7 @@ try {
     await win.getByRole("button", { name: "Compose" }).first().click();
     await sleep(700);
     await sh.shot("19-composer-new");
-    await win.getByPlaceholder("To, Cc, Bcc").fill("bob@test.local");
+    await win.getByRole("combobox", { name: "To" }).fill("bob@test.local");
     await win.keyboard.press("Enter");
     await win.getByLabel("Subject").fill("Dinner on Friday");
     await win.locator('[contenteditable="true"]').first().click();

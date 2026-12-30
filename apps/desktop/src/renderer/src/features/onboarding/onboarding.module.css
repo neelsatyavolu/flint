@@ -41,7 +41,7 @@
   /* Bottom-right over the reader, so it never covers list rows. */
   position: fixed;
   right: var(--s-4);
-  bottom: var(--s-4);
+  bottom: max(var(--s-4), var(--bottom-clearance, 0px), var(--toast-lift, 0px));
   z-index: var(--z-toast);
   display: flex;
   align-items: center;

@@ -49,7 +49,10 @@ export class Shooter {
 export const sidebar = (win: Page) => win.locator('nav[aria-label="Mailboxes"]');
 
 export async function goTo(win: Page, label: string): Promise<void> {
-  await sidebar(win).getByText(label, { exact: true }).first().click();
+  const row = sidebar(win).getByText(label, { exact: true }).first();
+  // Archive, Trash, Scheduled, Blocked and Read receipts live under More.
+  if (!(await row.isVisible())) await sidebar(win).getByRole("button", { name: "More", exact: true }).click();
+  await row.click();
   await win.waitForTimeout(300);
 }
 
