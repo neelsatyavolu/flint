@@ -22,6 +22,7 @@ export function blockedApi(ctx: ServiceContext) {
         label: "move blocked mail to Trash",
         local: () => store.moveThreads(ids, { kind: "trash" }),
         server: (actions, locs) => actions.trash(locs),
+        op: { kind: "trash" },
         inverse: inverseMove(store),
       });
     } catch (error) {
@@ -62,6 +63,7 @@ export function blockedApi(ctx: ServiceContext) {
           label: "move mail back to the inbox",
           local: () => store.moveThreads(restore, { kind: "inbox", keepProject: true }),
           server: (actions, locs) => actions.moveToInbox(locs),
+          op: { kind: "move_inbox" },
           inverse: inverseMove(store),
         });
       }

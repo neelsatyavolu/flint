@@ -164,12 +164,19 @@ export class IngestRepo {
     });
   }
 
-  /** Server expunged these UIDs from the folder. Deletes the rows located there. Returns affected thread ids. */
-  removeUids(folderId: FolderId, uids: number[]): ThreadId[] {
+  /**
+   * Server expunged these UIDs from the folder. Deletes the rows located there. Returns affected thread ids.
+   * With keepMoving, a message we are moving ourselves stays: its new folder and UID are recorded when the move is over.
+   */
+  removeUids(folderId: FolderId, uids: number[], opts: { keepMoving?: boolean } = {}): ThreadId[] {
     return tx(this.q.db, () => {
-      const ids: number[] = [];
+      let ids: number[] = [];
       for (const part of chunks(uids)) {
         ids.push(...this.q.all<{ id: number }>(`SELECT id FROM messages WHERE folder_id = ? AND uid IN (${Sql.marks(part.length)})`, folderId, ...part).map((r) => r.id));
+      }
+      if (opts.keepMoving && ids.length) {
+        const { moved } = this.pending.pendingGuards();
+        ids = ids.filter((id) => !moved.has(id));
       }
       return deleteMessages(this.q, ids);
     });

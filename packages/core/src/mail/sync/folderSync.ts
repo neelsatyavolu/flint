@@ -175,5 +175,5 @@ export async function reconcileExpunges(d: Pick<FolderSyncDeps, "store" | "clien
   if (!Array.isArray(found)) return;
   const remote = new Set(found);
   const gone = d.store.listLocalUids(folder.id, min).filter((u) => !remote.has(u));
-  if (gone.length) d.changed(d.store.removeUids(folder.id, gone));
+  if (gone.length) d.changed(d.store.removeUids(folder.id, gone, { keepMoving: true }));
 }

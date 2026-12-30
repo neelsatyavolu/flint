@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActionReport, ServerActions } from "../mail/actions";
+import { reconcileExpunges } from "../mail/sync/folderSync";
 import { makeStore, msg, seedGmail, seedImap } from "../store/testkit";
 import { FlintError, type FlintEvent } from "../types";
 import { createDraftDeletes } from "./draftDeletes";
@@ -28,6 +29,33 @@ function optimisticRig(gmail = false) {
   const view = (v: "inbox" | "trash") => store.listThreads({ view: v }).items.length;
   return { store, s, home, first: first!, events, calls, o, trash, view, connect: () => { up = true; } };
 }
+
+describe("a delete the server has just carried out", () => {
+  /** The inbox as the server has it now: empty. */
+  const lookAtInbox = (r: ReturnType<typeof optimisticRig>) => {
+    r.store.setFolderSyncState(r.home.id, { uidValidity: 1, uidNext: 2 });
+    return reconcileExpunges({ store: r.store, client: { search: async () => [] } as never, changed: () => undefined }, r.store.getFolder(r.home.id)!);
+  };
+
+  it("stays in Trash when the inbox is checked before the move is recorded", async () => {
+    const r = optimisticRig();
+    const actions = { trash: async () => {
+      await lookAtInbox(r);
+      r.store.relocateMessage(r.first.messageRowId, r.store.ensureFolderByRole(r.s.account.id, "trash").id, 7);
+      return ok;
+    } } as unknown as ServerActions;
+    const o = createOptimistic({ store: r.store, emit: () => undefined, undo: new UndoRegistry(), actionsFor: () => actions, caller: () => undefined, now: () => 1000 });
+    await o.run({ label: "move to Trash", local: () => r.store.moveThreads([r.first.threadId], { kind: "trash" }), op: { kind: "trash" }, server: (a, l) => a.trash(l) });
+    expect([r.view("inbox"), r.view("trash")]).toEqual([0, 1]);
+    expect(r.store.getMessage(r.first.messageRowId)).toBeTruthy();
+  });
+
+  it("mail that is gone from the server and not on its way anywhere is still removed", async () => {
+    const r = optimisticRig();
+    await lookAtInbox(r);
+    expect([r.view("inbox"), r.view("trash")]).toEqual([0, 0]);
+  });
+});
 
 describe("deletes that can't reach the server yet", () => {
   it("stay deleted and are sent once the connection is back", async () => {
