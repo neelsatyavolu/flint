@@ -19,18 +19,20 @@ export const inverseFlagged: InverseOp = async (actions, locs) =>
 
 type Home = { kind: "inbox" | "trash" | "spam" | "archive" } | { kind: "folder"; folderId: FolderId } | null;
 
-/** Where a message lived before the action, from the snapshot's membership. Sent mail never moves; drafts only go to Trash. */
-function homeOf(store: Store, memberFolderIds: FolderId[]): Home {
+/** Where a message lived before the action, from the snapshot's membership. Drafts only go to Trash. */
+function homeOf(store: Store, memberFolderIds: FolderId[], gmail: boolean): Home {
   const folders = memberFolderIds.map((id) => store.getFolder(id)).filter((f): f is NonNullable<typeof f> => f !== null);
   const roles = new Set<MailboxRole | null>(folders.map((f) => f.role));
   const drafts = folders.find((f) => f.role === "drafts");
   if (drafts) return { kind: "folder", folderId: drafts.id };
-  if (roles.has("sent")) return null;
   if (roles.has("inbox")) return { kind: "inbox" };
   if (roles.has("trash")) return { kind: "trash" };
   if (roles.has("spam")) return { kind: "spam" };
   const user = folders.find((f) => f.role === null);
   if (user) return { kind: "folder", folderId: user.id };
+  // Trash and Spam take sent mail too. Gmail keeps its Sent label through them, so there it only has to come back out.
+  const sent = folders.find((f) => f.role === "sent");
+  if (sent) return gmail ? { kind: "archive" } : { kind: "folder", folderId: sent.id };
   if (roles.has("archive") || roles.has("all")) return { kind: "archive" };
   return null;
 }
@@ -45,7 +47,7 @@ export const inverseMove = (store: Store): InverseOp => async (actions, locs, sn
   const archive: MessageLocation[] = [];
   const folders = new Map<FolderId, MessageLocation[]>();
   for (const loc of locs) {
-    const home = homeOf(store, before.get(loc.messageRowId) ?? []);
+    const home = homeOf(store, before.get(loc.messageRowId) ?? [], loc.provider === "gmail");
     if (!home) continue;
     if (home.kind === "folder") folders.set(home.folderId, [...(folders.get(home.folderId) ?? []), loc]);
     else ({ inbox, trash, spam, archive })[home.kind].push(loc);

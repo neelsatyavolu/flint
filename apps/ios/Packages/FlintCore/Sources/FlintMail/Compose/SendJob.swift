@@ -59,11 +59,14 @@ public struct SendJob: Sendable {
         public var syncSoon: @Sendable (AccountID) -> Void
         public var emit: @Sendable (FlintEvent) -> Void
         public var now: @Sendable () -> EpochMs
+        /// Keeps a draft for the recipients a sent message did not reach. Returns false when it could not.
+        public var keepForFailed: @Sendable (Draft, [String]) async -> Bool
 
         public init(
             store: any SendJobStore, tracking: any TrackingProvider, mailer: @escaping @Sendable (Account) -> Mailer,
             actions: @escaping @Sendable (AccountID) -> ServerActions?, syncSoon: @escaping @Sendable (AccountID) -> Void = { _ in },
-            emit: @escaping @Sendable (FlintEvent) -> Void, now: @escaping @Sendable () -> EpochMs = { Int(Date().timeIntervalSince1970 * 1000) }
+            emit: @escaping @Sendable (FlintEvent) -> Void, now: @escaping @Sendable () -> EpochMs = { Int(Date().timeIntervalSince1970 * 1000) },
+            keepForFailed: @escaping @Sendable (Draft, [String]) async -> Bool = { _, _ in false }
         ) {
             self.store = store
             self.tracking = tracking
@@ -72,6 +75,7 @@ public struct SendJob: Sendable {
             self.syncSoon = syncSoon
             self.emit = emit
             self.now = now
+            self.keepForFailed = keepForFailed
         }
     }
 
@@ -123,7 +127,14 @@ public struct SendJob: Sendable {
         guard let row = try await store.scheduledSend(id: scheduledId) else { throw FlintError(.notFound, "That send no longer exists.") }
         let messageId = row.messageId ?? MimeBuilder.newMessageId(fromAddress: draft.from)
         if row.messageId == nil { _ = try await store.updateScheduled(scheduledId, ScheduledSendPatch(messageId: .some(messageId))) }
-        let delivery = try await deliver(account: account, draft: draft, messageId: messageId)
+        // With receipts each recipient gets a mail of their own under one Message-ID, so one in Sent says nothing about the others.
+        let oneMail = !draft.track || draft.to.count + draft.cc.count + draft.bcc.count == 1
+        let delivery: Delivery
+        if row.attempts > 0, row.messageId != nil, oneMail, await d.mailer(account).isInSent(try await sentFolders(account), messageId: messageId) {
+            delivery = Delivery(outcome: SendOutcome(messageId: messageId, copies: 1, failed: [], sent: nil))
+        } else {
+            delivery = try await deliver(account: account, draft: draft, messageId: messageId)
+        }
         await afterSend(account: account, draft: draft, delivery: delivery)
         return delivery.outcome.messageId
     }
@@ -194,7 +205,8 @@ public struct SendJob: Sendable {
         }
         if !delivery.outcome.failed.isEmpty {
             let names = delivery.outcome.failed.map(\.address).joined(separator: ", ")
-            d.emit(.toast(.error, message: "Couldn't deliver \"\(subject)\" to \(names). The other recipients got it.", undoToken: nil))
+            let kept = await d.keepForFailed(draft, delivery.outcome.failed.map(\.address))
+            d.emit(.toast(.error, message: "Couldn't deliver \"\(subject)\" to \(names). The other recipients got it.\(kept ? " A copy for the rest is in Drafts." : "")", undoToken: nil))
         }
         if let reason = delivery.untrackedReason {
             d.emit(.toast(.error, message: "Sent \"\(subject)\" without read receipts: \(reason).", undoToken: nil))

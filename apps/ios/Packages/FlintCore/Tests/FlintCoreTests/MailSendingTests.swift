@@ -223,6 +223,27 @@ struct MailSentCopyTests {
         #expect(await r.fake.envelopes(in: "[Gmail]/Sent Mail").count == 1 && location.uid == 2)
     }
 
+    /// The server's copy is only deleted once the clean one is saved: a failed save must not leave nothing in Sent.
+    @Test func theServersCopyStaysWhenTheCleanOneCannotBeSaved() async throws {
+        let r = try await MailerRig.make()
+        await r.fake.deliver(mailTestEnvelope("out", messageId: "<k1@test.local>"), to: "Sent")
+        await r.fake.failNext("append", with: FlintError(.auth, "Signed out."))
+        await #expect(throws: FlintError.self) {
+            _ = try await r.sentCopy.file(folders: SentFolders(provider: .imap, sentPath: "Sent", delaysMs: [0]), messageId: "k1@test.local", cleanMime: Data("Message-ID: <k1@test.local>\r\n\r\nx".utf8))
+        }
+        #expect(await r.sentUids() == [1])
+    }
+
+    @Test func aReplacedDraftThatCannotBeRemovedIsReported() async throws {
+        let r = try await MailerRig.make(folders: [RemoteFolder(path: "INBOX", delimiter: "/"), RemoteFolder(path: "Drafts", delimiter: "/", attributes: ["drafts"])])
+        let runner = MailDirectRunner(r.fake), left = MailLeftovers()
+        let first = try await Mailer.replaceDraft(runner: runner, draftsPath: "Drafts", previous: nil, mime: Data("Message-ID: <d1@x>\r\n\r\none".utf8))
+        await r.fake.failNext("expunge", with: FlintError(.network, "offline"))
+        let old = DraftCopy(messageId: "d1@x", path: "Drafts", uid: first)
+        _ = try await Mailer.replaceDraft(runner: runner, draftsPath: "Drafts", previous: old, mime: Data("Message-ID: <d1@x>\r\n\r\ntwo".utf8)) { await left.add($0) }
+        #expect(await left.all == [old])
+    }
+
     @Test func draftsAreAppendedBeforeThePreviousCopyIsRemoved() async throws {
         let r = try await MailerRig.make(folders: [RemoteFolder(path: "INBOX", delimiter: "/"), RemoteFolder(path: "Drafts", delimiter: "/", attributes: ["drafts"])])
         let runner = MailDirectRunner(r.fake)
@@ -244,4 +265,9 @@ actor MailFakeBox {
     func deliverLate(id: String = "late@test.local") async {
         await fake?.deliver(mailTestEnvelope("late", messageId: "<\(id)>"), to: "Sent")
     }
+}
+
+actor MailLeftovers {
+    private(set) var all: [DraftCopy] = []
+    func add(_ copy: DraftCopy) { all.append(copy) }
 }

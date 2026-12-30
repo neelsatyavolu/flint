@@ -107,7 +107,7 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 **Time moves sideways.** Another month or day comes in from the side it lies on, in the month, the lists and the grid. The chosen day's square glides to the next one, and a folding month slides behind the chosen week.
 
-**Project categories.** A sorted project groups its list by category in place of dates. A subcategory follows its category in the same label, "Dining / Kyoto", the category one step darker. Mail the AI has not read yet comes first under "Not sorted yet". One quiet line under the header says when sorting runs or is stuck.
+**Project categories.** A sorted project groups its list by category in place of dates. A subcategory follows its category in the same label, "Dining / Kyoto", the category one step darker. Mail the AI has not read yet comes first under "Not sorted yet". One quiet line under the header says when sorting runs or is stuck. Drag conversations onto any part of a category to file them there: it gets one outline around its heading and rows, and a dashed "New category" strip waits at the bottom. The same categories lead the Move picker. A heading's "…" (on hover) or right-click renames it.
 
 **First run.** Two halves until there is an inbox: the page on the left (420px column), one of Home's photos for the time of day on the right, inset 12px with a 16px radius. Welcome shows the providers as tiles, Google across the top. Sign-in steps say how to get an app password, one action per line. "You're in" shows the mail arriving and the few settings worth choosing now; every one is optional, lives in Settings too, and Open inbox stays in reach. Preview it with `?fresh`.
 

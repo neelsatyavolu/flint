@@ -117,6 +117,25 @@ struct ServiceDraftTests {
         try await rig.service.deleteDraft(id: draft.id)
     }
 
+    /// A draft whose text or files can't be fetched must not open: the next save would put the incomplete one in its place.
+    @Test func aServerDraftThatCannotBeLoadedInFullDoesNotOpen() async throws {
+        let rig = try await ServiceRig.make()
+        defer { Task { await rig.cleanup() } }
+        let account = try await rig.addAccount()
+        let folder = try await rig.store.ensureFolder(accountId: account.id, role: .drafts)
+        let noText = try await rig.store.ingestMessages(account.id, folder.id, [StoreTestKit.msg(501) { $0.flags = StoreTestKit.draftFlags }], context: IngestContext())
+        await #expect(throws: FlintError.self) { _ = try await rig.service.openServerDraft(messageId: noText[0].messageRowId) }
+        let noFile = try await rig.store.ingestMessages(account.id, folder.id, [StoreTestKit.msg(502) {
+            $0.flags = StoreTestKit.draftFlags
+            $0.attachments = [IngestAttachment(part: "2", filename: "plan.pdf", contentType: "application/pdf", size: 9)]
+        }], context: IngestContext())
+        try await rig.store.setBody(noFile[0].messageRowId, MessageBody(text: "See attached"))
+        await #expect(throws: FlintError.self) { _ = try await rig.service.openServerDraft(messageId: noFile[0].messageRowId) }
+        #expect(try await rig.service.listDrafts().isEmpty)
+        await #expect(throws: FlintError.self) { _ = try await rig.service.createDraft(.forward(messageId: noText[0].messageRowId)) }
+        #expect(try await rig.service.listDrafts().isEmpty)
+    }
+
     @Test func aDraftOnlyOnTheServerOpensAsALocalDraftOnce() async throws {
         let rig = try await ServiceRig.make()
         defer { Task { await rig.cleanup() } }

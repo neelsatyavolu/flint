@@ -3,11 +3,11 @@ import { newMessageId } from "../mail/compose";
 import { resolveAuth } from "../mail/connect";
 import { openSmtp } from "../mail/bridgeSmtp";
 import { assertMaySend, storeSentCopy } from "../mail/sendOnly";
-import { sendTracked, sendUntracked, type SendInput, type SendOutcome, type SentFolders, type Smtp } from "../mail/send";
+import { findSentUid, sendTracked, sendUntracked, type SendInput, type SendOutcome, type SentFolders, type Smtp } from "../mail/send";
 import { injectPixel } from "../receipts";
 import { FlintError, type Account, type Address, type Draft } from "../types";
 import { assertAttachmentsExist, draftMimeInput } from "./compose-mime";
-import { removeDraftDir, draftDir } from "./compose-files";
+import { copyIntoDraft, removeDraftDir, draftDir } from "./compose-files";
 import type { ServerDrafts } from "./compose-server-drafts";
 import type { ComposeHooks, ServiceContext } from "./context";
 
@@ -82,10 +82,14 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
       const outcome = await sendUntracked(transport, { message: base, ...filed });
       // Only after the mail left, so a failed send leaves no phantom row.
       if (block) {
-        ctx.receipts.recordUntracked({
-          accountId: account.id, subject: draft.subject, messageId, recipients: [...draft.to, ...draft.cc, ...draft.bcc],
-          selfAddresses: [...ctx.store.ownAddresses()], reason: block.note,
-        });
+        try {
+          ctx.receipts.recordUntracked({
+            accountId: account.id, subject: draft.subject, messageId, recipients: [...draft.to, ...draft.cc, ...draft.bcc],
+            selfAddresses: [...ctx.store.ownAddresses()], reason: block.note,
+          });
+        } catch (error) {
+          log.warn("could not note that a message went out without receipts", { reason: (error as Error).message });
+        }
       }
       return { outcome, ref, untrackedReason: block?.toast ?? null };
     }
@@ -119,6 +123,35 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
   }
 }
 
+/** A sent draft is deleted, so what some recipients did not get is kept as a new draft addressed to them alone. */
+async function keepForFailed(ctx: ServiceContext, draft: Draft, failed: string[]): Promise<boolean> {
+  const { store } = ctx;
+  const missed = new Set(failed.map((a) => a.toLowerCase()));
+  const only = (list: Address[]): Address[] => list.filter((a) => missed.has(a.address.trim().toLowerCase()));
+  const copy = store.createDraft({
+    accountId: draft.accountId, from: draft.from, mode: draft.mode, sourceMessageId: draft.sourceMessageId, threadId: draft.threadId,
+    to: only(draft.to), cc: only(draft.cc), bcc: only(draft.bcc), subject: draft.subject, html: draft.html, quotedHtml: draft.quotedHtml,
+    signatureId: draft.signatureId, track: draft.track, inReplyTo: store.getDraftMeta(draft.id).inReplyTo, references: store.getDraftMeta(draft.id).references,
+    createdBy: draft.createdBy,
+  }, ctx.now());
+  const attachments: Draft["attachments"] = [];
+  for (const a of draft.attachments) attachments.push(await copyIntoDraft(draftDir(ctx.platform.dataDir, copy.id), a.path, attachments));
+  if (attachments.length) store.updateDraft(copy.id, { attachments }, ctx.now());
+  return true;
+}
+
+/** True when a try that ended in an error reached the server after all: the message is in Sent. */
+async function alreadySent(ctx: ServiceContext, account: Account, messageId: string): Promise<boolean> {
+  const path = account.sendOnly ? null : sentFolders(ctx, account).sentPath;
+  if (!path) return false;
+  try {
+    return (await findSentUid(ctx.syncs.get(account.id), path, messageId)) !== null;
+  } catch (error) {
+    log.warn("could not check Sent before trying again", { reason: (error as Error).message });
+    return false;
+  }
+}
+
 /** Everything after the SMTP hand-off. The mail is gone by now, so nothing here may throw. */
 async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, delivery: Delivery): Promise<void> {
   const { store } = ctx;
@@ -138,7 +171,14 @@ async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, de
     }
     if (outcome.failed.length > 0) {
       const names = outcome.failed.map((f) => f.address).join(", ");
-      ctx.emit({ type: "toast", level: "error", message: `Couldn't deliver "${draft.subject || "(no subject)"}" to ${names}. The other recipients got it.` });
+      const kept = await keepForFailed(ctx, draft, outcome.failed.map((f) => f.address)).catch((e: Error) => {
+        log.warn("could not keep a draft for the recipients that failed", { reason: e.message });
+        return false;
+      });
+      ctx.emit({
+        type: "toast", level: "error",
+        message: `Couldn't deliver "${draft.subject || "(no subject)"}" to ${names}. The other recipients got it.${kept ? " A copy for the rest is in Drafts." : ""}`,
+      });
     }
     if (delivery.untrackedReason) {
       ctx.emit({ type: "toast", level: "error", message: `Sent "${draft.subject || "(no subject)"}" without read receipts: ${delivery.untrackedReason}.` });
@@ -170,7 +210,11 @@ export function createSendJob(ctx: ServiceContext): NonNullable<ComposeHooks["se
     const row = store.requireScheduled(scheduledId);
     const messageId = row.messageId ?? newMessageId(draft.from);
     if (!row.messageId) store.updateScheduled(scheduledId, { messageId });
-    const delivery = await deliver(ctx, account, draft, messageId);
+    // With receipts each recipient gets a mail of their own under one Message-ID, so one in Sent says nothing about the others.
+    const oneMail = !draft.track || draft.to.length + draft.cc.length + draft.bcc.length === 1;
+    const delivery: Delivery = row.attempts > 0 && row.messageId && oneMail && (await alreadySent(ctx, account, messageId))
+      ? { outcome: { messageId, copies: 1, failed: [], sent: null }, ref: null, untrackedReason: null }
+      : await deliver(ctx, account, draft, messageId);
     await afterSend(ctx, account, draft, delivery);
     return { messageId: delivery.outcome.messageId };
   };

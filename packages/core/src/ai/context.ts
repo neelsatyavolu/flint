@@ -97,7 +97,7 @@ function truncate(text: string, max: number): string {
 
 /** Escapes anything that could close the tag the thread is wrapped in. */
 export function neutralizeTags(text: string): string {
-  return text.replace(/<\/?\s*(email_thread|mail_excerpts|draft|text|parts)\b/gi, (m) => m.replace("<", "&lt;"));
+  return text.replace(/<\/?\s*(email_thread|mail_excerpts|placed|draft|text|parts)\b/gi, (m) => m.replace("<", "&lt;"));
 }
 
 /**

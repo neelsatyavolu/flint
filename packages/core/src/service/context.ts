@@ -138,8 +138,9 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
         const byAccount = new Map<AccountId, typeof locations>();
         for (const l of locations) byAccount.set(l.accountId, [...(byAccount.get(l.accountId) ?? []), l]);
         for (const [accountId, locs] of byAccount) {
-          const report = await syncs.get(accountId).actions.setSeen(locs, false).catch((e: Error) => ({ ok: false, errors: [{ message: e.message }] }));
-          if (!report.ok) log.warn("could not mark a woken thread unread on the server", { accountId });
+          // On disk first, so a sync while offline can't mark it read again.
+          store.addPendingOp(accountId, { kind: "seen", arg: false }, locs.map((l) => l.messageRowId), now());
+          await optimistic.replayPending(accountId);
         }
       },
       onReminder: ({ threadId, outcome, message }) => {

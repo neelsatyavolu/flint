@@ -116,7 +116,10 @@ public actor ServerDrafts {
             let trash = account.provider == .gmail ? try await store.folder(accountId: account.id, role: .trash)?.path : nil
             let previous = meta.serverUid == nil && meta.serverMessageId == nil ? nil : DraftCopy(
                 messageId: meta.serverMessageId, path: folder.path, uid: meta.serverUid, uidValidity: try await store.folderSyncState(folder.id).uidValidity)
-            var uid = try await Mailer.replaceDraft(runner: runner, draftsPath: folder.path, previous: previous, mime: mime, gmailTrash: trash)
+            var uid = try await Mailer.replaceDraft(runner: runner, draftsPath: folder.path, previous: previous, mime: mime, gmailTrash: trash) { [deletes] old in
+                // Exactly that copy: another app's newer version of the draft has the same Message-ID.
+                await deletes.discard(accountId: account.id, DraftCopy(messageId: nil, path: old.path, uid: old.uid))
+            }
             // Some servers don't say where they put it.
             if uid == nil { uid = try? await SentCopy(runner: runner).findUids(path: folder.path, messageId: messageId).first }
             if try await store.setServerCopy(draftId, accountId: account.id, uid: uid, messageId: messageId) {

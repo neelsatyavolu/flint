@@ -217,6 +217,17 @@ struct MailGmailActionsTests {
         #expect(calls.contains("move"))
     }
 
+    @Test func mailTakenOutOfSpamIsFoundAgainInAllMailSoUndoWorks() async throws {
+        let r = try await gmailRig()
+        let spam = await r.fake.deliver(mailTestEnvelope("m", messageId: "<s1@x>"), to: "[Gmail]/Spam")
+        await r.fake.deliver(mailTestEnvelope("other", messageId: "<o1@x>"), to: "[Gmail]/All Mail")
+        let all = await r.fake.deliver(mailTestEnvelope("m", messageId: "<s1@x>"), to: "[Gmail]/All Mail")
+        let report = await r.actions.moveToInbox([r.loc("[Gmail]/Spam", uid: spam, row: 7, messageId: "<s1@x>", provider: .gmail)])
+        #expect(report.ok)
+        let last = try #require(await r.store.relocations.last)
+        #expect(last.row == 7 && last.folder == r.folders["[Gmail]/All Mail"]!.id && last.uid == all)
+    }
+
     @Test func archivingMailThatIsNotInTheInboxIsAlreadyDone() async throws {
         let r = try await gmailRig()
         let all = await r.fake.deliver(mailTestEnvelope("m", messageId: "<g2@x>"), to: "[Gmail]/All Mail")

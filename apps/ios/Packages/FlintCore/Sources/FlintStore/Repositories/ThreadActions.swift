@@ -124,7 +124,9 @@ extension GRDBStore {
     public func setPinned(_ threadIds: [ThreadID], pinned: Bool) async throws -> ActionResult {
         try await write { db in
             try ThreadActionsSQL.apply(db, threadIds) { msgs in
-                let changed = msgs.filter { !$0.draft && $0.flagged != pinned }.map(\.id)
+                // Drafts are left alone unless the thread is nothing but a draft.
+                let withMail = Set(msgs.filter { !$0.draft }.map(\.threadId))
+                let changed = msgs.filter { (!$0.draft || !withMail.contains($0.threadId)) && $0.flagged != pinned }.map(\.id)
                 try ThreadActionsSQL.setColumn(db, "flagged", pinned, changed)
                 try ThreadActionsSQL.updateThreads(db, "pinned = ?", [pinned], threadIds)
                 return changed

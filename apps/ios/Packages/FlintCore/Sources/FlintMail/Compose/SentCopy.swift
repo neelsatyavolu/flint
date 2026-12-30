@@ -76,26 +76,25 @@ public struct SentCopy: Sendable {
         return Set(rows.filter { ($0.labels ?? []).contains { $0.lowercased() == "\\inbox" || $0.lowercased() == "inbox" } }.map(\.uid))
     }
 
-    /// Removes server-saved copies. On Gmail, mail that also has the Inbox label is the user's received copy and is never deleted.
-    /// Returns the UIDs that were kept for that reason.
-    private func removeServerCopies(_ folders: SentFolders, sentPath: String, found: [Int], messageId: String) async throws -> [Int] {
-        guard !found.isEmpty else { return [] }
+    /// Server copies taken out of Sent. Nothing is gone for good until these are deleted, so the clean copy can be saved first.
+    private struct Doomed { var path: String; var uids: [Int]; var kept: [Int] = [] }
+
+    /// Takes server-saved copies out of Sent. On Gmail, mail that also has the Inbox label is the user's received copy and stays (`kept`).
+    private func removeServerCopies(_ folders: SentFolders, sentPath: String, found: [Int], messageId: String) async throws -> Doomed {
+        guard !found.isEmpty else { return Doomed(path: sentPath, uids: []) }
         let gmail = folders.provider == .gmail
         var trash: String?
         if gmail { trash = folders.trashPath; if trash == nil { trash = try await specialUsePath("trash") } }
         guard gmail, let trash else {
-            try await deleteUids(path: sentPath, uids: found)
-            return []
+            return Doomed(path: sentPath, uids: found)
         }
         let keep = try await gmailInboxCopies(path: sentPath, uids: found)
         let doomed = found.filter { !keep.contains($0) }
-        if !doomed.isEmpty {
-            // Gmail keeps expunged mail in All Mail; moving to Trash and deleting there removes it for good.
-            let moved = try await runner.run { t in try await t.withMailbox(sentPath) { try await t.move(.uids(doomed), to: trash) } }
-            let trashed = moved.isEmpty ? try await findUids(path: trash, messageId: messageId) : Array(moved.values)
-            try await deleteUids(path: trash, uids: trashed)
-        }
-        return Array(keep).sorted()
+        guard !doomed.isEmpty else { return Doomed(path: trash, uids: [], kept: keep.sorted()) }
+        // Gmail keeps expunged mail in All Mail; moving to Trash and deleting there removes it for good.
+        let moved = try await runner.run { t in try await t.withMailbox(sentPath) { try await t.move(.uids(doomed), to: trash) } }
+        let trashed = moved.isEmpty ? try await findUids(path: trash, messageId: messageId) : Array(moved.values)
+        return Doomed(path: trash, uids: trashed, kept: keep.sorted())
     }
 
     // MARK: File
@@ -116,9 +115,14 @@ public struct SentCopy: Sendable {
         }
         if serverCopyIsClean, let first = found.first { return SentLocation(path: sentPath, uid: first) }
 
-        let kept = try await removeServerCopies(folders, sentPath: sentPath, found: found, messageId: messageId)
-        if let first = kept.first { return SentLocation(path: sentPath, uid: first) }
+        let doomed = try await removeServerCopies(folders, sentPath: sentPath, found: found, messageId: messageId)
+        if let first = doomed.kept.first {
+            try await deleteUids(path: doomed.path, uids: doomed.uids)
+            return SentLocation(path: sentPath, uid: first)
+        }
         let ours = try await runner.run { t in try await Self.appendCreating(t, path: sentPath, mime: cleanMime, flags: [IMAPFlag.seen]) }
+        // Only now that the clean copy is safe. A copy left behind is a duplicate, not a loss.
+        try? await deleteUids(path: doomed.path, uids: doomed.uids)
 
         // Servers such as Exchange file their own copy a few seconds after SMTP. Look again and drop any copy that is not ours.
         // With the default schedule this runs in the background so sending does not wait for it; an explicit schedule runs inline.
@@ -126,7 +130,10 @@ public struct SentCopy: Sendable {
             do {
                 if folders.delaysMs == nil { await sleep(2500) }
                 let late = try await findUids(path: sentPath, messageId: messageId).filter { $0 != ours }
-                if ours != nil, !late.isEmpty { _ = try await removeServerCopies(folders, sentPath: sentPath, found: late, messageId: messageId) }
+                if ours != nil, !late.isEmpty {
+                    let extra = try await removeServerCopies(folders, sentPath: sentPath, found: late, messageId: messageId)
+                    try await deleteUids(path: extra.path, uids: extra.uids)
+                }
             } catch {
                 return // best effort: the next sync shows the duplicate, which the user can delete
             }

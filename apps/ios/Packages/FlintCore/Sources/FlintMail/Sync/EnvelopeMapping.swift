@@ -8,16 +8,21 @@ public enum EnvelopeMapping {
 
     public static func date(fromEpochMs ms: EpochMs) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
 
-    public static func flags(_ set: Set<String>) -> MessageFlags {
+    /// - Parameter labels: Gmail gives its drafts a label and no flag.
+    public static func flags(_ set: Set<String>, labels: [String]? = nil) -> MessageFlags {
         MessageFlags(
             seen: set.contains(IMAPFlag.seen), flagged: set.contains(IMAPFlag.flagged),
-            answered: set.contains(IMAPFlag.answered), draft: set.contains(IMAPFlag.draft))
+            answered: set.contains(IMAPFlag.answered), draft: isDraft(set, labels))
     }
 
     public static func flagUpdate(_ state: FlagState) -> FlagUpdate {
         FlagUpdate(
             uid: state.uid, seen: state.flags.contains(IMAPFlag.seen), flagged: state.flags.contains(IMAPFlag.flagged),
-            answered: state.flags.contains(IMAPFlag.answered), draft: state.flags.contains(IMAPFlag.draft))
+            answered: state.flags.contains(IMAPFlag.answered), draft: isDraft(state.flags, state.labels))
+    }
+
+    private static func isDraft(_ flags: Set<String>, _ labels: [String]?) -> Bool {
+        flags.contains(IMAPFlag.draft) || (labels ?? []).contains { ["\\draft", "\\drafts"].contains($0.lowercased()) }
     }
 
     /// - Parameters:
@@ -46,7 +51,7 @@ public enum EnvelopeMapping {
             bcc: env.bcc.filter { !$0.address.isEmpty },
             replyTo: env.replyTo.filter { !$0.address.isEmpty },
             date: (env.date ?? env.internalDate).map(epochMs) ?? now,
-            flags: flags(env.flags),
+            flags: flags(env.flags, labels: gmail ? env.gmail?.labels : nil),
             size: env.size,
             hasAttachments: info.hasRealAttachments,
             headers: headers,

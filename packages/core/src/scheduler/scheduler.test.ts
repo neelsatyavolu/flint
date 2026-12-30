@@ -76,6 +76,17 @@ describe("send queue", () => {
     expect(clock.timers.size).toBe(1);
   });
 
+  it("leaves out a send cancelled while the one before it was going out", async () => {
+    const { store, seed, scheduler } = env;
+    const first = store.createScheduledSend({ draftId: draftFor(store, seed).id, sendAt: T0 - 2 });
+    const second = store.createScheduledSend({ draftId: draftFor(store, seed).id, sendAt: T0 - 1 });
+    sendDraft.mockImplementation(async () => { store.updateScheduled(second.id, { status: "cancelled" }); return { messageId: "sent1@example.com" }; });
+    await scheduler.start();
+    expect(sendDraft).toHaveBeenCalledTimes(1);
+    expect(store.getScheduledSend(first.id)?.status).toBe("sent");
+    expect(store.getScheduledSend(second.id)?.status).toBe("cancelled");
+  });
+
   it("retries three times with backoff, then fails with a toast", async () => {
     sendDraft.mockRejectedValue(new Error("smtp down"));
     const { store, seed, clock, scheduler, events } = env;

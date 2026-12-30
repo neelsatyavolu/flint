@@ -232,6 +232,13 @@ describe("toIngestMessage", () => {
     expect(m).toMatchObject({ gmMsgid: "1234", gmThrid: "99", gmLabels: ["INBOX", "Work"] });
   });
 
+  it("knows a Gmail draft by its label, as Gmail does not flag it", () => {
+    const labels = new Set(["\\Draft"]);
+    expect(toIngestMessage({ ...base, labels }, { gmail: true, now: 5, labelPaths: () => [] }).flags.draft).toBe(true);
+    expect(flagsOf(new Set(["\\Seen"]), labels).draft).toBe(true);
+    expect(flagsOf(new Set(["\\Seen"]), new Set(["\\Sent"])).draft).toBe(false);
+  });
+
   it("falls back to the internal date, then the clock", () => {
     const noEnvDate = { ...base, envelope: { ...base.envelope!, date: undefined } };
     expect(toIngestMessage(noEnvDate, { gmail: false, now: 5 }).date).toBe(Date.parse("2026-10-01T12:00:00Z"));

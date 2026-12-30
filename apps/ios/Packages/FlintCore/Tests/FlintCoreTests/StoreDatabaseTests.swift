@@ -30,7 +30,7 @@ struct StoreDatabaseTests {
         let inbox = try #require(try await reopened.folder(accountId: accountId, role: .inbox))
         #expect(try await reopened.listLocalUids(inbox.id, minUid: 0) == [1])
         #expect(try await reopened.listThreads(ThreadQuery(view: .search, search: "persistent"), now: StoreTestKit.t0).items.count == 1)
-        #expect(try await StoreTestKit.count(reopened, "SELECT COUNT(*) FROM grdb_migrations") == 10)
+        #expect(try await StoreTestKit.count(reopened, "SELECT COUNT(*) FROM grdb_migrations") == 11)
     }
 
     @Test func createsTheFolderAndFilePrivateToTheUser() throws {

@@ -132,7 +132,7 @@ async function syncFlags(d: FolderSyncDeps, folder: Folder, mb: MailboxObject, h
     }
   }
   if (rows.length === 0) return;
-  const changed = new Set<number>(d.store.applyFlags(folder.id, rows.map((r) => ({ uid: r.uid, ...flagsOf(r.flags) }))));
+  const changed = new Set<number>(d.store.applyFlags(folder.id, rows.map((r) => ({ uid: r.uid, ...flagsOf(r.flags, d.gmail ? r.labels : undefined) }))));
   if (d.gmail) {
     const labelled = rows.filter((r) => r.labels).map((r) => ({ uid: r.uid, labels: d.labelPaths(r.labels!) }));
     for (const id of d.store.applyGmailLabels(folder.id, labelled)) changed.add(id);

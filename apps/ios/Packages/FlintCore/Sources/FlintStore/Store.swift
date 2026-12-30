@@ -53,6 +53,8 @@ public protocol MessagesRepository: Sendable {
     func messages(accountId: AccountID, messageId: String) async throws -> [StoredMessage]
     func message(folderId: FolderID, uid: Int) async throws -> StoredMessage?
     func attachment(id: Int) async throws -> StoredAttachment?
+    /// The attachments of one message, drafts included (`threadRows` leaves the drafts of a conversation out).
+    func attachments(messageId: MessageRowID) async throws -> [AttachmentInfo]
     func setAttachmentCachedPath(_ id: Int, _ path: String?) async throws
     func messageLocations(_ ids: [MessageRowID]) async throws -> [MessageLocation]
     func threadLocations(_ threadIds: [ThreadID]) async throws -> [MessageLocation]

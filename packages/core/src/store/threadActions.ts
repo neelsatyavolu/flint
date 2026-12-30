@@ -74,6 +74,7 @@ export class ThreadActionsRepo {
         restored.push(t.id);
       }
       recomputeThreads(this.q, restored);
+      if (snapshot.projectSort) restored.push(...this.projects.restoreSort(snapshot.projectSort));
       return restored;
     });
   }
@@ -89,7 +90,9 @@ export class ThreadActionsRepo {
   /** Pins or unpins the thread and flags (or unflags) its messages, mirroring \Flagged on the server. */
   setPinned(threadIds: ThreadId[], pinned: boolean): ActionResult {
     return this.#apply(threadIds, (msgs) => {
-      const changed = msgs.filter((m) => m.draft === 0 && bool(m.flagged) !== pinned).map((m) => m.id);
+      // Drafts are left alone unless the thread is nothing but a draft.
+      const withMail = new Set(msgs.filter((m) => m.draft === 0).map((m) => m.thread_id));
+      const changed = msgs.filter((m) => (m.draft === 0 || !withMail.has(m.thread_id)) && bool(m.flagged) !== pinned).map((m) => m.id);
       this.#setColumn("flagged", pinned, changed);
       for (const part of chunks(threadIds)) this.q.run(`UPDATE threads SET pinned = ? WHERE id IN (${Sql.marks(part.length)})`, pinned, ...part);
       return changed;

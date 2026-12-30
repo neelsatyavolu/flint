@@ -36,6 +36,13 @@ describe("projects over the service", () => {
     expect(await service.setProjectSort(p.id, { mode: "off", instructions: "By city" })).toMatchObject({ sort: "off", instructions: "By city" });
   });
 
+  it("moves and renames categories only where there are some", async () => {
+    const p = await service.createProject("Lisbon");
+    await expect(service.moveToProjectCategory(p.id, [1], { category: "Dining", subcategory: null })).rejects.toThrow();
+    await expect(service.renameProjectCategory(p.id, { category: "Dining", subcategory: null }, " ")).rejects.toThrow();
+    await expect(service.moveToProjectCategory(p.id, [], { category: "Dining", subcategory: null })).rejects.toThrow();
+  });
+
   it("rejects bad input", async () => {
     await expect(service.createProject(" ")).rejects.toThrow(/name/);
     await expect(service.setProject([1], 42)).rejects.toThrow(/no longer exists/);

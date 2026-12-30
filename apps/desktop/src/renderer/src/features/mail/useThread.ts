@@ -167,7 +167,8 @@ function sameThread(a: ThreadDetail, b: ThreadDetail): boolean {
     a.muted !== b.muted ||
     a.snoozedUntil !== b.snoozedUntil ||
     ad.length !== bd.length ||
-    am.length !== bm.length
+    am.length !== bm.length ||
+    JSON.stringify(a.serverDrafts) !== JSON.stringify(b.serverDrafts)
   ) {
     return false;
   }

@@ -117,6 +117,12 @@ public struct Mailer: Sendable {
             sent: await fileCopy(message, folders: folders, messageId: messageId, serverCopyIsClean: tracked.isEmpty))
     }
 
+    /// True when a copy of the message is in the Sent folder: a send that ended in an error reached the server after all.
+    func isInSent(_ folders: SentFolders, messageId: String) async -> Bool {
+        guard let sentCopy, let path = folders.sentPath else { return false }
+        return ((try? await sentCopy.findUids(path: path, messageId: messageId)) ?? []).isEmpty == false
+    }
+
     // MARK: Server drafts
 
     /// Saves a draft to the server Drafts folder. Returns the new UID when the server reports it.
@@ -157,9 +163,12 @@ public struct Mailer: Sendable {
     }
 
     /// Appends the new copy first, then removes the previous one, so a failure never leaves the server with no draft.
-    public static func replaceDraft(runner: any TransportRunner, draftsPath: String, previous: DraftCopy?, mime: Data, gmailTrash: String? = nil) async throws -> Int? {
+    /// `onLeftover` hears about a previous copy that could not be removed.
+    public static func replaceDraft(runner: any TransportRunner, draftsPath: String, previous: DraftCopy?, mime: Data, gmailTrash: String? = nil, onLeftover: @Sendable (DraftCopy) async -> Void = { _ in }) async throws -> Int? {
         let uid = try await appendDraft(runner: runner, draftsPath: draftsPath, mime: mime)
-        if let previous { try? await dropReplaced(runner: runner, draftsPath: draftsPath, gmailTrash: gmailTrash, previous) }
+        if let previous {
+            do { try await dropReplaced(runner: runner, draftsPath: draftsPath, gmailTrash: gmailTrash, previous) } catch { await onLeftover(previous) }
+        }
         return uid
     }
 }

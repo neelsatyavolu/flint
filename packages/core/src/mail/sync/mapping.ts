@@ -25,7 +25,6 @@ export function toIngestMessage(m: FetchMessageObject, opts: MapOptions): Ingest
   const env = m.envelope ?? {};
   const headers = parseHeaders(m.headers);
   const info = walkStructure(m.bodyStructure);
-  const flags = m.flags ?? new Set<string>();
   const { references: refsHeader, ...selected } = headers;
   return {
     uid: m.uid,
@@ -42,7 +41,7 @@ export function toIngestMessage(m: FetchMessageObject, opts: MapOptions): Ingest
     bcc: toAddresses(env.bcc),
     replyTo: toAddresses(env.replyTo),
     date: dateOf(env.date) ?? dateOf(m.internalDate) ?? opts.now,
-    flags: { seen: flags.has("\\Seen"), flagged: flags.has("\\Flagged"), answered: flags.has("\\Answered"), draft: flags.has("\\Draft") },
+    flags: flagsOf(m.flags, opts.gmail ? m.labels : undefined),
     size: m.size ?? 0,
     hasAttachments: hasRealAttachments(info),
     headers: selected,
@@ -50,6 +49,7 @@ export function toIngestMessage(m: FetchMessageObject, opts: MapOptions): Ingest
   };
 }
 
-export const flagsOf = (flags: Set<string> | undefined): { seen: boolean; flagged: boolean; answered: boolean; draft: boolean } => ({
-  seen: Boolean(flags?.has("\\Seen")), flagged: Boolean(flags?.has("\\Flagged")), answered: Boolean(flags?.has("\\Answered")), draft: Boolean(flags?.has("\\Draft")),
+/** Gmail gives its drafts a label and no flag. */
+export const flagsOf = (flags: Set<string> | undefined, labels?: Set<string>): { seen: boolean; flagged: boolean; answered: boolean; draft: boolean } => ({
+  seen: Boolean(flags?.has("\\Seen")), flagged: Boolean(flags?.has("\\Flagged")), answered: Boolean(flags?.has("\\Answered")), draft: Boolean(flags?.has("\\Draft") || labels?.has("\\Draft") || labels?.has("\\Drafts")),
 });

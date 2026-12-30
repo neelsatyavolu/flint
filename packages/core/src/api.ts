@@ -2,7 +2,7 @@ import type {
   AutoconfigResult, ConnectorConnection, ConnectorPreview, PorchlightPackage, PorchlightStatus,
   Account, AccountId, AddAccountInput, Category, AgentActivity, AgentSkillStatus, AiAccountProvider, AiRun, AiStatus, AiTask, Contact,
   DeepPartial, Draft, DraftInit, DraftPatch, FlintEvent, Folder, FolderId, HomeData, MessageRowId,
-  MessageView, Project, ProjectId, ProjectSortMode, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
+  MessageView, Project, ProjectGroup, ProjectId, ProjectSortMode, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
   Invite, InviteConflicts, InviteListItem, RsvpResponse,
   CalendarInfo, CalendarRange, CalendarEvent, CalendarEventInput, CalendarEventPatch, EventScope, PendingInvitation, MacCalendarAccess,
   CalendarAccount, AddCalDavAccountInput, AddGoogleCalendarInput,
@@ -102,6 +102,10 @@ export interface FlintApi {
   deleteProject(id: ProjectId): Promise<void>;
   /** Sets how a project sorts its conversations into categories and sorts them all again. "custom" needs instructions. */
   setProjectSort(id: ProjectId, sort: { mode: ProjectSortMode; instructions: string }): Promise<Project>;
+  /** Files conversations of a sorted project under a category, in use or new. They stay there when the project is sorted again. */
+  moveToProjectCategory(id: ProjectId, threadIds: ThreadId[], to: ProjectGroup): Promise<{ undoToken: string }>;
+  /** Renames a category, or the subcategory when `from` has one. A name already in use joins the two. */
+  renameProjectCategory(id: ProjectId, from: ProjectGroup, name: string): Promise<{ undoToken: string }>;
 
   // Blocked senders (Gatekeeper-style: their mail goes to the Blocked view, never the inbox)
   blockSender(pattern: string): Promise<void>;
@@ -303,7 +307,7 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   markRead: "modify", setPinned: "modify", archive: "modify", trash: "modify", markSpam: "modify",
   moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", setProject: "modify", undo: "modify",
   deleteForever: "admin", emptyFolder: "admin",
-  createProject: "modify", renameProject: "modify", deleteProject: "modify", setProjectSort: "modify",
+  createProject: "modify", renameProject: "modify", deleteProject: "modify", setProjectSort: "modify", moveToProjectCategory: "modify", renameProjectCategory: "modify",
   unsubscribe: "send",
   blockSender: "modify", unblockSender: "modify", listBlocked: "read",
   createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify", deleteServerDraft: "modify",

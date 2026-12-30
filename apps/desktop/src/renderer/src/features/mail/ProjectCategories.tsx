@@ -20,6 +20,12 @@ function useListedProject() {
   return useSidebar()?.projects.find((p) => p.id === id);
 }
 
+/** The list shows a project that sorts, whether or not anything is sorted yet. */
+export const useSortsProject = (): boolean => {
+  const project = useListedProject();
+  return project !== undefined && project.sort !== "off";
+};
+
 /** Keeps the list grouped by the project's categories. Draws nothing, so sidebar updates do not redraw the list. */
 export function ProjectOrder() {
   const project = useListedProject();

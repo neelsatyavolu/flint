@@ -1,4 +1,5 @@
 import type { AccountId, Bundle, FlintApi, ThreadId, ThreadListItem } from "@flint/core";
+import { FlintError } from "@flint/core/types";
 import { flint } from "../../lib/api";
 import { listStore } from "../../state/listStore";
 import { openComposer } from "../compose/composerStore";
@@ -45,8 +46,10 @@ export async function openDraftRow(item: ThreadListItem, notify: Notify): Promis
     } else {
       await openDraftThread(item.id);
     }
-  } catch {
-    notify({ message: "Couldn't open the draft. Try again.", level: "error" });
+  } catch (err) {
+    // These say what is wrong with this draft: gone from the server, or not loaded.
+    const known = err instanceof FlintError && (err.code === "not_found" || err.code === "network");
+    notify({ message: known ? err.message : "Couldn't open the draft. Try again.", level: "error" });
   }
 }
 

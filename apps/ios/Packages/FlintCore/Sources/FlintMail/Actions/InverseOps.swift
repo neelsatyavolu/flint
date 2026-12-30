@@ -17,17 +17,18 @@ public enum InverseOps {
 
     private enum Home: Hashable { case inbox, trash, spam, archive, folder(FolderID) }
 
-    /// Where a message lived before the action, from the snapshot's membership. Sent mail never moves; drafts only go to Trash.
-    private static func home(_ store: any FoldersRepository, _ memberFolderIds: [FolderID]) async -> Home? {
+    /// Where a message lived before the action, from the snapshot's membership. Drafts only go to Trash.
+    private static func home(_ store: any FoldersRepository, _ memberFolderIds: [FolderID], gmail: Bool) async -> Home? {
         var folders: [Folder] = []
         for id in memberFolderIds { if let folder = try? await store.folder(id: id) { folders.append(folder) } }
         let roles = Set(folders.compactMap(\.role))
         if let drafts = folders.first(where: { $0.role == .drafts }) { return .folder(drafts.id) }
-        if roles.contains(.sent) { return nil }
         if roles.contains(.inbox) { return .inbox }
         if roles.contains(.trash) { return .trash }
         if roles.contains(.spam) { return .spam }
         if let user = folders.first(where: { $0.role == nil }) { return .folder(user.id) }
+        // Trash and Spam take sent mail too. Gmail keeps its Sent label through them, so there it only has to come back out.
+        if let sent = folders.first(where: { $0.role == .sent }) { return gmail ? .archive : .folder(sent.id) }
         if roles.contains(.archive) || roles.contains(.all) { return .archive }
         return nil
     }
@@ -39,7 +40,7 @@ public enum InverseOps {
             for thread in snapshot.threads { for message in thread.messages { before[message.id] = message.memberFolderIds } }
             var groups: [Home: [MessageLocation]] = [:]
             for loc in locs {
-                guard let place = await home(store, before[loc.messageRowId] ?? []) else { continue }
+                guard let place = await home(store, before[loc.messageRowId] ?? [], gmail: loc.provider == .gmail) else { continue }
                 groups[place, default: []].append(loc)
             }
             var reports: [ActionReport] = []

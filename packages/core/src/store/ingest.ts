@@ -118,11 +118,11 @@ export class IngestRepo {
     });
   }
 
-  /** Applies server flag changes keyed by (folder, uid). Returns the threads whose pin state may have changed. */
+  /** Applies server flag changes keyed by (folder, uid). Returns the threads that changed. */
   applyFlags(folderId: FolderId, updates: FlagUpdate[]): ThreadId[] {
     return tx(this.q.db, () => {
       const changed = new Set<ThreadId>();
-      const pinChanged = new Set<ThreadId>();
+      const recount = new Set<ThreadId>();
       const waiting = this.pending.pendingGuards();
       for (const u of updates) {
         const r = this.q.get<{ id: number; thread_id: number; seen: number; flagged: number; answered: number; draft: number }>(
@@ -137,9 +137,9 @@ export class IngestRepo {
         if (next.seen === (r.seen === 1) && next.flagged === (r.flagged === 1) && next.answered === (r.answered === 1) && next.draft === (r.draft === 1)) continue;
         this.q.run("UPDATE messages SET seen = ?, flagged = ?, answered = ?, draft = ? WHERE id = ?", next.seen, next.flagged, next.answered, next.draft, r.id);
         changed.add(r.thread_id);
-        if (next.flagged !== (r.flagged === 1)) pinChanged.add(r.thread_id);
+        if (next.flagged !== (r.flagged === 1) || next.draft !== (r.draft === 1)) recount.add(r.thread_id);
       }
-      recomputeThreads(this.q, pinChanged);
+      recomputeThreads(this.q, recount);
       return [...changed];
     });
   }

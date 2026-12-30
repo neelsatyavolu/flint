@@ -11,8 +11,6 @@ import Foundation
 extension ServiceCore {
     static let inlineImageMaxBytes = 2_000_000
     static let inlineImageMaxCount = 12
-    /// Attachments of a server draft are copied only while the total stays small, so opening one stays quick.
-    static let serverDraftAttachmentBytes = 10_000_000
     static let maxRecipients = 500
 
     // MARK: Validation
@@ -98,8 +96,9 @@ extension ServiceCore {
         let message = try await store.message(id: id) ?? first
         guard let account = try await store.account(id: message.accountId) else { throw FlintError(.notFound, "That account no longer exists.") }
         let settings = try await store.settings()
-        let threadMessage = try await store.threadRows(message.threadId)?.messages.first { $0.id == message.id }
-        let quoted = await quotedBody(message, source: threadMessage, accountId: account.id)
+        if mode == .forward, !message.bodyLoaded { throw FlintError(.network, "Couldn't load the message to forward. Check your connection and try again.") }
+        let files = try await store.attachments(messageId: message.id)
+        let quoted = await quotedBody(message, files: files, accountId: account.id)
         let reply = ReplyDraftBuilder.build(
             ReplySource(
                 from: message.from, to: message.to, cc: message.cc, replyTo: message.replyTo, subject: message.subject, date: message.date,
@@ -113,53 +112,57 @@ extension ServiceCore {
             html: signature.map { Signatures.replace(body, with: $0) } ?? body, quotedHtml: reply.quotedHtml, signatureId: signature?.id,
             track: trackDefault(settings), inReplyTo: reply.inReplyTo, references: reply.references), now: now())
         guard mode == .forward else { return draft }
-        do {
-            let attachments = try await carryAttachments(into: draft, from: threadMessage, accountId: account.id, budget: nil)
-            return attachments.isEmpty ? draft : try await store.updateDraft(draft.id, DraftPatch(attachments: attachments), now: now())
-        } catch {
-            try? await store.deleteDraft(draft.id)
-            DraftFiles.removeDirectory(DraftFiles.directory(config.draftsDirectory, draftId: draft.id))
-            throw (error as? FlintError) ?? FlintError(.network, "Couldn't load the attachments to forward. Try again.")
-        }
+        return try await withAttachments(draft, files.filter { !$0.inline }, accountId: account.id, failure: "Couldn't load the attachments to forward. Try again.")
     }
 
     /// The original as quoted HTML: remote images allowed, receipts pixels removed, cid images inlined as data.
-    private func quotedBody(_ message: StoredMessage, source: StoredMessage?, accountId: AccountID) async -> String {
+    private func quotedBody(_ message: StoredMessage, files: [AttachmentInfo], accountId: AccountID) async -> String {
         guard let raw = message.rawHtml else { return ReplyDraftBuilder.plainTextBody(message.text) }
         let settings = try? await store.settings()
-        var inline: [String: String] = [:]
-        if raw.range(of: "cid:", options: .caseInsensitive) != nil {
-            let images = (source?.attachments ?? []).filter { $0.inline && $0.contentId != nil && $0.contentType.lowercased().hasPrefix("image/") && $0.size <= Self.inlineImageMaxBytes }
-            let session = sync.session(for: accountId)
-            for image in images.prefix(Self.inlineImageMaxCount) {
-                guard let data = try? await session.fetchAttachment(image.id), let cid = image.contentId else { continue }
-                inline[cid.trimmingCharacters(in: CharacterSet(charactersIn: "<>")).lowercased()] = "data:\(image.contentType);base64,\(data.base64EncodedString())"
-            }
-        }
-        let resolved = inline
+        let resolved = await inlineImages(raw, files: files, accountId: accountId)
         let options = SanitizeOptions(
             allowRemoteImages: true, receiptsHost: Self.receiptsHost(settings?.receipts.endpoint ?? ""),
-            cidResolver: { resolved[$0.trimmingCharacters(in: CharacterSet(charactersIn: "<>")).lowercased()] }, blockTrackers: false)
+            cidResolver: { resolved[Self.bareCid($0)] }, blockTrackers: false)
         return HTMLSanitizer.sanitize(raw, options).html
     }
 
-    /// Non-inline attachments of a message copied into the draft's folder. `budget` limits the total bytes (server drafts).
-    private func carryAttachments(into draft: Draft, from message: StoredMessage?, accountId: AccountID, budget: Int?) async throws -> [DraftAttachment] {
-        let dir = DraftFiles.directory(config.draftsDirectory, draftId: draft.id)
+    static func bareCid(_ cid: String) -> String { cid.trimmingCharacters(in: CharacterSet(charactersIn: "<>")).lowercased() }
+
+    private static func mentions(_ html: String, cid: String) -> Bool {
+        let bare = bareCid(cid)
+        return [bare, bare.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? bare].contains { html.range(of: "cid:\($0)", options: .caseInsensitive) != nil }
+    }
+
+    /// The images a body shows by Content-ID, as data addresses. Best effort.
+    private func inlineImages(_ html: String, files: [AttachmentInfo], accountId: AccountID) async -> [String: String] {
+        guard html.range(of: "cid:", options: .caseInsensitive) != nil else { return [:] }
+        var out: [String: String] = [:]
+        let images = files.filter { $0.inline && $0.contentId != nil && $0.contentType.lowercased().hasPrefix("image/") && $0.size <= Self.inlineImageMaxBytes }
         let session = sync.session(for: accountId)
-        var out: [DraftAttachment] = []
-        var total = 0
-        for attachment in (message?.attachments ?? []).filter({ !$0.inline }) {
-            if let budget, total + attachment.size > budget { continue }
-            do {
-                let data = try await session.fetchAttachment(attachment.id)
-                out.append(try DraftFiles.write(data, filename: attachment.filename, contentType: attachment.contentType, to: dir, existing: out))
-                total += attachment.size
-            } catch {
-                if budget == nil { throw error }
-            }
+        for image in images.prefix(Self.inlineImageMaxCount) {
+            guard let data = try? await session.fetchAttachment(image.id), let cid = image.contentId else { continue }
+            out[Self.bareCid(cid)] = "data:\(image.contentType);base64,\(data.base64EncodedString())"
         }
         return out
+    }
+
+    /// Fills the new draft with the attachments, or takes the draft away again when one can't be loaded: a draft that lost
+    /// some would be saved and sent without them.
+    private func withAttachments(_ draft: Draft, _ files: [AttachmentInfo], accountId: AccountID, failure: String) async throws -> Draft {
+        let dir = DraftFiles.directory(config.draftsDirectory, draftId: draft.id)
+        do {
+            let session = sync.session(for: accountId)
+            var out: [DraftAttachment] = []
+            for file in files {
+                let data = try await session.fetchAttachment(file.id)
+                out.append(try DraftFiles.write(data, filename: file.filename, contentType: file.contentType, to: dir, existing: out))
+            }
+            return out.isEmpty ? draft : try await store.updateDraft(draft.id, DraftPatch(attachments: out), now: now())
+        } catch {
+            _ = try? await store.deleteDraft(draft.id)
+            DraftFiles.removeDirectory(dir)
+            throw (error as? FlintError) ?? FlintError(.network, failure)
+        }
     }
 
     // MARK: Server drafts
@@ -171,25 +174,31 @@ extension ServiceCore {
         }
         let draftsFolder = try await store.folder(accountId: first.accountId, role: .drafts)
         guard first.draft || draftsFolder?.id == first.folderId else { throw FlintError(.invalid, "That message isn't a draft.") }
+        let serverUid = try await serverUid(of: first, draftsFolder: draftsFolder)
         await ensureBodies([first], wait: nil)
         let message = try await store.message(id: messageId) ?? first
+        // An empty draft here would be saved over the real one at the next edit.
+        guard message.bodyLoaded else { throw FlintError(.network, "Couldn't load that draft. Check your connection and try again.") }
         guard let account = try await store.account(id: message.accountId) else { throw FlintError(.notFound, "That account no longer exists.") }
         let mine = addresses(of: account)
         let sender = message.from.first { mine.contains($0.address.lowercased()) }?.address ?? account.email
         let original = try await originalOf(message, account: account)
         let rawHtml = message.rawHtml ?? message.text.map(Self.textToHTML) ?? ""
-        let html = rawHtml.isEmpty ? "" : HTMLSanitizer.sanitize(rawHtml, SanitizeOptions(allowRemoteImages: true, blockTrackers: false)).html
+        let files = try await store.attachments(messageId: message.id)
+        let images = await inlineImages(rawHtml, files: files, accountId: account.id)
+        let html = rawHtml.isEmpty ? "" : HTMLSanitizer.sanitize(
+            rawHtml, SanitizeOptions(allowRemoteImages: true, cidResolver: { images[Self.bareCid($0)] }, blockTrackers: false)).html
         let settings = try await store.settings()
         let draft = try await store.createDraft(NewDraft(
             accountId: account.id, from: sender, mode: original == nil ? .new : .reply, sourceMessageId: original?.id, threadId: original?.threadId,
             to: message.to, cc: message.cc, bcc: message.bcc, subject: message.subject, html: html, track: trackDefault(settings),
             inReplyTo: message.inReplyTo, references: message.references), now: now())
         try await store.setDraftMeta(draft.id, DraftMeta(
-            inReplyTo: message.inReplyTo, references: message.references, serverUid: await serverUid(of: message, draftsFolder: draftsFolder),
+            inReplyTo: message.inReplyTo, references: message.references, serverUid: serverUid,
             serverMessageId: message.messageId))
-        let rows = try await store.threadRows(message.threadId)?.messages.first { $0.id == message.id }
-        let attachments = (try? await carryAttachments(into: draft, from: rows, accountId: account.id, budget: Self.serverDraftAttachmentBytes)) ?? []
-        let result = attachments.isEmpty ? draft : try await store.updateDraft(draft.id, DraftPatch(attachments: attachments), now: now())
+        // A picture that could not go back into the text is kept as a file.
+        let kept = files.filter { file in !file.inline || file.contentId.map { images[Self.bareCid($0)] == nil || !Self.mentions(rawHtml, cid: $0) } ?? true }
+        let result = try await withAttachments(draft, kept, accountId: account.id, failure: "Couldn't load that draft's attachments. Check your connection and try again.")
         announce(result)
         emit(.mailChanged(accountId: account.id, threadIds: [message.threadId]))
         return await marked(result)
@@ -201,16 +210,30 @@ extension ServiceCore {
     }
 
     /// UID of the draft's copy in the Drafts folder. A message synced from Gmail's All Mail is looked up there by Message-ID.
-    private func serverUid(of message: StoredMessage, draftsFolder: Folder?) async -> Int? {
+    /// Nil when the server can't be asked. Throws when the server no longer has the draft, after taking its row out of the list.
+    private func serverUid(of message: StoredMessage, draftsFolder: Folder?) async throws -> Int? {
         guard let folder = draftsFolder else { return nil }
         if folder.id == message.folderId { return message.uid }
-        guard let id = message.messageId else { return nil }
+        guard let id = message.messageId, let home = try await store.folder(id: message.folderId) else { return nil }
         let wanted = MailHeaders.unbracketed(id)
-        let path = folder.path
-        return try? await sync.session(for: message.accountId).run { t in
-            _ = try await t.select(path, readOnly: true, qresync: nil)
-            return try await t.search(.header(name: "message-id", value: wanted)).first
+        let session = sync.session(for: message.accountId)
+        let there: (uid: Int?, home: Bool)
+        do {
+            there = try await session.run { t in
+                _ = try await t.select(folder.path, readOnly: true, qresync: nil)
+                let uid = try await t.search(.header(name: "message-id", value: wanted)).first
+                _ = try await t.select(home.path, readOnly: true, qresync: nil)
+                return (uid, try await t.search(.uid(.uids([message.uid]))).contains(message.uid))
+            }
+        } catch { return nil }
+        if let uid = there.uid, there.home { return uid }
+        if !there.home {
+            _ = try await store.removeUids(message.folderId, [message.uid])
+            emit(.mailChanged(accountId: message.accountId, threadIds: [message.threadId]))
         }
+        // Edited in another app since the last sync: the text here is the old one, and saving it would replace the new one.
+        if there.uid != nil { throw FlintError(.notFound, "That draft was just changed in another app. Open it again in a moment.") }
+        throw FlintError(.notFound, "That draft was already sent or deleted.")
     }
 
     static func textToHTML(_ text: String) -> String {
@@ -285,6 +308,27 @@ extension ServiceCore {
         return (account, from)
     }
 
+    /// A sent draft is deleted, so what some recipients did not get is kept as a new draft addressed to them alone.
+    static func keepForFailed(_ draft: Draft, _ failed: [String], store: any Store, draftsDirectory: URL, now: EpochMs) async -> Bool {
+        let missed = Set(failed.map { $0.lowercased() })
+        let only = { (list: [Address]) in list.filter { missed.contains($0.address.trimmingCharacters(in: .whitespaces).lowercased()) } }
+        do {
+            let meta = try await store.draftMeta(draft.id)
+            let copy = try await store.createDraft(NewDraft(
+                accountId: draft.accountId, from: draft.from, mode: draft.mode, sourceMessageId: draft.sourceMessageId, threadId: draft.threadId,
+                to: only(draft.to), cc: only(draft.cc), bcc: only(draft.bcc), subject: draft.subject, html: draft.html, quotedHtml: draft.quotedHtml,
+                signatureId: draft.signatureId, track: draft.track, inReplyTo: meta.inReplyTo, references: meta.references), now: now)
+            var files: [DraftAttachment] = []
+            for file in draft.attachments {
+                files.append(try DraftFiles.copyIn(URL(fileURLWithPath: file.path), to: DraftFiles.directory(draftsDirectory, draftId: copy.id), existing: files))
+            }
+            if !files.isEmpty { _ = try await store.updateDraft(copy.id, DraftPatch(attachments: files), now: now) }
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func deleteDraft(_ id: Int) async throws {
         guard let draft = try await store.draft(id: id) else { return }
         if try await store.openScheduledSend(draftId: id)?.status == .sending { throw FlintError(.conflict, "This message is being sent right now.") }
@@ -298,7 +342,7 @@ extension ServiceCore {
     func deleteServerDraft(_ messageId: MessageRowID) async throws {
         guard let message = try await store.message(id: messageId) else { return }
         if let linked = try await store.findDraft(accountId: message.accountId, serverMessageId: message.messageId, folderId: message.folderId, uid: message.uid) { return try await deleteDraft(linked.id) }
-        guard message.draft, let folder = try await store.folder(id: message.folderId) else { throw FlintError(.invalid, "That message isn't a draft.") }
+        guard let folder = try await store.folder(id: message.folderId), message.draft || folder.role == .drafts else { throw FlintError(.invalid, "That message isn't a draft.") }
         await draftDeletes.discard(accountId: message.accountId, DraftCopy(messageId: message.messageId, path: folder.path, uid: message.uid))
     }
 

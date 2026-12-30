@@ -117,16 +117,19 @@ public actor MailScheduler {
     func runSends() async {
         guard let send = hooks.sendDraft, let due = try? await store.listDueScheduled(now: now()) else { return }
         for item in due {
+            // Cancelled, or moved to later, while the one before it was going out.
+            guard let current = try? await store.scheduledSend(id: item.id), current.status == .pending, current.sendAt <= now() else { continue }
             guard let sending = try? await store.updateScheduled(item.id, ScheduledSendPatch(status: .sending, error: .some(nil))) else { continue }
             emit(.send(sending))
-            do {
-                let messageId = try await send(item.draftId, item.id)
-                let done = try await store.updateScheduled(item.id, ScheduledSendPatch(status: .sent, error: .some(nil), messageId: .some(messageId ?? sending.messageId)))
-                emit(.send(done))
-                await hooks.didSend?(done)
-            } catch {
+            let messageId: String?
+            do { messageId = try await send(item.draftId, item.id) } catch {
                 await sendFailed(sending, error: error)
+                continue
             }
+            // The mail is out. Nothing that goes wrong from here on may put it back in the queue.
+            guard let done = try? await store.updateScheduled(item.id, ScheduledSendPatch(status: .sent, error: .some(nil), messageId: .some(messageId ?? sending.messageId))) else { continue }
+            emit(.send(done))
+            await hooks.didSend?(done)
         }
     }
 
@@ -157,7 +160,11 @@ public actor MailScheduler {
             guard let result = try? await store.wakeSnoozed(threadId, now: current) else { continue }
             if let rows { emit(.mailChanged(accountId: rows.accountId, threadIds: [threadId])) }
             // The latest message is unread again locally: clear \Seen on the server too.
-            for (accountId, locs) in Dictionary(grouping: result.locations, by: \.accountId) { _ = await actions(accountId)?.setSeen(locs, false) }
+            for (accountId, locs) in Dictionary(grouping: result.locations, by: \.accountId) {
+                // On disk first, so a sync while offline can't mark it read again. What does not get through is sent before the next sync.
+                let op = try? await store.addPendingOp(accountId: accountId, PendingOpSpec(kind: .seen, arg: .flag(false)), messageIds: locs.map(\.messageRowId), now: current)
+                if let report = await actions(accountId)?.setSeen(locs, false), report.ok, let op { try? await store.removePendingOp(op) }
+            }
             await hooks.didWakeSnooze?(SnoozeWake(threadId: threadId, subject: rows?.subject ?? ""))
         }
     }

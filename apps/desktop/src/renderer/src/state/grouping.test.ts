@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEntries, buildSections, groupByDate, pickNeedsYou, rangeIds, stepKey, threadIdOf, threadKey } from "./grouping";
+import { buildEntries, buildSections, groupByDate, groupName, parseGroup, pickNeedsYou, rangeIds, stepKey, threadIdOf, threadKey } from "./grouping";
 import { bundle, item } from "./testFixtures";
 
 const NOW = Date.UTC(2026, 9, 25, 15);
@@ -35,6 +35,18 @@ describe("grouping", () => {
     expect(rows.map((r) => (r.kind === "label" ? [r.label, r.sub].filter(Boolean).join("/") : r.key))).toEqual([
       "Not sorted yet", "t3", "Activities", "t6", "Dining/Kyoto", "t5", "Dining/Tokyo", "t2", "t7", "Dining", "t4", "Other", "t1",
     ]);
+  });
+
+  it("heads each category with what it takes, but not mail still to be sorted", () => {
+    const rows = groupByDate(buildSections([item(1, { group: { category: "Dining", subcategory: "Kyoto" } }), item(2)], ["Dining"]), NOW);
+    expect(rows.flatMap((r) => (r.kind === "label" ? [[r.key, r.group]] : []))).toEqual([["l:Not sorted yet", undefined], ["l:Dining/Kyoto", { category: "Dining", subcategory: "Kyoto" }]]);
+  });
+
+  it("reads a category as typed", () => {
+    expect(parseGroup(" Dining /  Kyoto ")).toEqual({ category: "Dining", subcategory: "Kyoto" });
+    expect(parseGroup("Hotels /")).toEqual({ category: "Hotels", subcategory: null });
+    expect(parseGroup(" / Kyoto")).toBeNull();
+    expect(groupName({ category: "Dining", subcategory: "Kyoto" })).toBe("Dining / Kyoto");
   });
 
   it("lifts mail that needs you above everything, newest first", () => {

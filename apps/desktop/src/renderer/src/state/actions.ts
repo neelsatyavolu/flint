@@ -1,8 +1,8 @@
-import type { Bundle, Category, FlintApi, FolderId, ProjectId, Settings, ThreadId, ThreadListItem } from "@flint/core";
+import type { Bundle, Category, FlintApi, FolderId, ProjectGroup, ProjectId, Settings, ThreadId, ThreadListItem } from "@flint/core";
 import { formatPresetTime } from "../lib/time";
 import type { ListStore } from "./listStore";
 import type { NavStore, NavView } from "./nav";
-import { threadKey } from "./grouping";
+import { groupName, threadKey } from "./grouping";
 import { CATEGORY_TITLES } from "./viewMeta";
 
 export type ThreadAction =
@@ -18,6 +18,8 @@ export type ThreadAction =
   | { type: "inbox" }
   /** Files the conversations under a project; a null id takes them out of the one named. */
   | { type: "project"; projectId: ProjectId | null; projectName: string }
+  /** Files conversations of a sorted project under one of its categories, or a new one. */
+  | { type: "projectCategory"; projectId: ProjectId; group: ProjectGroup }
   /** Files the conversations under People, Notifications or Newsletters. `sender` also remembers it for their senders. */
   | { type: "category"; category: Category; sender?: boolean };
 
@@ -25,7 +27,7 @@ type ToastButton = { label: string; onClick: () => void };
 export type NotifyInput = { message: string; action?: ToastButton; secondaryAction?: ToastButton; level?: "info" | "error" };
 
 export type ActionDeps = {
-  api: Pick<FlintApi, "archive" | "trash" | "markSpam" | "setPinned" | "markRead" | "setMuted" | "setCategory" | "snooze" | "unsnooze" | "moveToFolder" | "moveToInbox" | "setProject" | "undo">;
+  api: Pick<FlintApi, "archive" | "trash" | "markSpam" | "setPinned" | "markRead" | "setMuted" | "setCategory" | "snooze" | "unsnooze" | "moveToFolder" | "moveToInbox" | "setProject" | "moveToProjectCategory" | "undo">;
   list: ListStore;
   nav: NavStore;
   notify: (t: NotifyInput) => void;
@@ -70,6 +72,7 @@ export function removesFromView(action: ThreadAction, v: ViewInfo): boolean {
       return v.category ? v.category !== action.category : v.focused !== false && action.category !== "people";
     case "read":
     case "mute":
+    case "projectCategory":
       return false;
   }
 }
@@ -86,6 +89,7 @@ export function actionMessage(action: ThreadAction, count: number, now: number =
     case "move": return `Moved to ${action.folderName}`;
     case "inbox": return "Moved to Inbox";
     case "project": return action.projectId === null ? `Removed from ${action.projectName}` : `Moved to ${action.projectName}`;
+    case "projectCategory": return `Moved${noun} to ${groupName(action.group)}`;
     case "category":
       return action.sender
         ? `Mail from ${count === 1 ? "this sender" : "these senders"} will go to ${CATEGORY_TITLES[action.category]}`
@@ -108,6 +112,7 @@ const FAILURE: Record<ThreadAction["type"], string> = {
   move: "Couldn't move. Try again.",
   inbox: "Couldn't move to Inbox. Try again.",
   project: "Couldn't change the project. Try again.",
+  projectCategory: "Couldn't change the category. Try again.",
   category: "Couldn't change the category. Try again.",
 };
 
@@ -116,6 +121,7 @@ function optimisticPatch(action: ThreadAction): ((item: ThreadListItem) => Parti
     case "pin": return () => ({ pinned: action.pinned });
     case "read": return (i) => ({ unreadCount: action.read ? 0 : Math.max(1, i.unreadCount) });
     case "mute": return () => ({ muted: action.muted });
+    case "projectCategory": return () => ({ group: action.group });
     default: return null;
   }
 }
@@ -133,6 +139,7 @@ function call(api: ActionDeps["api"], action: ThreadAction, ids: ThreadId[]): Pr
     case "move": return api.moveToFolder(ids, action.folderId);
     case "inbox": return api.moveToInbox(ids);
     case "project": return api.setProject(ids, action.projectId);
+    case "projectCategory": return api.moveToProjectCategory(action.projectId, ids, action.group);
     case "category": return api.setCategory(ids, action.category, action.sender ? { sender: true } : undefined);
   }
 }

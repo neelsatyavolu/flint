@@ -18,11 +18,12 @@ export function createSmtp(account: Account, auth: MailAuth): Smtp {
 
 export type Envelope = { from: string; to: string[] };
 
-/** Sends a finished message over SMTP to exactly the envelope recipients. */
-export async function sendMessage(transport: Smtp, mime: Buffer, envelope: Envelope): Promise<void> {
+/** Sends a finished message over SMTP to exactly the envelope recipients. Returns the ones the server refused while it took the others. */
+export async function sendMessage(transport: Smtp, mime: Buffer, envelope: Envelope): Promise<string[]> {
   if (envelope.to.length === 0) throw new FlintError("invalid", "Add at least one recipient.");
   try {
-    await transport.sendMail({ envelope: { from: envelope.from, to: envelope.to }, raw: mime });
+    const info = await transport.sendMail({ envelope: { from: envelope.from, to: envelope.to }, raw: mime });
+    return (info?.rejected ?? []).map(String);
   } catch (error) {
     throw describeSendError(error);
   }
@@ -144,24 +145,24 @@ async function gmailInboxCopies(runner: ImapRunner, path: string, uids: number[]
   return out;
 }
 
-/** Removes server-saved copies. On Gmail, mail that also has the Inbox label is the user's received copy and is never deleted. */
-async function removeServerCopies(runner: ImapRunner, folders: SentFolders, sentPath: string, found: number[], messageId: string): Promise<number[]> {
-  if (found.length === 0) return [];
+/**
+ * Takes server-saved copies out of Sent. On Gmail, mail that also has the Inbox label is the user's received copy and stays (`kept`).
+ * Nothing is gone for good until `purge` runs, so the clean copy can be saved first.
+ */
+async function removeServerCopies(runner: ImapRunner, folders: SentFolders, sentPath: string, found: number[], messageId: string): Promise<{ kept: number[]; purge: () => Promise<void> }> {
+  if (found.length === 0) return { kept: [], purge: async () => undefined };
   const gmail = folders.provider === "gmail";
   const trash = gmail ? (folders.trashPath ?? (await specialUsePath(runner, "\\Trash"))) : null;
   if (!(gmail && trash)) {
-    await deleteUids(runner, sentPath, found);
-    return [];
+    return { kept: [], purge: () => deleteUids(runner, sentPath, found) };
   }
   const keep = await gmailInboxCopies(runner, sentPath, found);
   const doomed = found.filter((u) => !keep.has(u));
-  if (doomed.length > 0) {
-    // Gmail keeps expunged mail in All Mail; moving to Trash and deleting there removes it for good.
-    const moved = await runner.run((c) => withMailbox(c, sentPath, async () => c.messageMove(doomed.join(","), trash, { uid: true })));
-    const trashed = moved && moved.uidMap ? [...moved.uidMap.values()] : await findUids(runner, trash, messageId);
-    await deleteUids(runner, trash, trashed);
-  }
-  return [...keep];
+  if (doomed.length === 0) return { kept: [...keep], purge: async () => undefined };
+  // Gmail keeps expunged mail in All Mail; moving to Trash and deleting there removes it for good.
+  const moved = await runner.run((c) => withMailbox(c, sentPath, async () => c.messageMove(doomed.join(","), trash, { uid: true })));
+  const trashed = moved && moved.uidMap ? [...moved.uidMap.values()] : await findUids(runner, trash, messageId);
+  return { kept: [...keep], purge: () => deleteUids(runner, trash, trashed) };
 }
 
 /**
@@ -191,9 +192,14 @@ export async function fileSentCopy(
   }
   if (opts.serverCopyIsClean && found.length > 0) return { path: sentPath, uid: found[0] ?? null };
 
-  const kept = await removeServerCopies(runner, folders, sentPath, found, messageId);
-  if (kept.length > 0) return { path: sentPath, uid: kept[0] ?? null };
+  const { kept, purge } = await removeServerCopies(runner, folders, sentPath, found, messageId);
+  if (kept.length > 0) {
+    await purge();
+    return { path: sentPath, uid: kept[0] ?? null };
+  }
   const appended = await runner.run((c) => appendCreating(c, sentPath, cleanMime, ["\\Seen"]));
+  // Only now that the clean copy is safe. A copy left behind is a duplicate, not a loss.
+  await purge().catch((e) => log.warn("server's sent copy not removed", { reason: (e as Error).message }));
   const ours = appended.uid ?? null;
 
   // Servers such as Exchange and Proton Bridge file their own copies seconds after SMTP, one per send. Keep looking until
@@ -210,7 +216,7 @@ export async function fileSentCopy(
         if (signal?.aborted) return;
         const late = (await findUids(runner, sentPath, messageId)).filter((u) => u !== ours);
         if (late.length === 0) continue;
-        await removeServerCopies(runner, folders, sentPath, late, messageId);
+        await (await removeServerCopies(runner, folders, sentPath, late, messageId)).purge();
         removed += late.length;
       }
     } catch (error) {
@@ -270,12 +276,14 @@ export function allRecipients(m: Pick<MimeInput, "to" | "cc" | "bcc">): string[]
   return [...new Set([...m.to, ...(m.cc ?? []), ...(m.bcc ?? [])].map((a) => a.address.trim()).filter(Boolean))];
 }
 
+const refusedRecipient = (address: string): SendOutcome["failed"][number] => ({ address, error: "The server refused this address." });
+
 /** One message to everyone in a single envelope, then the Sent fix-up. */
 export async function sendUntracked(transport: Smtp, input: SendInput): Promise<SendOutcome> {
   const messageId = input.message.messageId ?? newMessageId(input.message.from.address);
   const mime = await buildMime({ ...input.message, messageId, keepBcc: false });
-  await sendMessage(transport, mime, { from: input.message.from.address, to: allRecipients(input.message) });
-  return { messageId, copies: 1, failed: [], sent: await fileCopy(input, messageId, 1, true) };
+  const rejected = await sendMessage(transport, mime, { from: input.message.from.address, to: allRecipients(input.message) });
+  return { messageId, copies: 1, failed: rejected.map(refusedRecipient), sent: await fileCopy(input, messageId, 1, true) };
 }
 
 /**
@@ -301,7 +309,7 @@ export async function sendTracked(transport: Smtp, input: SendTrackedInput): Pro
   if (input.untracked.length > 0) {
     try {
       const mime = await buildMime({ ...input.message, messageId, keepBcc: false });
-      await sendMessage(transport, mime, { from, to: input.untracked });
+      failed.push(...(await sendMessage(transport, mime, { from, to: input.untracked })).map(refusedRecipient));
       copies += 1;
     } catch (error) {
       for (const address of input.untracked) failed.push({ address, error: (error as Error).message });
@@ -347,9 +355,32 @@ export async function findDraftUid(runner: ImapRunner, draftsPath: string, messa
   return (await findUids(runner, draftsPath, messageId))[0] ?? null;
 }
 
-/** Appends the new copy first, then removes the previous one, so a failure never leaves the server with no draft. */
-export async function replaceDraft(runner: ImapRunner, draftsPath: string, previous: DraftCopy | null, mime: Buffer, gmailTrash: string | null = null): Promise<number | null> {
-  const uid = await appendDraft(runner, draftsPath, mime);
-  if (previous) await dropReplaced(runner, { draftsPath, gmailTrash }, previous).catch((e) => log.warn("old draft copy not removed", { reason: (e as Error).message }));
-  return uid;
+/** UID of a copy of a sent message in the Sent folder, found by Message-ID (null when there is none). */
+export async function findSentUid(runner: ImapRunner, sentPath: string, messageId: string): Promise<number | null> {
+  return (await findUids(runner, sentPath, messageId))[0] ?? null;
+}
+
+/** True when the folder still holds a message with this UID. */
+export async function uidExists(runner: ImapRunner, path: string, uid: number): Promise<boolean> {
+  return runner.run((c) => withMailbox(c, path, async () => {
+    const found = await c.search({ uid: String(uid) }, { uid: true });
+    if (!found) throw refusedBy(c);
+    return found.includes(uid);
+  }, true));
+}
+
+/**
+ * Appends the new copy first, then removes the previous one, so a failure never leaves the server with no draft.
+ * `onLeftover` hears about a previous copy that could not be removed.
+ */
+export async function replaceDraft(
+  runner: ImapRunner, draftsPath: string, previous: DraftCopy | null, mime: Buffer, gmailTrash: string | null = null, onLeftover?: (copy: DraftCopy) => void,
+): Promise<number | null> {
+  const res = await runner.run((c) => appendCreating(c, draftsPath, mime, ["\\Draft", "\\Seen"]));
+  if (previous) await dropReplaced(runner, { draftsPath, gmailTrash }, previous).catch((e) => {
+    log.warn("old draft copy not removed", { reason: (e as Error).message });
+    // Gmail's Drafts folder is not synced, so this answer is the only place that names the mailbox the UID belongs to.
+    onLeftover?.({ ...previous, uidValidity: previous.uidValidity ?? (res.uidValidity === undefined ? null : Number(res.uidValidity)) });
+  });
+  return res.uid ?? null;
 }

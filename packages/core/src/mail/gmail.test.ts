@@ -174,6 +174,7 @@ function recordingRunner(): { runner: ImapRunner; calls: Call[] } {
     messageFlagsRemove: rec("remove", true),
     messageMove: async (uids: string, dest: string) => { calls.push({ method: "move", args: [uids, dest] }); return { path: "x", destination: dest, uidMap: new Map(uids.split(",").map((u) => [Number(u), Number(u) + 100])) }; },
     mailboxCreate: rec("create", true),
+    search: async (q: unknown) => { calls.push({ method: "search", args: [q] }); return [305]; },
   } as unknown as ImapFlow;
   return { runner: { run: (fn) => fn(client) }, calls };
 }
@@ -233,6 +234,18 @@ describe("Gmail server actions", () => {
     expect(rep.ok).toBe(true);
     expect(calls).toContainEqual({ method: "move", args: ["105", "INBOX"] });
     expect(calls).toContainEqual({ method: "remove", args: ["205", ["\\Inbox"], { uid: true, useLabels: true }] });
+  });
+
+  it("mail taken out of Trash is known by its new place, so an undo can put it back", async () => {
+    const { store, seed, threadId, calls, actions } = setup();
+    await actions.trash(store.moveThreads([threadId], { kind: "trash" }).locations);
+    const back = store.moveThreads([threadId], { kind: "inbox" });
+    expect((await actions.moveToInbox(back.locations)).ok).toBe(true);
+    expect(calls).toContainEqual({ method: "search", args: [{ emailId: "9001" }] });
+    expect(store.getMessage(back.locations[0]!.messageRowId)).toMatchObject({ folderId: seed.all.id, uid: 305 });
+    calls.length = 0;
+    await actions.trash(store.getMessageLocations(back.locations.map((l) => l.messageRowId)));
+    expect(calls).toContainEqual({ method: "move", args: ["305", "[Gmail]/Trash"] });
   });
 
   it("moving Trash mail to a label restores it, labels it and drops the Inbox label", async () => {

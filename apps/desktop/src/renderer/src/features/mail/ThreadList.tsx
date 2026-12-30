@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import type { AccountId, Bundle, SidebarAccount, ThreadListItem } from "@flint/core";
-import { AnchoredMenu, EmptyState, SkeletonRows, Button } from "../../ui";
+import type { AccountId, Bundle, ProjectGroup, SidebarAccount, ThreadListItem } from "@flint/core";
+import { AnchoredMenu, EmptyState, IconButton, SkeletonRows, Button } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { useAppCore, useSidebar } from "../../state/AppContext";
-import { groupByDate, rangeIds, type LabelRow } from "../../state/grouping";
+import { groupByDate, OTHER, rangeIds, sameGroup, type LabelRow } from "../../state/grouping";
 import { askDeleteForever } from "../../state/deleteForever";
 import { listStore, useList } from "../../state/listStore";
 import { filterable, navStore, useNav, type ListFilter } from "../../state/nav";
@@ -25,6 +26,9 @@ import { deleteDraftRow, openDraftRow, openMovePicker, openSnooze, replyTo, sele
 import { rowMenuItems } from "./rowMenu";
 import { activeLabelIndex, rowOffsets } from "./stickyLabel";
 import { useToast } from "../../ui/Toast";
+import { CategoryDialog, type CategoryDialogState } from "./CategoryDialog";
+import { categorySections, useCategoryDrop } from "./useCategoryDrop";
+import { useSortsProject } from "./ProjectCategories";
 import { useListMotion } from "./useListMotion";
 import styles from "./ThreadList.module.css";
 
@@ -125,8 +129,28 @@ function RowLabel({ row }: { row: LabelRow }) {
   return row.sub ? <><span className={styles.labelParent}>{row.label}</span><span aria-hidden className={styles.labelSlash}>/</span>{row.sub}</> : row.label;
 }
 
+/** "…" at the end of a category's heading. */
+function LabelMenuButton({ group, onOpen, sticky }: { group: ProjectGroup; onOpen: (group: ProjectGroup, at: { x: number; y: number }) => void; sticky?: boolean }) {
+  return (
+    <span className={styles.labelMenu}>
+      <IconButton
+        label={`Options for ${group.subcategory ?? group.category}`}
+        size={24}
+        tabIndex={sticky ? -1 : undefined}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onOpen(group, { x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        <MoreHorizontal size={14} strokeWidth={1.75} />
+      </IconButton>
+    </span>
+  );
+}
+
 type OpenMenuState =
   | { x: number; y: number; kind: "bundle"; bundle: Bundle }
+  | { x: number; y: number; kind: "category"; group: ProjectGroup }
   | { x: number; y: number; kind: "thread"; item: ThreadListItem; ids: number[] };
 
 export function ThreadList() {
@@ -175,6 +199,7 @@ export function ThreadList() {
   const threadH = rowHeight(density, previewLines);
   const heights = useMemo(() => rows.map((r) => (r.kind === "label" ? LABEL_ROW_HEIGHT : threadH)), [rows, threadH]);
   const offsets = useMemo(() => rowOffsets(heights), [heights]);
+  const sections = useMemo(() => (sectioned ? categorySections(rows, offsets, heights) : []), [sectioned, rows, offsets, heights]);
   const labelIdx = useMemo(() => rows.flatMap((r, i) => (r.kind === "label" ? [i] : [])), [rows]);
   const colors = useMemo(() => new Map(accounts.map((a) => [a.id, a.color])), [accounts]);
   const showAccountColor = accountColors && accounts.length > 1 && !nav.accountId;
@@ -191,6 +216,24 @@ export function ThreadList() {
   // Typing in search changes the list on every key: its results just appear.
   useListMotion(canvasRef, rows, offsets, listKey, { stale, quiet: nav.searchOpen });
   const items = virt.getVirtualItems();
+  const [categoryDialog, setCategoryDialog] = useState<CategoryDialogState | null>(null);
+  const projectId = nav.projectId;
+  const drop = useCategoryDrop(sections, () => canvasRef.current, useSortsProject(), (ids, to) => {
+    if (projectId === undefined) return;
+    if (!to) {
+      setCategoryDialog({ kind: "new", projectId, ids });
+      return;
+    }
+    const groups = new Map(listStore.getState().raw.map((i) => [i.id, i.group]));
+    const moving = ids.filter((id) => !sameGroup(groups.get(id), to));
+    if (moving.length) void run({ type: "projectCategory", projectId, group: to }, moving);
+  });
+  const openLabelMenu = useCallback((group: ProjectGroup, at: { x: number; y: number }) => setMenuState({ ...at, kind: "category", group }), []);
+  const categoryMenu = (group: ProjectGroup): MenuItem[] => {
+    if (projectId === undefined) return [];
+    const rename = (g: ProjectGroup): MenuItem => ({ id: `rename-${g.subcategory ? "sub" : "category"}`, label: `Rename ${g.subcategory ?? g.category}\u2026`, onSelect: () => setCategoryDialog({ kind: "rename", projectId, group: g }) });
+    return group.subcategory ? [rename(group), rename({ category: group.category, subcategory: null })] : [rename(group)];
+  };
   const lastVisible = items.at(-1)?.index ?? 0;
 
   // Categories are only complete once every conversation is here, so a sorted project loads all of them.
@@ -315,12 +358,18 @@ export function ThreadList() {
   ], [onBundle, onTriage]);
 
   const onCanvasContextMenu = useCallback((e: MouseEvent<HTMLDivElement>) => {
-    const target = (e.target as Element | null)?.closest("[data-row-key]");
-    const key = target?.getAttribute("data-row-key");
+    const target = (e.target as Element | null)?.closest("[data-motion-key]");
+    const key = target?.getAttribute("data-motion-key");
     if (!key) return;
     const idx = rowIndexByKey.get(key);
     const row = idx !== undefined ? rows[idx] : undefined;
-    if (!row || row.kind === "label") return;
+    if (!row) return;
+    if (row.kind === "label") {
+      if (!row.group || row.group.category === OTHER) return;
+      e.preventDefault();
+      openLabelMenu(row.group, { x: e.clientX, y: e.clientY });
+      return;
+    }
     e.preventDefault();
     if (row.kind === "bundle") {
       setMenuState({ x: e.clientX, y: e.clientY, kind: "bundle", bundle: row.bundle });
@@ -329,7 +378,7 @@ export function ThreadList() {
       const ids = selected.includes(row.item.id) ? selected : [row.item.id];
       setMenuState({ x: e.clientX, y: e.clientY, kind: "thread", item: row.item, ids });
     }
-  }, [rowIndexByKey, rows]);
+  }, [rowIndexByKey, rows, openLabelMenu]);
 
   const closeMenu = useCallback(() => setMenuState(null), []);
 
@@ -378,6 +427,7 @@ export function ThreadList() {
   const openMenuItems =
     menuState === null ? null
     : menuState.kind === "bundle" ? bundleMenu(menuState.bundle)
+    : menuState.kind === "category" ? categoryMenu(menuState.group)
     : rowMenuItems(menuState.item, menuState.ids, menuHandlers, inboxLike, nav.view);
 
   return (
@@ -387,6 +437,7 @@ export function ThreadList() {
       onScroll={onScroll}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
+      {...drop.handlers}
       role="listbox"
       tabIndex={0}
       aria-label="Conversations"
@@ -395,14 +446,15 @@ export function ThreadList() {
       aria-busy={stale || undefined}
       inert={stale || undefined}
     >
-      {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden><RowLabel row={stickyLabel} /></div> : null}
+      {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden><RowLabel row={stickyLabel} />{stickyLabel.group && stickyLabel.group.category !== OTHER ? <LabelMenuButton group={stickyLabel.group} onOpen={openLabelMenu} sticky /> : null}</div> : null}
       <div ref={canvasRef} className={styles.canvas} style={{ height: virt.getTotalSize() }} onContextMenu={onCanvasContextMenu}>
+        {drop.target ? <div className={styles.dropSection} style={{ top: drop.target.top, height: drop.target.height }} aria-hidden /> : null}
         {items.map((v) => {
           const row = rows[v.index];
           if (!row) return null;
           const style = { height: v.size, transform: `translateY(${v.start}px)` };
           if (row.kind === "label") {
-            return <div key={row.key} className={clsx("t-label", styles.label)} style={style} role="presentation" data-motion-key={row.key}><RowLabel row={row} /></div>;
+            return <div key={row.key} className={clsx("t-label", styles.label)} style={style} role="presentation" data-motion-key={row.key}><RowLabel row={row} />{row.group && row.group.category !== OTHER ? <LabelMenuButton group={row.group} onOpen={openLabelMenu} /> : null}</div>;
           }
           if (row.kind === "bundle") {
             return (
@@ -442,7 +494,9 @@ export function ThreadList() {
       <ListFooter />
       {/* Room for the floating Ask field, so it never covers the last rows. */}
       <div className={styles.clearance} aria-hidden />
+      {drop.dragging ? <div className={clsx("t-body", styles.newCategory, drop.overNew && styles.newCategoryOver)} data-new-category aria-hidden><Plus size={14} strokeWidth={1.75} />New category</div> : null}
       {dialog}
+      {categoryDialog ? <CategoryDialog state={categoryDialog} onClose={() => setCategoryDialog(null)} /> : null}
     </div>
   );
 }

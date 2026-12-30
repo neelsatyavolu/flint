@@ -207,6 +207,10 @@ struct MailEnvelopeMappingTests {
     @Test func flagHelpers() {
         #expect(EnvelopeMapping.flags(["\\Answered", "\\Draft"]) == MessageFlags(seen: false, flagged: false, answered: true, draft: true))
         #expect(EnvelopeMapping.flagUpdate(FlagState(uid: 3, flags: ["\\Seen"])) == FlagUpdate(uid: 3, seen: true, flagged: false, answered: false, draft: false))
+        #expect(EnvelopeMapping.flagUpdate(FlagState(uid: 3, flags: ["\\Seen"], labels: ["\\Draft"])).draft == true)
+        var draft = base()
+        draft.gmail = GmailAttributes(msgid: "1", thrid: "1", labels: ["\\Draft"])
+        #expect(EnvelopeMapping.ingestMessage(draft, gmail: true, labelPaths: { $0 }, now: 5).flags.draft)
     }
 }
 

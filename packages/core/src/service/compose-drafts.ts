@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { FlintApi } from "../api";
 import { logger } from "../log";
 import { buildReplyDraft, type ReplyOptions, type ReplySource } from "../mail/compose";
-import { findDraftUid } from "../mail/send";
+import { findDraftUid, uidExists } from "../mail/send";
 import { sanitizeForDisplay } from "../sanitize";
-import { FlintError, type Account, type Draft, type DraftAttachment, type Signature } from "../types";
+import { FlintError, type Account, type AttachmentInfo, type Draft, type DraftAttachment, type Signature } from "../types";
 import { copyIntoDraft, draftDir, removeDraftDir, removeDraftFile, writeIntoDraft } from "./compose-files";
 import { defaultSignature, replaceSignature } from "./compose-signature";
 import type { ServerDrafts } from "./compose-server-drafts";
@@ -14,8 +14,6 @@ import { trackingBlockedReason } from "./send";
 const log = logger("service.drafts");
 const INLINE_IMAGE_MAX_BYTES = 2_000_000;
 const INLINE_IMAGE_MAX_COUNT = 12;
-/** Attachments of a server draft are copied only while the total stays small, so opening one stays quick. */
-const SERVER_DRAFT_ATTACHMENT_BYTES = 10_000_000;
 
 const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textToHtml = (text: string): string => text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
@@ -103,21 +101,34 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     }, ctx.now());
   }
 
-  async function carryAttachments(draft: Draft, accountId: string, messageRowId: number, threadId: number): Promise<DraftAttachment[]> {
-    const source = store.getThreadRows(threadId)?.messages.find((m) => m.id === messageRowId);
+  /** Copies a message's attachments into the draft's folder. Every one or an error: a draft that lost some would be saved and sent without them. */
+  async function carryAttachments(draft: Draft, accountId: string, attachments: AttachmentInfo[]): Promise<DraftAttachment[]> {
     const out: DraftAttachment[] = [];
-    for (const a of (source?.attachments ?? []).filter((x) => !x.inline)) {
+    for (const a of attachments) {
       const data = await ctx.syncs.get(accountId).fetchAttachment(a.id);
       out.push(await writeIntoDraft(draftDir(ctx.platform.dataDir, draft.id), a.filename, a.contentType, data, out));
     }
     return out;
   }
 
+  /** Fills the new draft with the attachments, or takes the draft away again when one can't be loaded. */
+  async function withAttachments(draft: Draft, accountId: string, attachments: AttachmentInfo[], failure: string): Promise<Draft> {
+    try {
+      const carried = await carryAttachments(draft, accountId, attachments);
+      return carried.length ? store.updateDraft(draft.id, { attachments: carried }, ctx.now()) : draft;
+    } catch (error) {
+      store.deleteDraft(draft.id);
+      await removeDraftDir(draftDir(ctx.platform.dataDir, draft.id));
+      log.warn("could not carry attachments into a draft", { reason: (error as Error).message });
+      throw error instanceof FlintError ? error : new FlintError("network", failure);
+    }
+  }
+
   /** Inline (cid:) images of the original, so a reply or forward keeps the pictures in its quoted body. Best effort. */
-  async function inlineImagesFor(accountId: string, messageRowId: number, threadId: number, html: string | null): Promise<NonNullable<ReplyOptions["inlineImages"]>> {
+  async function inlineImagesFor(accountId: string, messageRowId: number, html: string | null): Promise<NonNullable<ReplyOptions["inlineImages"]>> {
     const out: NonNullable<ReplyOptions["inlineImages"]> = {};
     if (!html || !/cid:/i.test(html)) return out;
-    const inline = (store.getThreadRows(threadId)?.messages.find((m) => m.id === messageRowId)?.attachments ?? [])
+    const inline = store.messageAttachments(messageRowId)
       .filter((a) => a.inline && a.contentId && /^image\//i.test(a.contentType) && a.size <= INLINE_IMAGE_MAX_BYTES)
       .slice(0, INLINE_IMAGE_MAX_COUNT);
     await Promise.all(inline.map(async (a) => {
@@ -136,12 +147,13 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     if (!store.getMessage(init.messageId)) throw new FlintError("not_found", "That message no longer exists.");
     await ctx.ensureBodies([init.messageId]);
     const msg = store.getMessage(init.messageId)!;
+    if (init.mode === "forward" && !msg.bodyLoaded) throw new FlintError("network", "Couldn't load the message to forward. Check your connection and try again.");
     const account = store.requireAccount(msg.accountId);
     const source: ReplySource = {
       from: msg.from, to: msg.to, cc: msg.cc, replyTo: msg.replyTo, subject: msg.subject, date: msg.date,
       messageId: msg.messageId, references: msg.references, rawHtml: msg.rawHtml, text: msg.text,
     };
-    const inlineImages = await inlineImagesFor(account.id, msg.id, msg.threadId, msg.rawHtml);
+    const inlineImages = await inlineImagesFor(account.id, msg.id, msg.rawHtml);
     const reply = buildReplyDraft(source, init.mode, store.ownAddresses(), { inlineImages });
     const sig = defaultSignature(store, ctx.getSettings(), account.id, init.mode);
     const draft = store.createDraft({
@@ -151,49 +163,50 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
       inReplyTo: reply.inReplyTo, references: reply.references,
     }, ctx.now());
     if (init.mode !== "forward") return draft;
-    try {
-      const attachments = await carryAttachments(draft, account.id, msg.id, msg.threadId);
-      return attachments.length ? store.updateDraft(draft.id, { attachments }, ctx.now()) : draft;
-    } catch (error) {
-      store.deleteDraft(draft.id);
-      await removeDraftDir(draftDir(ctx.platform.dataDir, draft.id));
-      log.warn("could not carry attachments into a forward", { reason: (error as Error).message });
-      throw error instanceof FlintError ? error : new FlintError("network", "Couldn't load the attachments to forward. Try again.");
-    }
+    return withAttachments(draft, account.id, store.messageAttachments(msg.id).filter((a) => !a.inline), "Couldn't load the attachments to forward. Try again.");
   }
 
-  /** Attachments of a server draft, copied while they stay under the size budget. Best effort: one that fails is left out. */
-  async function carryServerAttachments(draft: Draft, accountId: string, messageRowId: number, threadId: number): Promise<DraftAttachment[]> {
-    const source = store.getThreadRows(threadId)?.messages.find((m) => m.id === messageRowId);
-    const out: DraftAttachment[] = [];
-    let total = 0;
-    for (const a of (source?.attachments ?? []).filter((x) => !x.inline)) {
-      if (total + a.size > SERVER_DRAFT_ATTACHMENT_BYTES) continue;
-      try {
-        const data = await ctx.syncs.get(accountId).fetchAttachment(a.id);
-        out.push(await writeIntoDraft(draftDir(ctx.platform.dataDir, draft.id), a.filename, a.contentType, data, out));
-        total += a.size;
-      } catch (error) {
-        log.warn("could not copy an attachment of a server draft", { reason: (error as Error).message });
-      }
-    }
-    return out;
-  }
-
-  /** UID of the draft's copy in the Drafts folder. A message synced from Gmail's All Mail has to be looked up there by Message-ID. */
-  async function serverUidOf(msg: { accountId: string; folderId: number; uid: number; messageId: string | null }): Promise<number | null> {
+  /**
+   * UID of the draft's copy in the Drafts folder. A message synced from Gmail's All Mail has to be looked up there by Message-ID.
+   * Null when the server can't be asked. Throws when the server no longer has the draft, after taking its row out of the list.
+   */
+  async function serverUidOf(msg: { accountId: string; folderId: number; uid: number; messageId: string | null; threadId: number }): Promise<number | null> {
     const folder = store.getFolderByRole(msg.accountId, "drafts");
     if (folder && folder.id === msg.folderId) return msg.uid;
     if (!folder || !msg.messageId) return null;
+    const sync = ctx.syncs.get(msg.accountId);
+    const home = store.requireFolder(msg.folderId).path;
+    let still: boolean;
+    let uid: number | null;
     try {
-      return await findDraftUid(ctx.syncs.get(msg.accountId), folder.path, msg.messageId);
+      uid = await findDraftUid(sync, folder.path, msg.messageId);
+      still = await uidExists(sync, home, msg.uid);
+      if (uid !== null && still) return uid;
     } catch (error) {
       log.warn("could not find the server copy of a draft", { reason: (error as Error).message });
       return null;
     }
+    if (!still) {
+      store.removeUids(msg.folderId, [msg.uid]);
+      ctx.emit({ type: "mail_changed", accountId: msg.accountId, threadIds: [msg.threadId] });
+    }
+    if (uid === null) throw new FlintError("not_found", "That draft was already sent or deleted.");
+    // Edited in another app since the last sync: the text here is the old one, and saving it would replace the new one.
+    void sync.syncFolderNow(msg.folderId).catch((e: Error) => log.warn("sync after a changed draft failed", { reason: e.message }));
+    throw new FlintError("not_found", "That draft was just changed in another app. Open it again in a moment.");
   }
 
-  async function openServerDraft(rawId: number): Promise<Draft> {
+  /** A second open waits for the first, or it would make another draft or show one whose files are still loading. */
+  const opening = new Map<number, Promise<Draft>>();
+  function openServerDraft(rawId: number): Promise<Draft> {
+    const running = opening.get(rawId);
+    if (running) return running;
+    const work = adoptServerDraft(rawId).finally(() => opening.delete(rawId));
+    opening.set(rawId, work);
+    return work;
+  }
+
+  async function adoptServerDraft(rawId: number): Promise<Draft> {
     const id = parse(z.number().int().positive(), rawId);
     const first = store.getMessage(id);
     if (!first) throw new FlintError("not_found", "That draft is no longer on this computer.");
@@ -202,22 +215,36 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     if (!first.draft && store.getFolderByRole(first.accountId, "drafts")?.id !== first.folderId) {
       throw new FlintError("invalid", "That message isn't a draft.");
     }
+    const serverUid = await serverUidOf(first);
     await ctx.ensureBodies([id]);
     const msg = store.getMessage(id) ?? first;
+    // An empty draft here would be saved over the real one at the next edit.
+    if (!msg.bodyLoaded) throw new FlintError("network", "Couldn't load that draft. Check your connection and try again.");
     const account = store.requireAccount(msg.accountId);
     const mine = addressesOf(account);
     const sender = msg.from.find((a) => mine.includes(a.address.toLowerCase()))?.address ?? account.email;
     const source = msg.inReplyTo ? store.findByMessageId(account.id, msg.inReplyTo).find((m) => !m.draft) : undefined;
+    // Not every app says what a reply answers. One that is grouped with a conversation stays in it.
+    const threadId = source?.threadId ?? (store.getThreadRows(msg.threadId)?.messages.some((m) => !m.draft) ? msg.threadId : null);
     const rawHtml = msg.rawHtml ?? (msg.text ? textToHtml(msg.text) : "");
-    const html = rawHtml ? sanitizeForDisplay(rawHtml, { allowRemoteImages: true, blockTrackers: false }).html : "";
+    const images = await inlineImagesFor(account.id, msg.id, msg.rawHtml);
+    const shown = new Set<string>();
+    const cidResolver = (cid: string): string | null => {
+      const image = images[cid] ?? images[cid.toLowerCase()];
+      if (!image) return null;
+      shown.add(cid.toLowerCase());
+      return `data:${image.contentType};base64,${Buffer.from(image.data).toString("base64")}`;
+    };
+    const html = rawHtml ? sanitizeForDisplay(rawHtml, { allowRemoteImages: true, blockTrackers: false, cidResolver }).html : "";
     const draft = store.createDraft({
-      accountId: account.id, from: sender, mode: source ? "reply" : "new", sourceMessageId: source?.id ?? null, threadId: source?.threadId ?? null,
+      accountId: account.id, from: sender, mode: source ? "reply" : "new", sourceMessageId: source?.id ?? null, threadId,
       to: msg.to, cc: msg.cc, bcc: msg.bcc, subject: msg.subject, html, track: trackDefault(), createdBy: creator(),
       inReplyTo: msg.inReplyTo, references: msg.references,
     }, ctx.now());
-    store.setDraftMeta(draft.id, { serverUid: await serverUidOf(msg), serverMessageId: msg.messageId });
-    const attachments = await carryServerAttachments(draft, account.id, msg.id, msg.threadId);
-    const result = attachments.length ? store.updateDraft(draft.id, { attachments }, ctx.now()) : draft;
+    store.setDraftMeta(draft.id, { serverUid, serverMessageId: msg.messageId });
+    // A picture that could not go back into the text is kept as a file.
+    const files = store.messageAttachments(msg.id).filter((a) => !a.inline || !a.contentId || !shown.has(a.contentId.replace(/^<|>$/g, "").toLowerCase()));
+    const result = await withAttachments(draft, account.id, files, "Couldn't load that draft's attachments. Check your connection and try again.");
     changed(result);
     ctx.emit({ type: "mail_changed", accountId: account.id, threadIds: [msg.threadId] });
     return result;

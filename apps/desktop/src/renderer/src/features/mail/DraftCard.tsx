@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import type { Draft } from "@flint/core";
+import type { Address, Draft, ServerDraftInfo } from "@flint/core";
+import { FlintError } from "@flint/core/types";
 import { flint } from "../../lib/api";
 import { displayName } from "../../lib/format";
 import { Avatar, Button, useToast } from "../../ui";
@@ -47,8 +48,6 @@ export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }
   }, [draftId, reloadKey]);
 
   if (!draft) return null;
-  const first = draft.to[0];
-  const extra = draft.to.length - 1;
   const text = draftPreviewText(draft.html);
 
   const remove = () => {
@@ -77,9 +76,44 @@ export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }
   };
 
   return (
+    <DraftFrame from={draft.from} accountId={draft.accountId} to={draft.to} text={text}>
+      <Button size="sm" variant="ghost" className={styles.draftDelete} onClick={remove} disabled={busy}>Delete</Button>
+      <Button size="sm" variant="ghost" onClick={edit} disabled={busy}>Edit</Button>
+      <Button size="sm" variant="accent" onClick={send} disabled={busy || draft.to.length === 0}>Send</Button>
+    </DraftFrame>
+  );
+}
+
+/** A reply started in another app, still only on the server. Edit makes it a draft of Flint's, then opens it in the dock. */
+export function ServerDraftCard({ info, accountId, threadId, messageId, onChanged }: { info: ServerDraftInfo; accountId: string; threadId: number; messageId: number | null; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const act = (work: Promise<unknown>, failed: string) => {
+    setBusy(true);
+    void work.then(onChanged, (err: unknown) => {
+      setBusy(false);
+      const known = err instanceof FlintError && (err.code === "not_found" || err.code === "network");
+      toast.show({ message: known ? err.message : failed, level: "error" });
+      onChanged();
+    });
+  };
+  const edit = () => act(flint.openServerDraft(info.messageId).then((d) =>
+    useInlineReply.getState().open({ threadId, messageId: d.sourceMessageId ?? messageId ?? 0, mode: d.mode === "new" ? "reply" : d.mode, draftId: d.id })), "Couldn't open the draft. Try again.");
+  return (
+    <DraftFrame from={info.from} accountId={accountId} to={info.to} text={info.snippet}>
+      <Button size="sm" variant="ghost" className={styles.draftDelete} onClick={() => act(flint.deleteServerDraft(info.messageId), "Couldn't delete the draft. Try again.")} disabled={busy}>Delete</Button>
+      <Button size="sm" variant="ghost" onClick={edit} disabled={busy}>Edit</Button>
+    </DraftFrame>
+  );
+}
+
+function DraftFrame({ from, accountId, to, text, children }: { from: string; accountId: string; to: Address[]; text: string; children: ReactNode }) {
+  const first = to[0];
+  const extra = to.length - 1;
+  return (
     <article className={clsx(styles.boxed, styles.draft)} aria-label="Draft reply">
       <header className={styles.draftHead}>
-        <Avatar address={draft.from} accountId={draft.accountId} size={32} />
+        <Avatar address={from} accountId={accountId} size={32} />
         <span className={clsx("t-label", styles.draftTag)}>Draft</span>
         {first ? (
           <span className={clsx("t-body", styles.draftTo)}>
@@ -89,11 +123,7 @@ export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }
           <span className={clsx("t-body", styles.toPlain)}>no recipient yet</span>
         )}
         <span className={styles.grow} />
-        <div className={styles.draftActions}>
-          <Button size="sm" variant="ghost" className={styles.draftDelete} onClick={remove} disabled={busy}>Delete</Button>
-          <Button size="sm" variant="ghost" onClick={edit} disabled={busy}>Edit</Button>
-          <Button size="sm" variant="accent" onClick={send} disabled={busy || draft.to.length === 0}>Send</Button>
-        </div>
+        <div className={styles.draftActions}>{children}</div>
       </header>
       {text ? <div className={clsx("selectable", styles.pre, styles.messageText, styles.draftText)}>{text}</div> : <div className={clsx("t-body", styles.toPlain)}>Empty draft</div>}
     </article>

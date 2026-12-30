@@ -109,6 +109,7 @@ export class ServerActions {
     await this.#each(groupByFolder(inAllMail), "moveToInbox", errors, (c, g) => c.messageFlagsAdd(uidSet(g), [GMAIL_INBOX_LABEL], { uid: true, useLabels: true }));
     // Gmail copies mail out of Trash and Spam into INBOX; the next sync reconciles the location.
     await this.#each(groupByFolder(inTrashOrSpam), "moveToInbox", errors, (c, g) => c.messageMove(uidSet(g), "INBOX", { uid: true }));
+    await this.#findInAllMail(inTrashOrSpam.filter((l) => !errors.some((e) => e.messageRowId === l.messageRowId)));
     const generic = locs.filter((l) => !isGmail(l) && !staysPut(l) && l.folderRole !== "inbox");
     if (generic.length) {
       const target = this.#roleTarget(generic[0]!.accountId, "inbox", errors, generic, "moveToInbox");
@@ -143,6 +144,26 @@ export class ServerActions {
   // ---- internals
 
   /**
+   * Gmail mail that came out of Trash or Spam is back in All Mail under a new UID. Records it, so the next action (an undo
+   * above all) finds the message there and not where it was. Best effort: the next sync finds it too.
+   */
+  async #findInAllMail(locs: MessageLocation[]): Promise<void> {
+    const known = locs.filter((l) => l.gmMsgid);
+    const all = known.length ? this.store.getFolderByRole(this.accountId, "all") : null;
+    if (!all) return;
+    try {
+      await this.runner.run((c) => withMailbox(c, all.path, async () => {
+        for (const l of known) {
+          const found = await c.search({ emailId: l.gmMsgid! }, { uid: true });
+          if (found && found.length > 0) this.store.relocateMessage(l.messageRowId, all.id, found[0]!);
+        }
+      }, true));
+    } catch (error) {
+      log.warn("could not find restored mail in All Mail", { reason: (error as Error).message });
+    }
+  }
+
+  /**
    * Gmail keeps trashed and spam mail out of All Mail, so labels cannot be edited in place. Move it to the inbox,
    * then (using the new UIDs) add the target label and drop \\Inbox. Failing to learn the new UIDs is reported, never
    * swallowed: the mail is then safe in the inbox but not where the caller asked.
@@ -166,6 +187,7 @@ export class ServerActions {
           if (label) await c.messageFlagsAdd(moved, [label], { uid: true, useLabels: true });
           await c.messageFlagsRemove(moved, [GMAIL_INBOX_LABEL], { uid: true, useLabels: true });
         }));
+        await this.#findInAllMail(g.locs);
       } catch (error) {
         const message = (error as Error).message || "The server refused the change.";
         log.warn("restore from trash failed", { op, folder: g.path, reason: message });

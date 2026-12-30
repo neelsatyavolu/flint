@@ -21,7 +21,7 @@ enum MessagesSQL {
             rawHtml: r["html_body"], category: asCategory(r["category"]), unsubscribe: UnsubscribeParser.parse(headers))
     }
 
-    private static func info(_ r: Row) -> AttachmentInfo {
+    static func info(_ r: Row) -> AttachmentInfo {
         AttachmentInfo(
             id: r["id"], filename: r["filename"], contentType: r["content_type"], size: r["size"], inline: r.bool("inline"), contentId: r["content_id"])
     }
@@ -110,6 +110,10 @@ extension GRDBStore: MessagesRepository {
 
     public func message(folderId: FolderID, uid: Int) async throws -> StoredMessage? {
         try await read { db in try db.first("SELECT * FROM messages WHERE folder_id = ? AND uid = ?", folderId, uid).map(MessagesSQL.stored) }
+    }
+
+    public func attachments(messageId: MessageRowID) async throws -> [AttachmentInfo] {
+        try await read { db in try db.all("SELECT * FROM attachments WHERE message_id = ? ORDER BY id", messageId).map(MessagesSQL.info) }
     }
 
     public func attachment(id: Int) async throws -> StoredAttachment? {

@@ -1,7 +1,7 @@
 import { mkdtempSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runAsAgent } from "../src/agent/context";
 import type { FlintEvent, ThreadListItem } from "../src/types";
 import { tryStartGreenMail, TEST_DOMAIN, type GreenMail } from "./greenmail";
@@ -331,6 +331,49 @@ describe.skipIf(!gm)("compose and send against GreenMail", { timeout: 90_000 }, 
     await svc().deleteDraft(opened.id);
     await svc().deleteDraft(local.id);
     await waitFor(async () => (await mailbox(gm!, "alice", "Drafts")).length === 0, "the server drafts to be removed", 15_000);
+  });
+
+  /** Puts a finished reply draft with a file and a picture in alice's Drafts, in a conversation with ordinary mail. */
+  async function serverReplyDraft(subject: string, id: string): Promise<number> {
+    await gm!.deliver({ to: addrOf("alice"), from: "Dana <dana@remote.example>", subject, text: "Can you send it?", messageId: `<${id}-parent@remote.example>` });
+    await waitFor(async () => (await inbox()).some((t) => t.subject === subject), "the mail it answers", 30_000);
+    const b = "b1";
+    const raw = [
+      `From: Alice <${addrOf("alice")}>`, `To: Dana <dana@remote.example>`, `Subject: Re: ${subject}`, `Message-ID: <${id}@gmail.example>`, `In-Reply-To: <${id}-parent@remote.example>`,
+      `References: <${id}-parent@remote.example>`, "Date: Mon, 26 Oct 2026 09:00:00 +0000", "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary=${b}`, "",
+      `--${b}`, "Content-Type: text/html; charset=utf-8", "", "<p>Here it is <img src=\"cid:pic1\"></p>",
+      `--${b}`, "Content-Type: image/png; name=pic.png", "Content-ID: <pic1>", "Content-Disposition: inline; filename=pic.png", "Content-Transfer-Encoding: base64", "", "iVBORw0KGgo=",
+      `--${b}`, "Content-Type: application/pdf; name=plan.pdf", "Content-Disposition: attachment; filename=plan.pdf", "Content-Transfer-Encoding: base64", "", Buffer.from("the plan").toString("base64"),
+      `--${b}--`, "",
+    ].join("\r\n");
+    await onServer(gm!, "alice", async (c) => { await c.mailboxCreate("Drafts").catch(() => undefined); await c.append("Drafts", Buffer.from(raw), ["\\Draft", "\\Seen"]); });
+    await svc().syncNow();
+    return waitFor(async () => (await svc().listThreads({ view: "drafts" })).items.find((i) => i.draft?.messageId)?.draft?.messageId ?? null, "the reply draft", 30_000);
+  }
+
+  it("keeps the files and pictures of a reply draft started elsewhere", async () => {
+    const id = await serverReplyDraft("Files please", "files-1");
+    // The conversation shows the mail it answers, not the draft.
+    const thread = (await inbox()).find((t) => t.subject === "Files please")!;
+    expect((await svc().getThread(thread.id)).messages.map((m) => m.subject)).toEqual(["Files please"]);
+    expect((await svc().listThreads({ view: "drafts" })).items.map((t) => t.id)).toEqual([thread.id]);
+    const opened = await svc().openServerDraft(id);
+    expect(opened.attachments.map((a) => a.filename)).toEqual(["plan.pdf"]);
+    expect(opened.html).toContain("data:image/png;base64");
+    await svc().deleteDraft(opened.id);
+    await waitFor(async () => (await mailbox(gm!, "alice", "Drafts")).length === 0, "the draft to go", 15_000);
+  });
+
+  it("does not open a draft it can't load in full, and leaves the server's copy alone", async () => {
+    const id = await serverReplyDraft("Half loaded", "half-1");
+    const { AccountSync } = await import("../src/mail/sync/accountSync");
+    const before = (await svc().listDrafts()).length;
+    const files = vi.spyOn(AccountSync.prototype, "fetchAttachment").mockRejectedValue(new Error("connection lost"));
+    await expect(svc().openServerDraft(id)).rejects.toMatchObject({ code: "network" });
+    files.mockRestore();
+    expect(await svc().listDrafts()).toHaveLength(before);
+    expect(await mailbox(gm!, "alice", "Drafts")).toHaveLength(1);
+    await svc().deleteServerDraft(id);
   });
 
   it("saves rules with validation and applies them to the inbox", async () => {

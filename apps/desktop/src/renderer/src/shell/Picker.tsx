@@ -13,23 +13,27 @@ type Props = {
   items: PickerItem[];
   onPick: (item: PickerItem) => void;
   onClose: () => void;
+  /** A last row made from what is typed, e.g. "New category". */
+  create?: (query: string) => PickerItem | null;
   emptyText?: string;
   width?: number;
 };
 
 /** Typeahead list in a modal: type to filter, arrows to move, Enter to pick. */
-export function Picker({ label, placeholder, items, onPick, onClose, emptyText = "Nothing matches.", width }: Props) {
+export function Picker({ label, placeholder, items, onPick, onClose, create, emptyText = "Nothing matches.", width }: Props) {
   const uid = useId().replace(/:/g, "");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const shown = useMemo(() => filterItems(items, query), [items, query]);
+  const found = useMemo(() => filterItems(items, query), [items, query]);
+  const made = query.trim() ? create?.(query.trim()) : null;
+  const shown = made ? [...found, made] : found;
   const at = Math.min(active, Math.max(0, shown.length - 1));
 
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, [at, shown]);
+  }, [at, found]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown") setActive((at + 1) % Math.max(1, shown.length));

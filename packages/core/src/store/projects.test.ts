@@ -169,4 +169,73 @@ describe("projects", () => {
     store.deleteProject(trip.id);
     expect(store.unsortedThreads(move.id)).toEqual([flight]);
   });
+
+  /** A sorted trip: two conversations under Dining, as the sorter left them. */
+  function sorted() {
+    const t = setup();
+    t.store.setProject([t.flight, t.other], t.trip.id);
+    t.store.setProjectSort(t.trip.id, "custom", "By kind");
+    const dining = { category: "Dining", subcategory: null };
+    const save = (groups: Map<number, { category: string; subcategory: string | null }>) => t.store.saveProjectGroups(t.store.sortableProjects()[0]!, ["Dining", "Activities", "Other"], groups);
+    save(new Map([[t.flight, dining], [t.other, dining]]));
+    return { ...t, save, project: () => t.store.sortableProjects()[0]!, group: (id: number) => t.store.projectGroups(t.trip.id).get(id) };
+  }
+
+  it("keeps a category made after the move that is undone, and forgets mail that left the project", () => {
+    const { store, trip, flight, other, project } = sorted();
+    const first = store.moveToCategory(trip.id, [flight], { category: "Flights", subcategory: null });
+    store.moveToCategory(trip.id, [other], { category: "Hotels", subcategory: null });
+    store.restoreSort(first);
+    expect(project().categories).toEqual(["Dining", "Activities", "Hotels", "Other"]);
+    expect(project().placed).toHaveLength(1);
+    store.setProject([other], null);
+    expect(project().placed).toEqual([]);
+    expect(project().groups).toEqual([{ category: "Dining", subcategory: null }]);
+  });
+
+  it("moves a conversation to a category or a new one, and the sorter leaves it there", () => {
+    const { store, trip, flight, other, save, project, group } = sorted();
+    const before = store.moveToCategory(trip.id, [flight], { category: "dining", subcategory: " Kyoto " });
+    expect(group(flight)).toEqual({ category: "Dining", subcategory: "Kyoto" });
+    save(new Map([[flight, { category: "Other", subcategory: null }]]));
+    store.setProjectSort(trip.id, "custom", "By kind");
+    expect(group(flight)).toEqual({ category: "Dining", subcategory: "Kyoto" });
+    expect(store.unsortedThreads(trip.id)).toEqual([other]);
+    expect(project().placed).toEqual([{ subject: "Your flight", category: "Dining", subcategory: "Kyoto" }]);
+
+    store.moveToCategory(trip.id, [other], { category: "Tickets", subcategory: null });
+    expect(project().categories).toEqual(["Dining", "Tickets", "Other"]);
+    expect(store.restoreSnapshot({ version: 1, threads: [], projectSort: before })).toEqual([flight]);
+    expect(group(flight)).toEqual({ category: "Dining", subcategory: null });
+    expect(project().placed).toHaveLength(1);
+  });
+
+  it("refuses to file mail from elsewhere, without a name, or in a project that is not sorted", () => {
+    const { store, s, ingest, trip, flight } = sorted();
+    void s;
+    const outside = ingest({ uid: 9, messageId: "o@x", subject: "Outside", flags: seen });
+    expect(() => store.moveToCategory(trip.id, [outside], { category: "Dining", subcategory: null })).toThrow(/not in this project/);
+    expect(() => store.moveToCategory(trip.id, [flight], { category: "  ", subcategory: null })).toThrow(/name/);
+    store.setProjectSort(trip.id, "off", "");
+    expect(() => store.moveToCategory(trip.id, [flight], { category: "Dining", subcategory: null })).toThrow(/isn't sorted/);
+  });
+
+  it("renames a category in place, joins two when the name is taken, and undoes both", () => {
+    const { store, trip, flight, other, project, group } = sorted();
+    store.moveToCategory(trip.id, [flight], { category: "Dining", subcategory: "Kyoto" });
+    const undo = store.renameCategory(trip.id, { category: "Dining", subcategory: null }, "Food");
+    expect(project().categories).toEqual(["Food", "Activities", "Other"]);
+    expect([group(flight), group(other)]).toEqual([{ category: "Food", subcategory: "Kyoto" }, { category: "Food", subcategory: null }]);
+    store.renameCategory(trip.id, { category: "Food", subcategory: "Kyoto" }, "Kansai");
+    expect(group(flight)).toEqual({ category: "Food", subcategory: "Kansai" });
+    expect(() => store.renameCategory(trip.id, { category: "Other", subcategory: null }, "Misc")).toThrow(/can't be renamed/);
+
+    store.restoreSnapshot({ version: 1, threads: [], projectSort: undo });
+    expect(project().categories).toEqual(["Dining", "Activities", "Other"]);
+    expect(project().renames).toEqual([]);
+    store.moveToCategory(trip.id, [other], { category: "Activities", subcategory: null });
+    store.renameCategory(trip.id, { category: "Activities", subcategory: null }, "dining");
+    expect(project().categories).toEqual(["Dining", "Other"]);
+    expect(group(other)).toEqual({ category: "Dining", subcategory: null });
+  });
 });

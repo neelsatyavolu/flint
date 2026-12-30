@@ -1,3 +1,4 @@
+import { COVERED_BY_LOCAL_DRAFT, NOT_TRASH_OR_SPAM } from "./threadViews";
 import type { AccountId, AttachmentInfo, FolderId, MailboxRole, MessageRowId, OutgoingSend, Provider, ThreadId } from "../types";
 import { addresses, asCategory } from "./mappers";
 import { parseJson, Sql, bool, chunks } from "./sql";
@@ -74,6 +75,11 @@ export class MessagesRepo {
     return this.q.all<{ id: number; part: string }>("SELECT id, part FROM attachments WHERE message_id = ? ORDER BY id", messageRowId);
   }
 
+  /** The attachments of one message, drafts included (getThreadRows leaves drafts of a conversation out). */
+  messageAttachments(messageRowId: MessageRowId): AttachmentInfo[] {
+    return this.q.all<AttachmentRow>("SELECT * FROM attachments WHERE message_id = ? ORDER BY id", messageRowId).map((a) => this.#toInfo(a));
+  }
+
   setAttachmentCachedPath(id: number, path: string | null): void {
     this.q.run("UPDATE attachments SET cached_path = ? WHERE id = ?", path, id);
   }
@@ -115,13 +121,17 @@ export class MessagesRepo {
       return { ...m, isFromMe: m.from.some((a) => own.has(lowerAddr(a))), inSent: sentIds.has(m.id), attachments: byMsg.get(m.id) ?? [], unsubscribe: parseUnsubscribe(m.headers) };
     }));
     const draftIds = this.q.all<{ id: number }>(`SELECT id FROM drafts WHERE thread_id = ? AND ${NOT_QUEUED_DRAFT} ORDER BY id`, threadId).map((d) => d.id);
+    // A conversation that is nothing but drafts shows them as its messages.
+    const serverDrafts = rows === every ? [] : this.q.all<{ id: number }>(`SELECT m.id FROM messages m WHERE m.thread_id = ? AND m.draft = 1 AND ${NOT_TRASH_OR_SPAM} AND NOT ${COVERED_BY_LOCAL_DRAFT} ORDER BY m.date, m.id`, threadId)
+      .map(({ id }) => rowToStored(every.find((r) => r.id === id)!))
+      .map((m) => ({ messageId: m.id, from: m.from[0]?.address ?? "", to: m.to, snippet: m.snippet }));
     const outgoing = this.q.all<{ id: number; draft_id: number; send_at: number; status: OutgoingSend["status"] }>(
       `SELECT s.id, s.draft_id, s.send_at, s.status FROM scheduled_sends s JOIN drafts d ON d.id = s.draft_id
        WHERE d.thread_id = ? AND s.status IN ('pending','awaiting_approval','sending') ORDER BY s.send_at, s.id`, threadId,
     ).map((r) => ({ scheduledId: r.id, draftId: r.draft_id, sendAt: r.send_at, status: r.status }));
     return {
       id: t.id, accountId: t.account_id, subject: t.subject, category: asCategory(t.category) ?? "people",
-      pinned: bool(t.pinned), muted: bool(t.muted), snoozedUntil: t.snoozed_until, resurfacedAt: t.resurfaced_at, messages, draftIds, outgoing,
+      pinned: bool(t.pinned), muted: bool(t.muted), snoozedUntil: t.snoozed_until, resurfacedAt: t.resurfaced_at, messages, draftIds, serverDrafts, outgoing,
     };
   }
 

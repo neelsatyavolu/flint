@@ -263,6 +263,7 @@ actor MailTestStore: AccountsRepository, FoldersRepository, IngestRepository, Se
     }
     func message(folderId: FolderID, uid: Int) async throws -> StoredMessage? { messages.values.first { $0.folderId == folderId && $0.uid == uid } }
     func attachment(id: Int) async throws -> StoredAttachment? { attachmentsByID[id] }
+    func attachments(messageId: MessageRowID) async throws -> [AttachmentInfo] { attachmentsByID.values.filter { $0.messageRowId == messageId }.map(\.info).sorted { $0.id < $1.id } }
     func setAttachmentCachedPath(_ id: Int, _ path: String?) async throws { attachmentsByID[id]?.cachedPath = path }
     var attachmentsByID: [Int: StoredAttachment] = [:]
     func addAttachment(_ id: Int, _ attachment: StoredAttachment) { attachmentsByID[id] = attachment }

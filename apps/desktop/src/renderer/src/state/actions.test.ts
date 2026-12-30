@@ -21,6 +21,7 @@ function setup(over: { view?: "inbox" | "pinned"; failWith?: Error; afterArchive
     moveToInbox: vi.fn(async () => ({ undoToken: "u10" })),
     setCategory: vi.fn(async () => ({ undoToken: "u11" })),
     setProject: vi.fn(async () => ({ undoToken: "u12" })),
+    moveToProjectCategory: vi.fn(async () => ({ undoToken: "u13" })),
     undo: vi.fn(async () => undefined),
   };
   if (over.failWith) for (const k of Object.keys(api) as (keyof typeof api)[]) if (k !== "undo") api[k].mockRejectedValue(over.failWith);

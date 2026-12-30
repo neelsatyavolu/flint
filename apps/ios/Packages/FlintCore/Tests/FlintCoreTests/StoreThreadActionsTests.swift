@@ -39,6 +39,13 @@ struct StoreThreadFlagTests {
         #expect(try await inboxItems(store, .pinned) == [])
     }
 
+    @Test func pinsAConversationThatIsOnlyADraft() async throws {
+        let store = try StoreTestKit.makeStore()
+        let s = try await StoreTestKit.seedImap(store)
+        let out = try await StoreTestKit.ingest(store, s, s.drafts, StoreTestKit.msg(1) { $0.flags = StoreTestKit.draftFlags })
+        #expect(try await store.setPinned([out[0].threadId], pinned: true).locations.map(\.uid) == [1])
+    }
+
     @Test func mutesAndSnoozesWithoutServerLocations() async throws {
         let (store, _, threadId) = try await thread()
         #expect(try await store.setMuted([threadId], muted: true).locations == [])

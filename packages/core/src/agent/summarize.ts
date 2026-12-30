@@ -97,6 +97,8 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "renameProject": return `Renamed a project to ${clip(String(params[1]))}`;
     case "deleteProject": return "Deleted a project";
     case "setProjectSort": return "Changed how a project is sorted";
+    case "moveToProjectCategory": return "Moved conversations to another project category";
+    case "renameProjectCategory": return `Renamed a project category to ${clip(String(params[2]))}`;
     case "undo": return "Undid an action";
     case "deleteForever": return `Deleted ${threads(n)} for good`;
     case "emptyFolder": return `Emptied ${String(p0)}`;

@@ -154,6 +154,26 @@ struct MailSchedulerSendTests {
         #expect(r.statuses == [.pending, .sending, .sent] && r.sentRows.values.map(\.id) == [queued.scheduledId])
     }
 
+    /// Two sends are due at once and the second is undone while the first goes out.
+    @Test func aSendCancelledWhileTheOneBeforeItGoesOutStaysCancelled() async throws {
+        let sends = MailSendCalls(), gate = MailCancelGate()
+        let r = try await SchedRig.make { draft, scheduled in
+            sends.add(draft, scheduled)
+            await gate.run()
+            return nil
+        }
+        await r.draft()
+        await r.draft(id: 2)
+        _ = try await r.queue.sendDraft(1, sendAt: mailTestNow + 1_000)
+        let second = try await r.queue.sendDraft(2, sendAt: mailTestNow + 1_000)
+        let store = r.store
+        await gate.set { _ = try? await store.updateScheduled(second.scheduledId, ScheduledSendPatch(status: .cancelled)) }
+        r.clock.advance(1_000)
+        _ = await r.scheduler.tick()
+        #expect(sends.values.map(\.0) == [1])
+        #expect(try await r.store.scheduledSend(id: second.scheduledId)?.status == .cancelled)
+    }
+
     @Test func aFailingSendIsRetriedWithBackoffThenFailsWithAToast() async throws {
         let r = try await SchedRig.make(sendDraft: { _, _ in throw FlintError(.network, "smtp down") })
         await r.draft()
@@ -232,6 +252,19 @@ struct MailSchedulerWakeTests {
         #expect(await r.scheduler.nextDueAt() == nil)
     }
 
+    @Test func aSnoozeThatEndsOfflineIsMarkedUnreadOnTheServerLater() async throws {
+        let r = try await SchedRig.make()
+        let uid = await r.fake.deliver(mailTestEnvelope("Later", flags: [IMAPFlag.seen]), to: "INBOX")
+        await r.store.addMessage(StoredMessage(id: 4, accountId: "a1", threadId: 12, folderId: r.inbox.id, uid: uid, subject: "Later", date: mailTestNow, seen: true))
+        await r.store.snoozeThread(12, until: mailTestNow + 1_000)
+        await r.store.script([ActionResult(snapshot: ThreadSnapshot(threads: []), locations: [try #require(try await r.store.messageLocations([4]).first)])])
+        await r.fake.failNext("storeFlags", with: FlintError(.network, "offline"))
+        r.clock.advance(1_000)
+        _ = await r.scheduler.tick()
+        let waiting = await r.store.pendingOps
+        #expect(waiting.map(\.messageIds) == [[4]] && waiting.first?.spec == PendingOpSpec(kind: .seen, arg: .flag(false)))
+    }
+
     @Test func aReminderFiresWhenNobodyRepliedAndResurfacesTheThread() async throws {
         let r = try await SchedRig.make()
         await r.store.addMessage(StoredMessage(id: 6, accountId: "a1", threadId: 20, folderId: r.inbox.id, uid: 1, messageId: "sent6@test.local", to: [Address(name: "Ann Lee", address: "ann@x.org")], date: mailTestNow - 1000))
@@ -271,4 +304,10 @@ struct MailSchedulerWakeTests {
         await r.store.snoozeThread(3, until: mailTestNow + 6_000)
         #expect(await r.scheduler.nextDueAt() == mailTestNow + 4_000)
     }
+}
+
+actor MailCancelGate {
+    private var body: (@Sendable () async -> Void)?
+    func set(_ body: @escaping @Sendable () async -> Void) { self.body = body }
+    func run() async { await body?() }
 }

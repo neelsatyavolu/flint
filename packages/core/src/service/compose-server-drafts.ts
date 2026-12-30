@@ -60,7 +60,9 @@ export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER
       const gmailTrash = account.provider === "gmail" ? (store.getFolderByRole(account.id, "trash")?.path ?? null) : null;
       const saved = await replaceDraft(ctx.syncs.get(account.id), folder.path,
         meta.serverUid === null && meta.serverMessageId === null ? null
-          : { messageId: meta.serverMessageId, path: folder.path, uid: meta.serverUid, uidValidity: store.getFolderSyncState(folder.id).uidValidity }, mime, gmailTrash);
+          : { messageId: meta.serverMessageId, path: folder.path, uid: meta.serverUid, uidValidity: store.getFolderSyncState(folder.id).uidValidity }, mime, gmailTrash,
+        // Exactly that copy: another app's newer version of the draft has the same Message-ID.
+        (old) => void ctx.draftDeletes.discard(account.id, { ...old, messageId: null }));
       // Some servers don't say where they put it.
       const uid = saved ?? await findDraftUid(ctx.syncs.get(account.id), folder.path, messageId).catch(() => null);
       if (store.getDraft(draftId)?.accountId === account.id) {

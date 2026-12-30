@@ -142,6 +142,8 @@ export function createMockService(dataDir: string): FlintService {
     async renameProject() { throw notFound("Project"); },
     async deleteProject() {},
     async setProjectSort() { throw notFound("Project"); },
+    async moveToProjectCategory() { throw notFound("Project"); },
+    async renameProjectCategory() { throw notFound("Project"); },
     async setMuted() { return undo; },
     async setCategory() { return undo; },
     async undo() {},

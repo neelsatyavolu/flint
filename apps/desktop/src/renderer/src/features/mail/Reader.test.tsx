@@ -4,18 +4,19 @@ import type { Draft, MessageView } from "@flint/core";
 import { MessageItem, hasSingleRecipient } from "./MessageItem";
 import { Reader, ReplyBar, foldedCount, replyRecipients, focusIsBusy, inboxThreadIdsFrom } from "./Reader";
 import { navStore } from "../../state/nav";
-import { DraftCard, draftPreviewText } from "./DraftCard";
+import { DraftCard, draftPreviewText, ServerDraftCard } from "./DraftCard";
 import { FrameGateContext } from "./frameGate";
 import { ToastProvider } from "../../ui";
 import { AppContext, type AppData } from "../../state/AppContext";
 import { defaultSettings } from "../../mock/fixtures";
 import { useInlineReply } from "../../state/inlineReply";
+import { FlintError } from "@flint/core/types";
 import { flint } from "../../lib/api";
 
 vi.mock("./useThread", () => ({ useThread: () => ({ thread: undefined, error: undefined, refetch: () => undefined }) }));
 vi.mock("./ReaderToolbar", () => ({ ReaderToolbar: () => null }));
 vi.mock("../../lib/avatarImages", () => ({ useAvatarImage: () => null }));
-vi.mock("../../lib/api", () => ({ flint: { getDraft: vi.fn(), deleteDraft: vi.fn(), sendDraft: vi.fn(), markRead: vi.fn(), blockSender: vi.fn(), unsubscribe: vi.fn(), subscribe: vi.fn(() => () => {}) } }));
+vi.mock("../../lib/api", () => ({ flint: { getDraft: vi.fn(), deleteDraft: vi.fn(), openServerDraft: vi.fn(), deleteServerDraft: vi.fn(), sendDraft: vi.fn(), markRead: vi.fn(), blockSender: vi.fn(), unsubscribe: vi.fn(), subscribe: vi.fn(() => () => {}) } }));
 
 const addr = (name: string, address: string) => ({ name, address });
 const msg = (over: Partial<MessageView> = {}): MessageView => ({
@@ -121,6 +122,19 @@ describe("DraftCard", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete" })); });
     expect(del).toHaveBeenCalledWith(5);
     expect(changed).toHaveBeenCalled();
+  });
+  it("opens a draft that is only on the server, and says so when it is gone", async () => {
+    const info = { messageId: 40, from: "alex@me.dev", to: [addr("Carla Mendes", "carla@school.org")], snippet: "Started on the phone" };
+    const changed = vi.fn();
+    wrap(<ServerDraftCard info={info} accountId="a1" threadId={3} messageId={7} onChanged={changed} />);
+    expect(screen.getByText("Started on the phone")).toBeTruthy();
+    vi.mocked(flint.openServerDraft).mockRejectedValueOnce(new FlintError("not_found", "That draft was already sent or deleted."));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Edit" })); });
+    expect(screen.getByText("That draft was already sent or deleted.")).toBeTruthy();
+    vi.mocked(flint.openServerDraft).mockResolvedValueOnce({ ...draft, id: 9 });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Edit" })); });
+    expect(useInlineReply.getState().request).toMatchObject({ threadId: 3, messageId: 7, mode: "reply", draftId: 9 });
+    expect(changed).toHaveBeenCalledTimes(2);
   });
   it("holds the thread's reveal until the draft has loaded, then lets it go", async () => {
     let resolve: (d: Draft) => void = () => undefined;

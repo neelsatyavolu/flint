@@ -553,4 +553,21 @@ export const MIGRATIONS: readonly string[] = [
   );
   UPDATE calendars SET version = NULL;
   `,
+  /* 22: Gmail labels its drafts and does not flag them, so none were marked. A draft saved while writing a reply then stayed in the
+        conversation, looking like a second sent message, after the reply went out. */ `
+  UPDATE messages SET draft = 1 WHERE draft = 0 AND id IN (
+    SELECT mf.message_id FROM message_folders mf
+    JOIN folders f ON f.id = mf.folder_id AND f.role = 'drafts'
+    JOIN accounts a ON a.id = f.account_id AND a.provider = 'gmail'
+  );
+  UPDATE threads SET
+    last_date = (SELECT MAX(m.date) FROM messages m WHERE m.thread_id = threads.id AND m.draft = 0),
+    pinned = (SELECT MAX(m.flagged) FROM messages m WHERE m.thread_id = threads.id AND m.draft = 0)
+  WHERE EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = threads.id AND m.draft = 1)
+    AND EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = threads.id AND m.draft = 0);
+  `,
+  /* 23: What the user filed themselves in a sorted project stays put when it is sorted again, and names they changed stay changed. */ `
+  ALTER TABLE project_groups ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE projects ADD COLUMN renames_json TEXT NOT NULL DEFAULT '[]';
+  `,
 ];

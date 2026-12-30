@@ -76,7 +76,8 @@ final class ServiceCore: Sendable {
             },
             actions: { sync.session(for: $0).serverActions },
             syncSoon: { id in Task { await sync.session(for: id).nudge() } },
-            emit: emit, now: now))
+            emit: emit, now: now,
+            keepForFailed: { await ServiceCore.keepForFailed($0, $1, store: store, draftsDirectory: draftsDirectory, now: now()) }))
         let hooksForScheduler = MailScheduler.Hooks(
             sendDraft: { draftId, scheduledId in try await sendJob.run(draftId: draftId, scheduledId: scheduledId) },
             didSend: { sent in

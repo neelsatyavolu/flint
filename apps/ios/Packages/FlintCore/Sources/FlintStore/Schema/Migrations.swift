@@ -372,5 +372,20 @@ enum Migrations {
     WHERE EXISTS (SELECT 1 FROM message_folders own WHERE own.message_id = m.id AND own.folder_id = m.folder_id)
   );
 """#),
+        // Gmail labels its drafts and does not flag them, so none were marked: a draft saved while writing a reply stayed in the
+        // conversation, looking like a second sent message.
+        ("v11_gmail_drafts_by_label", #"""
+
+  UPDATE messages SET draft = 1 WHERE draft = 0 AND id IN (
+    SELECT mf.message_id FROM message_folders mf
+    JOIN folders f ON f.id = mf.folder_id AND f.role = 'drafts'
+    JOIN accounts a ON a.id = f.account_id AND a.provider = 'gmail'
+  );
+  UPDATE threads SET
+    last_date = (SELECT MAX(m.date) FROM messages m WHERE m.thread_id = threads.id AND m.draft = 0),
+    pinned = (SELECT MAX(m.flagged) FROM messages m WHERE m.thread_id = threads.id AND m.draft = 0)
+  WHERE EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = threads.id AND m.draft = 1)
+    AND EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = threads.id AND m.draft = 0);
+"""#),
     ]
 }

@@ -107,6 +107,8 @@ public struct ServerActions: Sendable {
         await each(groupByFolder(gmail.filter(Self.inTrashOrSpam)), op: "moveToInbox", errors: &errors) { t, g in
             _ = try await t.move(.uids(g.locs.map(\.uid)), to: inbox)
         }
+        let stuck = Set(errors.map(\.messageRowId))
+        await findInAllMail(gmail.filter { Self.inTrashOrSpam($0) && !stuck.contains($0.messageRowId) })
         let generic = locs.filter { !Self.isGmail($0) && !Self.staysPut($0) && $0.folderRole != .inbox }
         if let first = generic.first, let target = await roleTarget(first.accountId, .inbox, locs: generic, op: "moveToInbox", errors: &errors) {
             await move(generic, to: target, op: "moveToInbox", errors: &errors)
@@ -183,6 +185,23 @@ public struct ServerActions: Sendable {
         errors += local
     }
 
+    /// Gmail mail that came out of Trash or Spam is back in All Mail under a new UID. Records it, so the next action (an undo
+    /// above all) finds the message there and not where it was. Best effort: the next sync finds it too.
+    private func findInAllMail(_ locs: [MessageLocation]) async {
+        let known = locs.filter { $0.messageId != nil }
+        guard !known.isEmpty, let all = try? await store.folder(accountId: accountId, role: .all) else { return }
+        try? await runner.run { t in
+            try await t.withMailbox(all.path, readOnly: true) {
+                for loc in known {
+                    // Two messages can share a Message-ID. Then the next sync tells them apart.
+                    let found = try await t.search(.header(name: "message-id", value: MailHeaders.unbracketed(loc.messageId ?? "")))
+                    guard found.count == 1, let uid = found.first else { continue }
+                    try await store.relocateMessage(loc.messageRowId, folderId: all.id, uid: uid)
+                }
+            }
+        }
+    }
+
     /// Gmail keeps trashed and spam mail out of All Mail, so labels cannot be edited in place. Move it to the inbox,
     /// then (using the new UIDs) add the target label and leave the inbox. Failing to learn the new UIDs is reported,
     /// never swallowed: the mail is then safe in the inbox but not where the caller asked.
@@ -207,6 +226,7 @@ public struct ServerActions: Sendable {
                         if let allMail { _ = try await t.move(.uids(fresh), to: allMail) }
                     }
                 }
+                await findInAllMail(group.locs)
             } catch {
                 Self.pushAll(&errors, group.locs, op: op, message: Self.describe(error), unreachable: Self.isUnreachable(error))
             }

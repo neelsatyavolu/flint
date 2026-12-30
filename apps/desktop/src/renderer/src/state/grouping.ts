@@ -5,7 +5,8 @@ export type ThreadEntry = { kind: "thread"; key: string; item: ThreadListItem; n
 export type BundleEntry = { kind: "bundle"; key: string; bundle: Bundle };
 export type ListEntry = ThreadEntry | BundleEntry;
 
-export type LabelRow = { kind: "label"; key: string; label: string; sub?: string };
+/** `group`: the project category it heads, when the user can file mail there. */
+export type LabelRow = { kind: "label"; key: string; label: string; sub?: string; group?: ProjectGroup };
 export type DisplayRow = LabelRow | ListEntry;
 
 export const threadKey = (id: number): string => `t${id}`;
@@ -50,6 +51,17 @@ export function buildEntries(items: ThreadListItem[], bundles: Bundle[], sort: "
 }
 
 export const UNSORTED = "Not sorted yet";
+/** Core's name for the category everything else falls into. It can't be renamed. */
+export const OTHER = "Other";
+
+export const groupName = (g: ProjectGroup): string => (g.subcategory ? `${g.category} / ${g.subcategory}` : g.category);
+export const sameGroup = (a: ProjectGroup | undefined, b: ProjectGroup | undefined): boolean => a?.category === b?.category && (a?.subcategory ?? null) === (b?.subcategory ?? null);
+
+/** "Dining / Kyoto" as typed. Null without a name. */
+export function parseGroup(text: string): ProjectGroup | null {
+  const [category = "", ...rest] = text.split("/").map((p) => p.trim());
+  return category ? { category, subcategory: rest.join(" ").trim() || null } : null;
+}
 
 /**
  * A project's conversations under its categories, in the given order, each split by subcategory. What the AI has not
@@ -76,7 +88,11 @@ export function groupByDate(entries: ListEntry[], now: number = Date.now()): Dis
     const id = sub ? `${label}/${sub}` : label;
     if (id !== current) {
       current = id;
-      rows.push({ kind: "label", key: `l:${id}:${rows.length}`, label, ...(sub ? { sub } : {}) });
+      // A category appears once, so its heading keeps its key and glides when mail moves around it.
+      rows.push({
+        kind: "label", key: section ? `l:${id}` : `l:${id}:${rows.length}`, label, ...(sub ? { sub } : {}),
+        ...(section && section.category !== UNSORTED ? { group: { category: section.category, subcategory: section.subcategory } } : {}),
+      });
     }
     rows.push(entry);
   }

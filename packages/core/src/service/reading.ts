@@ -131,6 +131,7 @@ export function readingApi(ctx: ServiceContext): ReadingApi {
         snoozedUntil: rows.snoozedUntil,
         messages: views.map((v) => withInvite(ctx, withBadge(v))),
         draftIds: rows.draftIds,
+        ...(rows.serverDrafts.length ? { serverDrafts: rows.serverDrafts } : {}),
         outgoing: rows.outgoing,
       };
     },

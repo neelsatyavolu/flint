@@ -23,7 +23,7 @@ const InlineReplyDock = lazy(() => loadReplyDock().then((m) => ({ default: m.Inl
 import { QuickReplies } from "../ai/QuickReplies";
 import { useSubjectTranslation, useTranslatedTexts } from "../ai/translation";
 import { ThreadSummary } from "../ai/ThreadSummary";
-import { DraftCard } from "./DraftCard";
+import { DraftCard, ServerDraftCard } from "./DraftCard";
 import { OutgoingCard } from "./OutgoingCard";
 import { useOutgoing } from "./useOutgoing";
 import { FrameGateContext, type FrameGate } from "./frameGate";
@@ -532,8 +532,11 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
             ))}
           </div>
         ) : null}
-        {drafts.length ? (
+        {drafts.length || thread.serverDrafts?.length ? (
           <div className={styles.drafts}>
+            {thread.serverDrafts?.map((d) => (
+              <ServerDraftCard key={`s${d.messageId}`} info={d} accountId={thread.accountId} threadId={thread.id} messageId={target?.id ?? null} onChanged={() => { setDraftRev((n) => n + 1); refetch(); }} />
+            ))}
             {drafts.map((id) => (
               <DraftCard key={id} draftId={id} threadId={thread.id} messageId={target?.id ?? null} reloadKey={draftRev} onChanged={() => { setDraftRev((n) => n + 1); refetch(); }} />
             ))}

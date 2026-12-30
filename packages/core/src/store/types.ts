@@ -1,5 +1,5 @@
 import type {
-  AccountId, Address, AttachmentInfo, Category, FolderId, MailboxRole, MessageRowId, OutgoingSend, ProjectId, Provider, RuleAction, ThreadId,
+  AccountId, Address, AttachmentInfo, Category, FolderId, MailboxRole, MessageRowId, OutgoingSend, ServerDraftInfo, ProjectId, Provider, RuleAction, ThreadId,
 } from "../types";
 
 export type IngestAttachment = {
@@ -127,6 +127,7 @@ export type ThreadRows = {
   /** Oldest first. */
   messages: StoredThreadMessage[];
   draftIds: number[];
+  serverDrafts: ServerDraftInfo[];
   outgoing: OutgoingSend[];
 };
 
@@ -164,6 +165,14 @@ export type ThreadSnapshot = {
       /** Category and who set it, so undoing a category change can put both back (absent in snapshots that predate it). */
       category?: string | null; categorySource?: string | null }[];
   }[];
+  /** Set when the user moved conversations between a project's categories or renamed one. */
+  projectSort?: ProjectSortSnapshot;
+};
+
+export type ProjectSortSnapshot = {
+  id: ProjectId; sort: string; instructions: string; categories: string; renames: string;
+  /** A null group had not been sorted yet. */
+  groups: { threadId: ThreadId; group: { category: string; subcategory: string | null; manual: number } | null }[];
 };
 
 export type ActionResult = { snapshot: ThreadSnapshot; locations: MessageLocation[] };

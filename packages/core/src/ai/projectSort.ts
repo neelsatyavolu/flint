@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logger } from "../log";
 import { FlintError, type ProjectGroup, type ProjectId, type ProjectSortMode, type ProjectSortState, type ThreadId } from "../types";
+import { cleanCategory, OTHER, renamed, sameName as same, type CategoryRename } from "../projectNames";
 import type { AiContext } from "./ports";
 import { formatAddress, neutralizeTags } from "./context";
 import { projectSortPrompt } from "./prompts";
@@ -13,14 +14,16 @@ const log = logger("ai-project-sort");
 
 export const SORT_BATCH = 30;
 const ON_DEVICE_BATCH = 8;
-const EXCERPT_CHARS = 900;
-const MAX_NAME = 40;
+/** A booking often gives the address only near the end. The model on this Mac has room for less. */
+const EXCERPT_CHARS = 2_000;
+const ON_DEVICE_EXCERPT_CHARS = 900;
+const EXAMPLE_CHARS = 80;
 const MAX_CATEGORIES = 24;
 const MAX_SUBCATEGORIES = 40;
 /** Conversations read at once, so sorting does not crowd out mail the user opens. */
 const READ_AT_ONCE = 5;
 const RETRY_AFTER_MS = 10 * 60_000;
-export const OTHER = "Other";
+export { OTHER };
 
 export type SortableProject = {
   id: ProjectId;
@@ -33,6 +36,10 @@ export type SortableProject = {
   categories: string[];
   /** Pairs in use, so later mail joins the same groups. */
   groups: ProjectGroup[];
+  /** Names the user changed. The model may go on using the old ones. */
+  renames: CategoryRename[];
+  /** Conversations the user filed themselves, newest first: examples of what they want. */
+  placed: (ProjectGroup & { subject: string })[];
 };
 
 export type ProjectSorterPorts = {
@@ -63,15 +70,11 @@ export function parseSortAnswer(raw: string): z.infer<typeof answerSchema> {
   return answerSchema.parse(JSON.parse(unfenced.slice(unfenced.indexOf("{"), unfenced.lastIndexOf("}") + 1)));
 }
 
-/** Names come from a model that read mail, and go back into later requests: plain words on one line only. */
-const cleanName = (name: string): string => name.replace(/[\p{C}<>{}[\]();|]/gu, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NAME).trim();
-const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
-
 /** Turns the answer into groups for the batch: known spellings win, anything unanswered goes under Other, and Other comes last. */
-export function resolveGroups(project: Pick<SortableProject, "categories" | "groups">, batch: ThreadId[], answer: z.infer<typeof answerSchema>) {
+export function resolveGroups(project: Pick<SortableProject, "categories" | "groups" | "renames">, batch: ThreadId[], answer: z.infer<typeof answerSchema>) {
   let names = project.categories.filter((n) => n !== OTHER);
   const nameFor = (raw: string): string => {
-    const name = cleanName(raw);
+    const name = renamed(project.renames, { category: cleanCategory(raw), subcategory: null }).category;
     if (!name || same(name, OTHER)) return OTHER;
     const known = names.find((n) => same(n, name));
     if (known) return known;
@@ -86,7 +89,8 @@ export function resolveGroups(project: Pick<SortableProject, "categories" | "gro
   batch.forEach((id, i) => {
     const item = byId.get(i + 1);
     const category = nameFor(item?.category ?? OTHER);
-    const raw = cleanName(item?.subcategory ?? "");
+    const asked = cleanCategory(item?.subcategory ?? "");
+    const raw = renamed(project.renames, { category: cleanCategory(item?.category ?? OTHER), subcategory: asked }).subcategory ?? "";
     const wanted = !raw || same(raw, category) || /^(none|null|n\/a)$/i.test(raw) ? null : raw;
     const known = wanted === null ? undefined : subs.find((g) => g.category === category && g.subcategory !== null && same(g.subcategory, wanted));
     const full = subs.filter((g) => g.category === category && g.subcategory !== null).length >= MAX_SUBCATEGORIES;
@@ -108,6 +112,7 @@ export function buildSortRequest(project: SortableProject, items: SortItem[]): s
   return [
     `Project: ${neutralizeTags(project.name)}`,
     known.length ? `Categories already in use: ${neutralizeTags(known.join("; "))}` : "",
+    project.placed.length ? `<placed>\n${neutralizeTags(project.placed.map((p) => `- ${p.subject.slice(0, EXAMPLE_CHARS)} -> ${p.category}${p.subcategory ? ` / ${p.subcategory}` : ""}`).join("\n"))}\n</placed>` : "",
     `<mail_excerpts>\n${neutralizeTags(blocks.join("\n\n"))}\n</mail_excerpts>`,
     `Sort these ${items.length} conversations.`,
   ].filter(Boolean).join("\n\n");
@@ -129,11 +134,11 @@ export function createProjectSorter(ports: ProjectSorterPorts, options: { deboun
     if (before !== state || changed.length) ports.onChanged(changed);
   };
 
-  async function read(threadId: ThreadId): Promise<SortItem | null> {
+  async function read(threadId: ThreadId, small: boolean): Promise<SortItem | null> {
     const thread = await ports.thread(threadId).catch(() => null);
     const message = thread?.messages.findLast((m) => !m.fromMe) ?? thread?.messages.at(-1);
     if (!thread || !message) return null;
-    const text = message.text.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, EXCERPT_CHARS);
+    const text = message.text.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, small ? ON_DEVICE_EXCERPT_CHARS : EXCERPT_CHARS);
     return { subject: thread.subject, from: formatAddress(message.from), text };
   }
 
@@ -179,7 +184,7 @@ export function createProjectSorter(ports: ProjectSorterPorts, options: { deboun
       const items: { id: ThreadId; item: SortItem }[] = [];
       for (let i = 0; i < batch.length; i += READ_AT_ONCE) {
         const ids = batch.slice(i, i + READ_AT_ONCE);
-        (await Promise.all(ids.map(read))).forEach((item, n) => item && items.push({ id: ids[n]!, item }));
+        (await Promise.all(ids.map((t) => read(t, small)))).forEach((item, n) => item && items.push({ id: ids[n]!, item }));
       }
       if (items.length === 0) continue;
       // Reading took a while: nothing is sent once +AI is off, or for a choice the user has since changed.
@@ -190,7 +195,7 @@ export function createProjectSorter(ports: ProjectSorterPorts, options: { deboun
         continue;
       }
       // The first time, look past this batch, so the categories suit the whole project.
-      const ahead = small && project.mode === "smart" && project.categories.length === 0 ? (await Promise.all(ports.unsorted(id).filter((t) => !tried.has(t)).slice(0, SORT_BATCH).map(read))).filter((x) => x !== null) : [];
+      const ahead = small && project.mode === "smart" && project.categories.length === 0 ? (await Promise.all(ports.unsorted(id).filter((t) => !tried.has(t)).slice(0, SORT_BATCH).map((t) => read(t, small)))).filter((x) => x !== null) : [];
       const answer = await ask(project, items.map((x) => x.item), small ? await planFor(project, [...items.map((x) => x.item), ...ahead].map((x) => x.subject)) : null);
       if (disposed) return;
       const { categories, groups } = resolveGroups(project, items.map((x) => x.id), answer);

@@ -7,13 +7,15 @@ import type { ServiceContext } from "./context";
 import { deleteForeverApi } from "./deleteForever";
 import { ensureRoleFolders } from "./roleFolders";
 import { unsubscribe } from "./unsubscribe";
+import type { ProjectSortSnapshot } from "../store/types";
 
 export type ActionsApi = Pick<FlintApi,
   "markRead" | "setPinned" | "archive" | "trash" | "markSpam" | "moveToFolder" | "moveToInbox" | "snooze" | "unsnooze" |
-  "setMuted" | "setCategory" | "setProject" | "createProject" | "renameProject" | "deleteProject" | "setProjectSort" | "undo" | "deleteForever" | "emptyFolder" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
+  "setMuted" | "setCategory" | "setProject" | "createProject" | "renameProject" | "deleteProject" | "setProjectSort" | "moveToProjectCategory" | "renameProjectCategory" | "undo" | "deleteForever" | "emptyFolder" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
 
 const threadIds = z.array(z.number().int().positive()).max(5000);
 const projectIdSchema = z.number().int().positive();
+const groupSchema = z.object({ category: z.string().max(200), subcategory: z.string().max(200).nullable() });
 const projectSortSchema = z.object({ mode: z.enum(["off", "smart", "custom"]), instructions: z.string() });
 
 export function actionsApi(ctx: ServiceContext): ActionsApi {
@@ -21,6 +23,13 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
   const run = ctx.optimistic.run;
   const move = inverseMove(store);
   const categories = categoriesApi(ctx);
+  /** Category changes stay on this computer, so there is only the store to undo. */
+  const recategorized = (label: string, projectSort: ProjectSortSnapshot): { undoToken: string } => {
+    const undoToken = ctx.undo.register({ label, snapshot: { version: 1, threads: [], projectSort }, affected: [] });
+    ctx.emit({ type: "projects" });
+    ctx.optimistic.changed(ctx.optimistic.accountsOf(projectSort.groups.map((g) => g.threadId)));
+    return { undoToken };
+  };
 
   return {
     async markRead(ids, read) {
@@ -116,9 +125,18 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
       return project;
     },
 
+    async moveToProjectCategory(id, ids, to) {
+      return recategorized("move to the category", store.moveToCategory(projectIdSchema.parse(id), threadIds.parse(ids), groupSchema.parse(to)));
+    },
+
+    async renameProjectCategory(id, from, name) {
+      return recategorized("rename the category", store.renameCategory(projectIdSchema.parse(id), groupSchema.parse(from), z.string().max(200).parse(name)));
+    },
+
     async undo(token) {
       try {
         await ctx.optimistic.undo(token);
+        ctx.emit({ type: "projects" });
       } catch (err) {
         categories.forget(token);
         throw err;

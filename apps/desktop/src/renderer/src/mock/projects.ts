@@ -22,7 +22,7 @@ type Deps = {
   emit: (e: FlintEvent) => void;
 };
 
-export function mockProjectApi({ state, mutate, changed, emit }: Deps): Pick<FlintApi, "setProject" | "createProject" | "renameProject" | "deleteProject" | "setProjectSort"> {
+export function mockProjectApi({ state, mutate, changed, emit }: Deps): Pick<FlintApi, "setProject" | "createProject" | "renameProject" | "deleteProject" | "setProjectSort" | "moveToProjectCategory" | "renameProjectCategory"> {
   const free = (name: string, self?: number): string => {
     const clean = name.trim();
     if (!clean) throw new FlintError("invalid", "Give the project a name.");
@@ -76,6 +76,21 @@ export function mockProjectApi({ state, mutate, changed, emit }: Deps): Pick<Fli
       if (mode !== "off") sortSoon(id, mode === "custom");
       const { categories: _c, sortState: _s, ...project } = one(id);
       return project;
+    },
+    async moveToProjectCategory(id, ids, to) {
+      const known = one(id).categories.find((c) => c.toLowerCase() === to.category.trim().toLowerCase());
+      const category = known ?? to.category.trim();
+      if (!category) throw new FlintError("invalid", "Give the category a name.");
+      if (!known) patch(id, { categories: [...one(id).categories.filter((c) => c !== "Other"), category, "Other"] });
+      return mutate(ids, (t) => ({ ...t, group: { category, subcategory: to.subcategory?.trim() || null } }));
+    },
+    async renameProjectCategory(id, from, name) {
+      const clean = name.trim();
+      if (!clean) throw new FlintError("invalid", "Give the category a name.");
+      const inIt = (t: MThread) => t.projectId === id && t.group?.category === from.category && (from.subcategory === null || t.group.subcategory === from.subcategory);
+      const done = mutate(state.threads.filter(inIt).map((t) => t.id), (t) => ({ ...t, group: from.subcategory === null ? { ...t.group!, category: clean } : { ...t.group!, subcategory: clean } }));
+      if (from.subcategory === null) patch(id, { categories: [...new Set(one(id).categories.map((c) => (c === from.category ? clean : c)))] });
+      return done;
     },
     async deleteProject(id) {
       const ids = state.threads.filter((t) => t.projectId === id).map((t) => t.id);

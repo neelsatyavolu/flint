@@ -6,7 +6,7 @@ import { fileSentCopy } from "./send";
 type Call = { method: string; args: unknown[] };
 
 /** A fake IMAP client: Sent holds `sentUids`, `inboxLabelled` of them also carry the Inbox label. */
-function fake(opts: { sentUids: number[]; inboxLabelled?: number[] }) {
+function fake(opts: { sentUids: number[]; inboxLabelled?: number[]; appendFails?: boolean }) {
   const calls: Call[] = [];
   const client = {
     list: async () => [{ path: "Sent", specialUse: "\\Sent" }, { path: "[Gmail]/Trash", specialUse: "\\Trash" }],
@@ -15,7 +15,8 @@ function fake(opts: { sentUids: number[]; inboxLabelled?: number[] }) {
     fetchAll: async (_r: string, _q: unknown) => opts.sentUids.map((uid) => ({ uid, labels: new Set(opts.inboxLabelled?.includes(uid) ? ["\\Inbox", "\\Sent"] : ["\\Sent"]) })),
     messageMove: async (uids: string, dest: string) => { calls.push({ method: "move", args: [uids, dest] }); return { uidMap: new Map(uids.split(",").map((u) => [Number(u), Number(u) + 1000])) }; },
     messageDelete: async (uids: string) => { calls.push({ method: "delete", args: [uids] }); return true; },
-    append: async () => { calls.push({ method: "append", args: [] }); return { uid: 99 }; },
+    append: async () => { calls.push({ method: "append", args: [] }); if (opts.appendFails) throw new Error("over quota"); return { uid: 99 }; },
+    mailboxCreate: async () => true,
   } as unknown as ImapFlow;
   const runner: ImapRunner = { run: (fn) => fn(client) };
   return { runner, calls };
@@ -36,6 +37,15 @@ describe("fileSentCopy on Gmail", () => {
     await fileSentCopy(runner, folders, "id@x", Buffer.from("m"));
     expect(calls.map((c) => c.method)).toContain("move");
     expect(calls.map((c) => c.method)).toContain("append");
+  });
+
+  it("never deletes the server's copy for good when the clean one can't be saved", async () => {
+    const { runner, calls } = fake({ sentUids: [7], appendFails: true });
+    await expect(fileSentCopy(runner, folders, "id@x", Buffer.from("m"))).rejects.toThrow();
+    expect(calls.map((c) => c.method)).not.toContain("delete");
+    const plain = fake({ sentUids: [7], appendFails: true });
+    await expect(fileSentCopy(plain.runner, { ...folders, provider: "imap" }, "id@x", Buffer.from("m"))).rejects.toThrow();
+    expect(plain.calls.map((c) => c.method)).not.toContain("delete");
   });
 
   it("keeps Gmail's own copy when nothing was tracked", async () => {

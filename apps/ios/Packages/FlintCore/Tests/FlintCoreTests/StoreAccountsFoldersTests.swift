@@ -109,8 +109,8 @@ struct StoreAccountsFoldersTests {
     @Test func settingsMigrationsAreAppliedInOrder() async throws {
         let store = try StoreTestKit.makeStore()
         let applied = try await StoreTestKit.strings(store, "SELECT identifier FROM grdb_migrations ORDER BY rowid")
-        #expect(applied.count == 10)
-        #expect(applied.first == "v1_initial" && applied.last == "v10_trashed_gmail_labels")
+        #expect(applied.count == 11)
+        #expect(applied.first == "v1_initial" && applied.last == "v11_gmail_drafts_by_label")
         // Columns added by migrations 4 to 8 exist.
         #expect(try await StoreTestKit.count(store, "SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name IN ('show_in_unified','avatar_source','avatar_updated_at')") == 3)
         #expect(try await StoreTestKit.count(store, "SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name = 'category_source'") == 1)

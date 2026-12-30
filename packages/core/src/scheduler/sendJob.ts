@@ -24,12 +24,14 @@ export async function runSends(ctx: JobContext): Promise<void> {
   const send = ctx.jobs.sendDraft;
   if (!send) return;
   for (const due of ctx.store.listDueScheduled(ctx.now())) {
+    // Cancelled, or moved to later, while the one before it was going out.
+    const now = ctx.store.getScheduledSend(due.id);
+    if (!now || now.status !== "pending" || now.sendAt > ctx.now()) continue;
     const sending = ctx.store.updateScheduled(due.id, { status: "sending", error: null });
     publish(ctx, sending);
+    let res: { messageId?: string } | void;
     try {
-      const res = await send(due.draftId, due.id);
-      const done = ctx.store.updateScheduled(due.id, { status: "sent", error: null, messageId: res?.messageId ?? sending.messageId });
-      publish(ctx, done);
+      res = await send(due.draftId, due.id);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const attempts = sending.attempts + 1;
@@ -42,6 +44,9 @@ export async function runSends(ctx: JobContext): Promise<void> {
         publish(ctx, failed);
         ctx.emit({ type: "toast", level: "error", message: `Couldn't send "${failed.subject || "(no subject)"}". ${message}` });
       }
+      continue;
     }
+    // The mail is out. Nothing that goes wrong from here on may put it back in the queue.
+    publish(ctx, ctx.store.updateScheduled(due.id, { status: "sent", error: null, messageId: res?.messageId ?? sending.messageId }));
   }
 }

@@ -250,7 +250,7 @@ enum IngestSQL {
 
     static func applyFlags(_ db: Database, folderId: FolderID, updates: [FlagUpdate]) throws -> [ThreadID] {
         var changed: [ThreadID] = []
-        var pinChanged = Set<ThreadID>()
+        var recount = Set<ThreadID>()
         let waiting = try PendingGuards(db)
         for u in updates {
             guard let r = try db.first("SELECT id, thread_id, seen, flagged, answered, draft FROM messages WHERE folder_id = ? AND uid = ?", folderId, u.uid) else { continue }
@@ -261,9 +261,9 @@ enum IngestSQL {
             let threadId: Int = r["thread_id"]
             try db.run("UPDATE messages SET seen = ?, flagged = ?, answered = ?, draft = ? WHERE id = ?", next.seen, next.flagged, next.answered, next.draft, r["id"] as Int)
             if !changed.contains(threadId) { changed.append(threadId) }
-            if next.flagged != cur.flagged { pinChanged.insert(threadId) }
+            if next.flagged != cur.flagged || next.draft != cur.draft { recount.insert(threadId) }
         }
-        try Rollup.recomputeThreads(db, pinChanged.sorted())
+        try Rollup.recomputeThreads(db, recount.sorted())
         return changed
     }
 
