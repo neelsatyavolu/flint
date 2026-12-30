@@ -29,7 +29,7 @@ describe("Projects in the sidebar", () => {
   it("creates a project and opens it", async () => {
     const create = vi.spyOn(flint, "createProject").mockResolvedValue({ id: 9, name: "Lisbon" });
     await mount([], <Sidebar rail={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add a project" }));
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Project name" }), { target: { value: "Lisbon" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

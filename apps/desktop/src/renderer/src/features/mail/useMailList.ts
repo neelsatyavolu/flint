@@ -3,6 +3,7 @@ import { flint } from "../../lib/api";
 import { useAppCore } from "../../state/AppContext";
 import { listStore } from "../../state/listStore";
 import { buildQuery, navStore, useNav } from "../../state/nav";
+import { useNeedsReply } from "../home/NeedsReply";
 
 const REFRESH_DEBOUNCE_MS = 120;
 /** A search with fewer local results than this also asks the server, after the query settles. */
@@ -53,6 +54,13 @@ export function useMailList(enabled: boolean): void {
       off();
     };
   }, [enabled]);
+
+  // The inbox opens with what people are waiting on. Filters, bundles and every other list keep plain date order.
+  const waiting = useNeedsReply().data;
+  const lift = view === "inbox" && !category && listFilter === "all" && !(searchOpen && search.trim());
+  useEffect(() => {
+    listStore.getState().setNeedsYou(lift && waiting ? waiting.map((r) => r.threadId) : []);
+  }, [lift, waiting]);
 
   useEffect(() => {
     if (!enabled) navStore.getState().clearSelected();

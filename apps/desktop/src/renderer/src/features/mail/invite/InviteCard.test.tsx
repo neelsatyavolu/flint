@@ -152,6 +152,6 @@ describe("InviteChip", () => {
     const { container, rerender } = render(<InviteChip invite={undefined} now={now} />);
     expect(container.textContent).toBe("");
     rerender(<InviteChip invite={chip} now={now} />);
-    expect(container.textContent).toBe("Invite · Tue 3 PM");
+    expect(container.textContent).toBe("Tue 3 PM");
   });
 });

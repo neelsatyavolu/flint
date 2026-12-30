@@ -104,7 +104,7 @@ describe("BundleRow", () => {
     };
     const { container } = render(<BundleRow bundle={b} compact={false} cursor={false} now={NOW} onOpen={vi.fn()} />);
     const senders = [...container.querySelectorAll("[data-sender]")];
-    expect(senders.map((s) => s.querySelector('[role="img"]')?.getAttribute("aria-label"))).toEqual(["Tare", "Substack"]);
+    expect(senders.map((s) => s.textContent)).toEqual(["Tare", ", Substack"]);
     expect(screen.getByText("Tare")).toBeTruthy();
     expect(screen.queryByText(/Issue 4/)).toBeNull();
   });
@@ -160,14 +160,19 @@ describe("Sidebar", () => {
         <AppContext.Provider value={data}><Sidebar rail={false} /></AppContext.Provider>
       </ToastProvider>,
     );
-    const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
-    const order = ["Home", "Inbox", "Agent activity", "Pins", "Drafts", "Sent", "Scheduled", "Snoozed", "Trash", "Spam", "Archive", "Blocked", "Read receipts", "More", "Agents & CLI", "Settings"];
-    let at = -1;
-    for (const name of order) {
-      const idx = labels.findIndex((l, i) => i > at && l.startsWith(name));
-      expect(idx, name).toBeGreaterThan(at);
-      at = idx;
-    }
+    const inOrder = (order: string[]) => {
+      const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
+      let at = -1;
+      for (const name of order) {
+        const idx = labels.findIndex((l, i) => i > at && l.startsWith(name));
+        expect(idx, name).toBeGreaterThan(at);
+        at = idx;
+      }
+    };
+    inOrder(["Home", "Inbox", "Agent activity", "Pins", "Snoozed", "Drafts", "Sent", "More", "Ask Flint", "Settings"]);
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    inOrder(["Sent", "More", "Scheduled", "Archive", "Trash", "Spam", "Blocked", "Read receipts", "Ask Flint"]);
     expect(screen.getByRole("button", { name: /^Agent activity/ }).textContent).toContain(String(sidebar.counts.awaitingApproval));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sent" })); });
     expect(navStore.getState().view).toBe("sent");

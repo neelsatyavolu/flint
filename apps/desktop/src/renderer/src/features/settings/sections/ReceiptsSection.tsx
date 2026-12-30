@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Eye, EyeOff, Link2, BellRing } from "lucide-react";
 import { flint } from "../../../lib/api";
-import { Button, SectionLabel, SettingsRow } from "../../../ui";
+import { Button, SettingsRow } from "../../../ui";
 import { DebouncedText, SectionPage, ToggleRow } from "../fields";
 import { checkEndpoint } from "../receiptEndpoint";
 import { useSettingsStore } from "../settingsStore";
@@ -61,8 +61,8 @@ export function ReceiptsSection() {
       </div>
 
       <div className={styles.group}>
-        <SectionLabel className={styles.groupLabel}>How it works</SectionLabel>
         <div className={styles.prose}>
+          <h3>How it works</h3>
           <p>Flint adds one tiny private image to the copy of the message each recipient receives. Every recipient gets their own address for it, so an open is tied to one person and never to the whole group.</p>
           <p>When the image loads, the receipts service records the hit and classifies it. Only hits that look like a person opening the mail count as opened. Security scanners, link previews and bots are filtered out. A reply counts as read.</p>
           <h3>What can't be known</h3>

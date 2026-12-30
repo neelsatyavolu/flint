@@ -15,11 +15,14 @@ import { sanitizeSignatureHtml } from "./editor/sanitize";
 import { receiptBlocker } from "./receiptNote";
 import { QuotedPill } from "./QuotedPill";
 import { RecipientField } from "./RecipientField";
+import { ReplyToolbar } from "./ReplyToolbar";
 import { useComposerSession } from "./useComposerSession";
 import { NO_ATTACHMENT, NO_RECIPIENTS, useSendFlow } from "./useSendFlow";
 import styles from "./Composer.module.css";
 
 type Props = { entry: ComposerEntry; hidden: boolean };
+
+const COMPOSER_TITLES: Partial<Record<string, string>> = { reply: "Reply", replyAll: "Reply to all", forward: "Forward" };
 
 const THREAD_LIST = '[role="listbox"][aria-label="Conversations"]';
 
@@ -149,46 +152,14 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }}
       onDrop={onDrop}
     >
-      <ComposerBar
-        fields={fields}
-        saveState={session.saveState}
-        fromOptions={session.fromOptions}
-        templates={session.templates}
-        signatures={session.signatures}
-        receiptsBlockedReason={blocker}
-        aiOpen={aiOpen}
-        sending={flow.sending}
-        onMinimize={() => minimizeComposer(entry.id)}
-        onClose={() => void close()}
-        onToggleAi={() => setAiOpen((o) => !o)}
-        onAttach={() => fileInput.current?.click()}
-        onTemplate={applyTemplate}
-        onRemind={(at) => patch({ remindAt: at })}
-        onSendLater={(at) => void flow.attempt({ sendAt: at })}
-        sendLaterOpen={sendLaterOpen}
-        onSendLaterOpenChange={setSendLaterOpen}
-        onToggleTrack={() => patch({ track: !fields.track })}
-        onFrom={(o) => body.current?.setSignature(session.chooseFrom(o))}
-        onSignature={applySignature}
-        onDiscard={() => setConfirmDiscard(true)}
-        onSend={() => void flow.attempt()}
-      />
+      <ComposerBar title={COMPOSER_TITLES[draft.mode] ?? "New message"} onMinimize={() => minimizeComposer(entry.id)} onClose={() => void close()} />
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void session.attach(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       <div className={styles.scroll}>
         <div className={styles.page}>
-          <input
-            className={`t-compose ${styles.subject}`}
-            value={fields.subject}
-            placeholder="Subject"
-            aria-label="Subject"
-            spellCheck
-            onChange={(e) => patch({ subject: e.target.value })}
-          />
           <RecipientField
             label="To"
             value={fields.to}
             autoFocus={draft.mode === "new" && fields.to.length === 0}
-            placeholder="To, Cc, Bcc"
             invalid={recipientProblem}
             onChange={(to) => { patch({ to }); if (to.length) flow.clearProblem(); }}
             trailing={
@@ -200,6 +171,14 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
           />
           {showCc || fields.cc.length ? <RecipientField label="Cc" value={fields.cc} autoFocus={showCc && fields.cc.length === 0} onChange={(cc) => patch({ cc })} /> : null}
           {showBcc || fields.bcc.length ? <RecipientField label="Bcc" value={fields.bcc} autoFocus={showBcc && fields.bcc.length === 0} onChange={(bcc) => patch({ bcc })} /> : null}
+          <input
+            className={`t-compose ${styles.subject}`}
+            value={fields.subject}
+            placeholder="Subject"
+            aria-label="Subject"
+            spellCheck
+            onChange={(e) => patch({ subject: e.target.value })}
+          />
           {blocker ? <div className={`t-data ${styles.note}`} role="status"><EyeOff size={12} strokeWidth={1.5} aria-hidden />{blocker}</div> : null}
           {sendProblem ? <div className={`t-data ${styles.error}`} role="alert">{sendProblem}</div> : null}
           {session.error ? <div className={`t-data ${styles.error}`} role="alert">{session.error}</div> : null}
@@ -217,6 +196,30 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
           </div>
           <QuotedPill html={draft.quotedHtml} />
         </div>
+      </div>
+      <div className={styles.footer}>
+        <ReplyToolbar
+          fields={fields}
+          saveState={session.saveState}
+          fromOptions={session.fromOptions}
+          templates={session.templates}
+          signatures={session.signatures}
+          receiptsBlockedReason={blocker}
+          aiOpen={aiOpen}
+          sending={flow.sending}
+          onToggleAi={() => setAiOpen((o) => !o)}
+          onAttach={() => fileInput.current?.click()}
+          onTemplate={applyTemplate}
+          onRemind={(at) => patch({ remindAt: at })}
+          onSendLater={(at) => void flow.attempt({ sendAt: at })}
+          sendLaterOpen={sendLaterOpen}
+          onSendLaterOpenChange={setSendLaterOpen}
+          onToggleTrack={() => patch({ track: !fields.track })}
+          onFrom={(o) => body.current?.setSignature(session.chooseFrom(o))}
+          onSignature={applySignature}
+          onDiscard={() => setConfirmDiscard(true)}
+          onSend={() => void flow.attempt()}
+        />
       </div>
       {dragging ? <div className={`t-body ${styles.drop}`}>Drop files to attach</div> : null}
       <Dialog

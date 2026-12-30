@@ -99,7 +99,7 @@ export function RichEditor({ initial, onChange, label, images = true }: Props) {
       {linkOpen && !source ? (
         <div className={styles.editorBar}>
           <Input aria-label="Link address" autoFocus value={linkValue} placeholder="https://example.com" onChange={(e) => setLinkValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
-          <Button variant="accent" size="sm" onClick={applyLink}>Apply</Button>
+          <Button variant="primary" size="sm" onClick={applyLink}>Apply</Button>
           <Button variant="ghost" size="sm" onClick={() => { editor?.chain().focus().unsetLink().run(); setLinkOpen(false); }}>Remove link</Button>
         </div>
       ) : null}

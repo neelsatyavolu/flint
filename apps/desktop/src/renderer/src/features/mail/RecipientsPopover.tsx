@@ -42,7 +42,7 @@ export function RecipientsLine({ message: m, selfAddresses }: { message: Message
   const extra = people.length - 1;
   const isSelf = (a: Address) => selfAddresses.some((s) => same(s, a.address));
   return (
-    <>
+    <span className={styles.toLine}>
       <span className={styles.toWord}>to</span>
       <Popover
         placement="bottom-start"
@@ -80,6 +80,6 @@ export function RecipientsLine({ message: m, selfAddresses }: { message: Message
           )
         }
       </Popover>
-    </>
+    </span>
   );
 }

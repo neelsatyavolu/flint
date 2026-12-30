@@ -41,7 +41,8 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
   const lead = rowAvatar(item);
   const time = rowTime(item, now);
   const marker = item.receipt ? receiptMarker(item.receipt) : null;
-  const showPreview = !compact && previewLines > 0;
+  const ownLine = !compact && previewLines === 2;
+  const inline = !compact && previewLines === 1 && Boolean(item.snippet);
 
   return (
     <div
@@ -56,8 +57,9 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
     >
       {unread ? <span className="sr-only">Unread</span> : null}
       {avatars ? (
-        <span className={clsx(styles.lead, compact ? styles.lead24 : styles.lead32)}>
-          <Avatar className={styles.avatar} address={lead.address} name={lead.name} size={compact ? 24 : 32} />
+        <span className={clsx(styles.lead, compact ? styles.lead24 : styles.lead36)}>
+          <Avatar className={styles.avatar} address={lead.address} name={lead.name} size={compact ? 24 : 36} />
+          {accountColor ? <span className={styles.acct} style={{ background: accountColor }} aria-hidden /> : null}
           {onCheck ? (
             <span className={styles.check} onClick={(e) => e.stopPropagation()}>
               <Checkbox checked={checked} onChange={() => onCheck(item)} ariaLabel={`Select ${item.subject || "(no subject)"}`} />
@@ -87,15 +89,16 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
         </div>
         <div className={styles.line}>
           <span className={styles.subject}>{item.subject || "(no subject)"}</span>
+          {inline ? <span className={styles.inline}>{item.snippet}</span> : <span className={styles.spacer} />}
           <span className={styles.tail}>
             <InviteChip invite={item.invite} now={now} />
             <CodeChip badge={item.verificationCode} />
             {item.messageCount > 1 ? <span className={clsx("t-data", styles.count)}>{item.messageCount > 999 ? "999+" : item.messageCount}</span> : null}
             {item.hasAttachments ? <Paperclip size={12} strokeWidth={1.5} role="img" aria-label="Has attachments" /> : null}
-            {accountColor ? <span className={styles.acct} style={{ background: accountColor }} aria-hidden /> : null}
+            {accountColor && !avatars ? <span className={clsx(styles.acct, styles.acctTail)} style={{ background: accountColor }} aria-hidden /> : null}
           </span>
         </div>
-        {showPreview ? <div className={clsx(styles.preview, previewLines === 2 && styles.preview2)}>{item.snippet}</div> : null}
+        {ownLine ? <div className={styles.preview}>{item.snippet}</div> : null}
       </div>
       {/* Mouse shortcuts for actions the keyboard and the row menu already offer, so screen readers skip them. */}
       <div className={styles.actions} aria-hidden onClick={(e) => e.stopPropagation()}>

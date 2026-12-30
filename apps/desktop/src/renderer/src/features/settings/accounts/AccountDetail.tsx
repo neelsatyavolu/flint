@@ -89,7 +89,7 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
       )}
       <div className={styles.inline}>
         {status.needsSignIn ? (
-          <Button variant="accent" disabled={busy} onClick={() => run(onSignIn)}>Sign in again</Button>
+          <Button variant="primary" disabled={busy} onClick={() => run(onSignIn)}>Sign in again</Button>
         ) : null}
         <Button variant="danger" onClick={() => setConfirm(true)}>Remove account</Button>
       </div>

@@ -1,9 +1,9 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, Focus, ListFilter, MoreHorizontal, PenSquare, Search, SquareCheck } from "lucide-react";
+import { ChevronDown, ChevronLeft, ListFilter, PenSquare, Search } from "lucide-react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { ThreadId } from "@flint/core";
-import { Button, Dialog, IconButton, Menu, useToast } from "../../ui";
+import { Button, Dialog, IconButton, Menu, Tooltip, useToast } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { useApp } from "../../state/AppContext";
@@ -15,7 +15,7 @@ import { BUNDLE_CONFIRM_OVER, bundleThreadIds, compose, selectAll } from "./mail
 import styles from "./ListHeader.module.css";
 
 const SCOPED_VIEWS = new Set(["inbox", "pinned", "drafts", "sent", "trash", "archive", "snoozed", "spam", "blocked"]);
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+const ICON = { size: 17, strokeWidth: 1.6 } as const;
 
 type BundleCategory = "notifications" | "newsletters";
 export type BundleTriage = "read" | "archive";
@@ -54,7 +54,7 @@ export function useBundleTriage(): { triage: (category: BundleCategory, kind: Bu
       footer={
         <>
           <Button variant="ghost" onClick={() => setPending(null)}>Cancel</Button>
-          <Button variant="accent" onClick={() => { if (pending) apply(pending); setPending(null); }}>{verb} {pending?.ids.length}</Button>
+          <Button variant="primary" onClick={() => { if (pending) apply(pending); setPending(null); }}>{verb} {pending?.ids.length}</Button>
         </>
       }
     >
@@ -79,7 +79,7 @@ export function ListHeader() {
   const folders = sidebar?.accounts.flatMap((a) => a.folders) ?? [];
   const focused = settings.inbox.focused;
   const title = viewTitle(nav, folders, sidebar?.projects);
-  const subtitle = viewSubtitle(nav, focused, accounts);
+  const subtitle = viewSubtitle(nav, accounts);
   const scoped = accounts.length > 1 && SCOPED_VIEWS.has(nav.view) && !(nav.searchOpen && nav.search.trim());
   const bundle = isBundleCategory(nav.category) ? nav.category : null;
 
@@ -94,16 +94,28 @@ export function ListHeader() {
   ];
 
   const filters: Filter[] = attachmentsFilterable(nav) ? ["all", "unread", "attachments"] : ["all", "unread"];
-  const filterItems: MenuItem[] = filters.map((f) => ({
-    id: `filter-${f}`, label: FILTER_LABELS[f], checked: nav.listFilter === f, shortcut: f === "unread" ? "shift+u" : undefined,
-    onSelect: () => navStore.getState().setListFilter(f),
-  }));
-  const bundleItems: MenuItem[] = bundle
-    ? [
-        { id: "read-all", label: "Mark all as read", onSelect: () => void triage(bundle, "read") },
-        { id: "archive-all", label: "Archive all", onSelect: () => void triage(bundle, "archive") },
-      ]
-    : [];
+  const viewItems: MenuItem[] = [
+    ...(filterable(nav)
+      ? [
+          ...filters.map((f): MenuItem => ({
+            id: `filter-${f}`, label: FILTER_LABELS[f], checked: nav.listFilter === f, shortcut: f === "unread" ? "shift+u" : undefined,
+            onSelect: () => navStore.getState().setListFilter(f),
+          })),
+          { type: "separator", id: "sep-filter" } as MenuItem,
+        ]
+      : []),
+    ...(nav.view === "inbox" && !nav.category
+      ? [{ id: "focused", label: "Focused inbox", checked: focused, toggle: true, onSelect: () => void updateSettings({ inbox: { focused: !focused } }) } as MenuItem]
+      : []),
+    { id: "select-all", label: "Select all", shortcut: "mod+a", onSelect: selectAll },
+    ...(bundle
+      ? [
+          { type: "separator", id: "sep-bundle" } as MenuItem,
+          { id: "read-all", label: "Mark all as read", onSelect: () => void triage(bundle, "read") } as MenuItem,
+          { id: "archive-all", label: "Archive all", onSelect: () => void triage(bundle, "archive") } as MenuItem,
+        ]
+      : []),
+  ];
 
   const heading = scoped ? (
     <Menu
@@ -131,39 +143,28 @@ export function ListHeader() {
           {scoped ? (
             <div className={styles.scoped}>
               {heading}
-              <span className={clsx("t-label", styles.subtitle)}>{subtitle}</span>
+              {subtitle ? <span className={clsx("t-data", styles.subtitle)}>{subtitle}</span> : null}
             </div>
           ) : null}
         </>
       }
     >
-      {nav.view === "inbox" && !nav.category ? (
-        <IconButton label={focused ? "Focused inbox on" : "Focused inbox off"} pressed={focused} onClick={() => void updateSettings({ inbox: { focused: !focused } })}>
-          <Focus {...ICON} />
-        </IconButton>
-      ) : null}
       {bundle ? <BundleSummary category={bundle} /> : null}
-      {bundle ? <Menu items={bundleItems} placement="bottom-end" trigger={<IconButton label={`More for ${CATEGORY_TITLES[bundle]}`}><MoreHorizontal {...ICON} /></IconButton>} /> : null}
-      {filterable(nav) ? (
-        <Menu
-          items={filterItems}
-          placement="bottom-end"
-          trigger={
-            <IconButton label={nav.listFilter === "all" ? "Filter" : `Filter: ${FILTER_LABELS[nav.listFilter]}`} pressed={nav.listFilter !== "all"}>
-              <ListFilter {...ICON} />
-            </IconButton>
-          }
-        />
-      ) : null}
-      <IconButton label="Select all" shortcut="mod+a" onClick={selectAll}>
-        <SquareCheck {...ICON} />
-      </IconButton>
+      <Menu
+        items={viewItems}
+        placement="bottom-end"
+        trigger={
+          <IconButton label={nav.listFilter === "all" ? "Filter and select" : `Filter: ${FILTER_LABELS[nav.listFilter]}`} pressed={nav.listFilter !== "all"}>
+            <ListFilter {...ICON} />
+          </IconButton>
+        }
+      />
       <IconButton label="Search" shortcut="/" pressed={nav.searchOpen} onClick={() => (nav.searchOpen ? navStore.getState().closeSearch() : navStore.getState().openSearch())}>
         <Search {...ICON} />
       </IconButton>
-      <IconButton label="Compose" shortcut="c" tone="accent" onClick={compose}>
-        <PenSquare {...ICON} />
-      </IconButton>
+      <Tooltip label="New message" shortcut="c">
+        <Button variant="primary" size="sm" className={styles.compose} icon={<PenSquare size={15} strokeWidth={1.6} />} onClick={compose}>Compose</Button>
+      </Tooltip>
       {dialog}
     </PaneHeader>
   );

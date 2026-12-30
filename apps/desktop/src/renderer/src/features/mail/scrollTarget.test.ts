@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { onUserScroll } from "./scrollTarget";
+import { onUserScroll, scrollTargetTop } from "./scrollTarget";
 
 /** jsdom has no layout, so scrollTop is a plain value here. */
 function scroller(top: number) {
@@ -8,6 +8,16 @@ function scroller(top: number) {
   Object.defineProperty(el, "scrollTop", { get: () => value, set: (v: number) => { value = v; } });
   return el;
 }
+
+describe("scrollTargetTop", () => {
+  it("opens at the top when the newest card starts in the upper half, however tall it is", () => {
+    expect(scrollTargetTop({ cardTop: 180, cardHeight: 2000, viewport: 800, clearance: 16 })).toBe(0);
+  });
+  it("shows a short newest card in full at the end of a long thread, and a tall one from its top", () => {
+    expect(scrollTargetTop({ cardTop: 1200, cardHeight: 200, viewport: 800, clearance: 16 })).toBe(616);
+    expect(scrollTargetTop({ cardTop: 1200, cardHeight: 900, viewport: 800, clearance: 16 })).toBe(1184);
+  });
+});
 
 describe("onUserScroll", () => {
   it("ignores the scroll event from the position the reader set itself", () => {

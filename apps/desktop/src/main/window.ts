@@ -18,7 +18,7 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
     minHeight: MIN_HEIGHT,
     show: false,
     titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 18, y: 18 },
+    trafficLightPosition: { x: 18, y: 20 },
     backgroundColor: planeBackground(nativeTheme.shouldUseDarkColors),
     webPreferences: {
       preload: fileURLToPath(new URL("../preload/index.cjs", import.meta.url)),

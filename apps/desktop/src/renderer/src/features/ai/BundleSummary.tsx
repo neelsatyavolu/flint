@@ -61,7 +61,7 @@ export function BundleSummary({ category }: { category: BundleCategory }): JSX.E
       placement="bottom-end"
       className={styles.panel}
       label={`${title} summary`}
-      trigger={<IconButton label={`Summarize ${title}`} tone="accent" className="no-drag"><Sparkles size={16} strokeWidth={1.5} /></IconButton>}
+      trigger={<IconButton label={`Summarize ${title}`} className="no-drag"><Sparkles size={16} strokeWidth={1.5} /></IconButton>}
     >
       {(close) => (
         <div className={styles.body}>

@@ -38,9 +38,9 @@ describe("buildCsp", () => {
 });
 
 describe("theme", () => {
-  it("matches DESIGN plane-1", () => {
-    expect(planeBackground(true)).toBe("#161615");
-    expect(planeBackground(false)).toBe("#F6F4EE");
+  it("matches the page plane in DESIGN.md", () => {
+    expect(planeBackground(true)).toBe("#171716");
+    expect(planeBackground(false)).toBe("#ffffff");
   });
 });
 

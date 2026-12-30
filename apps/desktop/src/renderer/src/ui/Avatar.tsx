@@ -4,7 +4,7 @@ import { useAvatarImage } from "../lib/avatarImages";
 import { avatarColor, initials } from "../lib/avatar";
 import styles from "./Avatar.module.css";
 
-export type AvatarSize = 16 | 24 | 32;
+export type AvatarSize = 16 | 24 | 32 | 36;
 
 export type AvatarProps = {
   address: string;

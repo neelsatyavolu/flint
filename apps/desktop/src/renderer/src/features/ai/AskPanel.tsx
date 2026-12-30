@@ -9,9 +9,9 @@ import { RunAnnouncer, runAnnouncement } from "./RunAnnouncer";
 import type { useAsk } from "./useAsk";
 import styles from "./Ask.module.css";
 
-type Props = { conversation: ReturnType<typeof useAsk>; onClose: () => void; /** Distance from the window's bottom edge, as for the Ask field. */ bottom?: number };
+type Props = { conversation: ReturnType<typeof useAsk>; onClose: () => void; /** Distance from the window's bottom edge. */ bottom?: number };
 
-/** A floating panel bottom-right, in place of the Ask field: questions in UI type, answers in Prose, cited threads as rows. */
+/** A floating panel bottom-right: questions in UI type, answers in Prose, cited threads as rows. */
 export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Element {
   const { turns, ask, stop } = conversation;
   const [text, setText] = useState("");
@@ -64,7 +64,7 @@ export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Ele
     <aside ref={panelRef} className={styles.panel} style={{ bottom }} aria-label="Ask">
       <RunAnnouncer message={last ? runAnnouncement(last.run, { busy: "Answering", done: "Answer ready" }) : ""} />
       <header className={styles.head}>
-        <span className={`t-title ${styles.title}`}><Sparkles size={16} strokeWidth={1.5} aria-hidden />Ask</span>
+        <span className={`t-title ${styles.title}`}><Sparkles size={16} strokeWidth={1.6} aria-hidden />Ask Flint</span>
         <IconButton label="Close" shortcut="Escape" onClick={onClose}><X size={16} strokeWidth={1.5} /></IconButton>
       </header>
       <div ref={scrollRef} className={styles.scroll}>
@@ -114,7 +114,7 @@ export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Ele
         {busy ? (
           <IconButton label="Stop" onClick={stop}><Square size={14} strokeWidth={1.5} /></IconButton>
         ) : (
-          <IconButton label="Ask" type="submit" tone="accent" disabled={!text.trim()}><ArrowUp size={16} strokeWidth={1.5} /></IconButton>
+          <IconButton label="Ask" type="submit" disabled={!text.trim()}><ArrowUp size={16} strokeWidth={1.5} /></IconButton>
         )}
       </form>
     </aside>

@@ -16,8 +16,9 @@ export type MenuAction = {
   shortcut?: string;
   disabled?: boolean;
   danger?: boolean;
-  /** Renders a check mark (radio/checkbox style menus). */
+  /** Shows a check mark when true. Set (true or false) it makes the item one choice of several, or an on/off item with `toggle`. */
   checked?: boolean;
+  toggle?: boolean;
   onSelect: () => void;
 };
 export type MenuItem = MenuAction | { type: "separator"; id?: string } | { type: "label"; label: string; id?: string };
@@ -62,7 +63,8 @@ function MenuPopup({ items, floating, context, getFloatingProps, getItemProps, l
               <button
                 key={item.id}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? "menuitem" : item.toggle ? "menuitemcheckbox" : "menuitemradio"}
+                aria-checked={item.checked}
                 disabled={item.disabled}
                 tabIndex={activeIndex === idx ? 0 : -1}
                 ref={(node) => { listRef.current[idx] = item.disabled ? null : node; }}

@@ -66,9 +66,9 @@ export function QuickReplies({ threadId, cacheKey: key, messageId, onPick, stage
     // Nothing shows while the thread is only being skimmed; placeholders appear once the model is actually asked.
     return !isBusy(state) ? null : (
       <div className={styles.row} aria-busy="true" aria-label="Loading quick replies">
-        <Skeleton width={120} height={28} />
-        <Skeleton width={120} height={28} />
-        <Skeleton width={120} height={28} />
+        <Skeleton width={120} height={32} />
+        <Skeleton width={120} height={32} />
+        <Skeleton width={120} height={32} />
       </div>
     );
   }

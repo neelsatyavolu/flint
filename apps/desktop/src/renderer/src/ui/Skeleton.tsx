@@ -13,11 +13,11 @@ export function SkeletonRows({ count = 8, density = "comfortable", rowHeight }: 
     <div role="status" aria-label="Loading" aria-busy="true">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className={clsx(styles.row, compact && styles.compact)} style={rowHeight ? { height: rowHeight } : undefined}>
-          <span className={clsx(styles.block, styles.avatar)} style={{ width: compact ? 24 : 32, height: compact ? 24 : 32 }} />
+          <span className={clsx(styles.block, styles.avatar)} style={{ width: compact ? 24 : 36, height: compact ? 24 : 36 }} />
           <div className={styles.lines}>
             <Skeleton width={`${38 + ((i * 17) % 30)}%`} />
             <Skeleton width={`${55 + ((i * 11) % 35)}%`} />
-            {compact ? null : <Skeleton width={`${40 + ((i * 23) % 45)}%`} />}
+            {rowHeight !== undefined && rowHeight > 64 ? <Skeleton width={`${40 + ((i * 23) % 45)}%`} /> : null}
           </div>
         </div>
       ))}

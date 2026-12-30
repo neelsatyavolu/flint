@@ -5,8 +5,9 @@
   padding: 4px;
   overflow-y: auto;
   background: var(--plane-3);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
+  box-shadow: var(--shadow);
   outline: none;
   animation: in var(--dur-panel) var(--ease);
 }

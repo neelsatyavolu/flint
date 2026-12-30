@@ -1,67 +1,70 @@
-/* Hairline rows on the list plane (DESIGN §5 List): no cards, no side bars. Vertical padding counts the 1px rule. */
+/* Inset rows: no cards, no rules. The tint has the row's own radius and stops short of the pane's edges. */
 .row {
   position: relative;
   display: flex;
+  align-items: center;
   gap: 12px;
-  height: 100%;
-  padding: 12px 16px 11px;
+  height: calc(100% - 2px);
+  margin: 1px 8px;
+  padding: 0 12px 0 16px;
   background-color: transparent;
-  border-bottom: 1px solid var(--line);
+  border-radius: 10px;
   cursor: default;
   outline: none;
   contain: layout style;
   transition: background-color var(--dur-fast) var(--ease);
 }
-.compact { padding-top: 0; padding-bottom: 0; align-items: center; }
 .row:hover { background-color: var(--hover); }
-/* Keyboard cursor: the pressed tint. Selected (open or checked): the accent wash only. */
-.cursor { background-color: var(--active); }
-.selected, .selected:hover { background-color: var(--accent-soft); }
+/* Keyboard cursor: the pressed tint. Selected (open or checked): the same neutral fill, never the accent. */
+.cursor, .cursor:hover { background-color: var(--active); }
+.selected, .selected:hover { background-color: var(--active); }
 /*
  * The dot sits inside line 1 but is placed against the row: with no top set it keeps its static position, which a
  * centring flex line puts on the line's middle, so it lines up with the sender at every density.
  */
-.dot { position: absolute; left: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.dot { position: absolute; left: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 /* The avatar slot doubles as the selection checkbox: on hover or focus, and on every row while any is checked. */
-.lead { position: relative; flex: none; align-self: flex-start; display: grid; place-items: center; }
-.lead32 { width: 32px; height: 32px; }
+.lead { position: relative; flex: none; display: grid; place-items: center; }
+.lead36 { width: 36px; height: 36px; }
 .lead24 { width: 24px; height: 24px; }
-.compact .lead { align-self: center; }
 .avatar { grid-area: 1 / 1; }
 .check { grid-area: 1 / 1; display: none; place-items: center; }
 .row:hover .check, .row:focus-within .check, .cursor .check, .selecting .check { display: grid; }
 .row:hover .lead:has(.check) .avatar, .row:focus-within .lead:has(.check) .avatar, .cursor .lead:has(.check) .avatar, .selecting .lead:has(.check) .avatar { visibility: hidden; }
-.noAvatar { display: none; }
 .body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-.line { display: flex; align-items: center; gap: 8px; min-width: 0; height: 18px; }
+.line { display: flex; align-items: center; gap: 8px; min-width: 0; height: 20px; }
 .sender { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--fg); }
 .unread .sender { font-weight: 600; }
-.draftTag { color: var(--accent); }
+.draftTag { color: var(--fg-3); font-weight: 400; }
 .meta { display: flex; align-items: center; gap: 8px; flex: none; color: var(--fg-3); }
 .time { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); white-space: nowrap; }
 .snoozed { flex: none; }
 .pin { color: var(--fg-3); flex: none; }
 .receipt { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); }
 .receiptOk { color: var(--ok); }
-.subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
-.unread .subject { color: var(--fg); font-weight: 600; }
+.subject { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
+.unread .subject { color: var(--fg); font-weight: 500; }
+/* What is left of the subject's line; it gives way first. */
+.inline { flex: 1 1000000 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); }
+.spacer { flex: 1 1000000 0; }
 .tail { display: flex; align-items: center; gap: 8px; flex: none; color: var(--fg-3); }
 /* Thread count: Data, no chip fill. */
 .count { color: var(--fg-3); }
-.preview { color: var(--fg-3); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; line-height: 18px; max-height: 18px; }
-.preview2 { -webkit-line-clamp: 2; line-clamp: 2; max-height: 36px; }
-/* Account chip in the subject line's tail: a small square, so it cannot be mistaken for the round unread dot. */
-.acct { flex: none; width: 6px; height: 6px; border-radius: 1px; }
+.preview { color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; }
+/* Which account the mail came to: a small dot on the picture's edge, ringed in the plane so it reads as a badge. */
+.acct { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid var(--plane-1); border-radius: var(--r-round); }
+.row:hover .acct, .cursor .acct, .selecting .acct { visibility: hidden; }
+.acctTail { position: static; flex: none; width: 7px; height: 7px; border: 0; }
+.row:hover .acctTail { visibility: visible; }
 /* Hover actions on a --plane-1 backing, with the row's tint laid over it so the backing matches the row. */
 .actions {
-  position: absolute; right: 12px; top: 8px; display: flex; gap: 4px; padding: 0 0 0 4px; isolation: isolate;
+  position: absolute; right: 8px; top: 8px; display: flex; gap: 2px; padding: 0 0 0 8px; isolation: isolate;
   background-color: var(--plane-1);
   opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease);
 }
 .actions::before { content: ""; position: absolute; inset: 0; z-index: -1; background-color: transparent; transition: background-color var(--dur-fast) var(--ease); }
 .row:hover .actions::before { background-color: var(--hover); }
-.cursor .actions::before { background-color: var(--active); }
-.selected .actions::before, .selected:hover .actions::before { background-color: var(--accent-soft); }
-.compact .actions { top: 16px; }
+.row.cursor .actions::before, .row.selected .actions::before { background-color: var(--active); }
+.compact .actions { top: 13px; }
 .row:hover .actions, .row:focus-within .actions { opacity: 1; pointer-events: auto; }
 .row:hover .time, .row:hover .receipt, .row:hover .pin { visibility: hidden; }

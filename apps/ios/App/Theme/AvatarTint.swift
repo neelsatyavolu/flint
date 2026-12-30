@@ -32,9 +32,9 @@ enum AvatarTint {
         return (first + second).uppercased()
     }
 
-    /// Lightness and chroma per theme (`--avatar-l`, `--avatar-c`): `oklch(0.50 0.05 h)` dark, `oklch(0.62 0.05 h)` light.
+    /// Lightness and chroma per theme (`--avatar-l`, `--avatar-c`): `oklch(0.38 0.045 h)` dark, `oklch(0.905 0.035 h)` light.
     static func lightnessChroma(dark: Bool) -> (l: Double, c: Double) {
-        dark ? (0.50, 0.05) : (0.62, 0.05)
+        dark ? (0.38, 0.045) : (0.905, 0.035)
     }
 
     /// OKLCH to gamma-encoded sRGB in 0...1, clamped.

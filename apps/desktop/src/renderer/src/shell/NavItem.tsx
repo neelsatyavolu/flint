@@ -75,7 +75,7 @@ function tailStart(label: string): number {
   return Math.max(label.length - 10, 1);
 }
 
-/** One 30px sidebar row. In rail mode only the icon shows, with the label in a tooltip. */
+/** One 32px sidebar row. An expandable row swaps its icon for a chevron on hover or focus. In rail mode only the icon shows, with the label in a tooltip. */
 export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expandable, expanded, onToggle, onClick, rail, shortcut, middleEllipsis, countNoun, onDropThreads }: NavItemProps) {
   const drop = useThreadDrop(onDropThreads);
   const ariaLabel = navAriaLabel(label, count, countNoun);
@@ -107,13 +107,13 @@ export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expan
       <Tooltip label={label} shortcut={shortcut} placement="right">
         <button type="button" className={clsx(styles.railItem, active && styles.active, drop.over && styles.dropOver)} aria-current={active ? "page" : undefined} aria-label={ariaLabel} onClick={onClick} {...drop.handlers}>
           {icon}
-          {count > 0 ? <span className={clsx(styles.railDot, tone === "warn" && styles.railWarn)} aria-hidden /> : null}
+          {count > 0 ? <span className={clsx(styles.railDot, tone === "warn" ? styles.railWarn : countNoun === "" && styles.railQuiet)} aria-hidden /> : null}
         </button>
       </Tooltip>
     );
   }
   return (
-    <div className={clsx(styles.item, depth === 1 && styles.child, active && styles.active, drop.over && styles.dropOver)} {...drop.handlers}>
+    <div className={clsx(styles.item, expandable && styles.expandable, depth === 1 && styles.child, active && styles.active, drop.over && styles.dropOver)} {...drop.handlers}>
       {expandable ? (
         <button
           type="button"
@@ -122,7 +122,7 @@ export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expan
           aria-expanded={expanded}
           onClick={onToggle}
         >
-          <ChevronRight size={12} strokeWidth={1.5} />
+          <ChevronRight size={14} strokeWidth={1.75} />
         </button>
       ) : null}
       <button type="button" className={styles.itemMain} aria-current={active ? "page" : undefined} aria-label={ariaLabel} onClick={onClick}>

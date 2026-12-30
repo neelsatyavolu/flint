@@ -81,7 +81,7 @@ export function AgentsSection() {
         <ExemptAgents names={a.sendWithoutAsking} known={d?.knownAgents ?? []} onChange={(names) => void save({ agents: { sendWithoutAsking: names } })} />
       ) : null}
       <SettingsRow icon={<Terminal size={18} strokeWidth={1.5} />} title="flint command" description={d ? (d.cliInstalled ? `Installed${d.cliPath ? ` at ${d.cliPath}` : ""}.` : "Not installed. Installing links it into your path.") : "Checking…"}>
-        <Button variant={d?.cliInstalled ? "ghost" : "accent"} onClick={() => void install()} disabled={installing || !d}>
+        <Button variant={d?.cliInstalled ? "ghost" : "primary"} onClick={() => void install()} disabled={installing || !d}>
           {d?.cliInstalled ? "Reinstall" : "Install flint command"}
         </Button>
       </SettingsRow>
@@ -93,7 +93,7 @@ export function AgentsSection() {
       >
         <div className={styles.inline}>
           {sk?.installed ? <Button variant="ghost" onClick={() => void changeSkill("remove")} disabled={skillBusy}>Remove</Button> : null}
-          <Button variant={sk?.installed || !d?.cliInstalled ? "ghost" : "accent"} onClick={() => void changeSkill("install")} disabled={skillBusy || !sk || !sk.targets.some((t) => t.present)}>
+          <Button variant={sk?.installed || !d?.cliInstalled ? "ghost" : "primary"} onClick={() => void changeSkill("install")} disabled={skillBusy || !sk || !sk.targets.some((t) => t.present)}>
             {sk?.installed ? "Update" : "Add to all agents"}
           </Button>
         </div>

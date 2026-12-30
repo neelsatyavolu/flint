@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import clsx from "clsx";
 import type { ThreadDetail } from "@flint/core";
 import { useSettings } from "../../lib/hooks";
-import { readStored, writeStored } from "../../lib/storage";
 import { useOptionalAppCore } from "../../state/AppContext";
 import { Button } from "../../ui/Button";
 import { Skeleton } from "../../ui/Skeleton";
@@ -17,7 +17,6 @@ type Props = { threadId: number; messageCount: number; wordCount: number; thread
 
 /** Wait briefly before starting a summary run so rapid j/k navigation never kicks off wasted LLM calls. */
 export const SUMMARY_DWELL_MS = 500;
-const COLLAPSED_KEY = "flint.summary.collapsed";
 const MAX_CACHE = 80;
 const cache = new Map<string, string>();
 function cacheSummary(key: string, value: string): void {
@@ -27,14 +26,6 @@ function cacheSummary(key: string, value: string): void {
 }
 /** Whether summaries were on the last time we knew. A new thread reserves the summary's space from this while availability reloads. */
 let lastWanted = false;
-/** Height of the last summary that was shown. Real summaries run taller than a two-line placeholder, so the placeholder reserves this much and the text lands without moving the thread. */
-let lastTextHeight = 150;
-const clampHeight = (px: number): number => Math.min(Math.max(Math.round(px), 72), 260);
-/** One placeholder bar plus the gap under it. The placeholder fills the space it reserves with bars, so it reads as text on the way rather than an empty box. */
-const BAR_STEP_PX = 22;
-const BAR_WIDTHS = ["92%", "84%", "66%", "88%", "52%", "76%", "60%", "82%", "48%", "70%", "58%", "40%"];
-const barWidths = (height: number): string[] => BAR_WIDTHS.slice(0, Math.max(2, Math.floor((height + 8) / BAR_STEP_PX)));
-
 /** A summary is worth showing on long threads only. */
 export const needsSummary = (messageCount: number, wordCount: number): boolean => messageCount >= 3 || wordCount >= 300;
 
@@ -45,7 +36,8 @@ export function ThreadSummary({ threadId, messageCount, wordCount, thread, stage
   const fallback = useSettings(app === null);
   const settings = app?.settings ?? fallback.settings;
   const { state, start, reset } = useAiRun();
-  const [collapsed, setCollapsed] = useState(() => readStored(COLLAPSED_KEY) === "1");
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
   const cacheKey = `${threadId}:${messageCount}`;
   const [cached, setCached] = useState<string | undefined>(() => cache.get(cacheKey));
   /** Known before the summary is written, so only one that arrives while the thread is open fades in. */
@@ -61,6 +53,7 @@ export function ThreadSummary({ threadId, messageCount, wordCount, thread, stage
   useEffect(() => {
     const hit = cache.get(cacheKey);
     setCached(hit);
+    setOpen(false);
     reset();
     if (staged || !wanted || !resolved || hit) return;
     const timer = setTimeout(() => void start({ kind: "summarize", threadId }), SUMMARY_DWELL_MS);
@@ -76,50 +69,48 @@ export function ThreadSummary({ threadId, messageCount, wordCount, thread, stage
     }
   }, [state.status, state.text, cacheKey]);
 
-  const busy = isBusy(state);
-  // The summary appears whole once it is written. Streaming it line by line would push the messages down every few frames.
-  const text = cached ?? (busy ? "" : state.text);
-
+  // Two lines are always reserved, so the summary never moves the messages when it lands. "More" shows only when it hides something.
   const textRef = useRef<HTMLDivElement>(null);
+  // The summary appears whole once it is written. Streaming it line by line would push the messages down every few frames.
+  const text = cached ?? (isBusy(state) ? "" : state.text);
   useLayoutEffect(() => {
-    if (collapsed || !text) return;
-    const h = textRef.current?.firstElementChild instanceof HTMLElement ? textRef.current.firstElementChild.offsetHeight : 0;
-    if (h > 0) lastTextHeight = clampHeight(h);
-  }, [text, collapsed]);
+    const el = textRef.current;
+    if (!el || open) return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, open]);
 
   const translate = ai.ready ? <ThreadTranslate threadId={threadId} thread={thread} staged={staged} /> : null;
   if (!wanted) return translate;
-
-  const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    writeStored(COLLAPSED_KEY, next ? "1" : "0");
-  };
-  const Chevron = collapsed ? ChevronRight : ChevronDown;
 
   return (
     <>
     <section className={styles.summary} aria-label="Thread summary">
       <RunAnnouncer message={runAnnouncement(state, { busy: "Summarizing this thread", done: "Summary ready", error: "Couldn't summarize this thread" })} />
-      <div className={styles.head}>
-        <button type="button" onClick={toggle} aria-expanded={!collapsed}>
-          <Chevron size={12} strokeWidth={1.5} aria-hidden />
-          <span className="t-label">Summary</span>
-        </button>
-        {busy && state.note ? <span className={`t-data ${styles.note}`}>{state.note}</span> : null}
-      </div>
-      {collapsed ? null : state.status === "error" && !cached ? (
+      <Sparkles size={15} strokeWidth={1.6} className={styles.glyph} aria-hidden />
+      {state.status === "error" && !cached ? (
         <div className={`t-body ${styles.error}`}>
           <span>Couldn't summarize this thread.</span>
           <Button size="sm" variant="ghost" onClick={() => void start({ kind: "summarize", threadId })}>Try again</Button>
         </div>
       ) : text ? (
-        <div className={`${styles.text} ${openedWithSummary ? "" : styles.arrive}`} ref={textRef} style={{ minHeight: lastTextHeight }}>
-          <ProseText text={text} />
-        </div>
+        <>
+          <div className={clsx(styles.text, !open && styles.clamped, !openedWithSummary && styles.arrive)} ref={textRef}>
+            <ProseText text={text} className={styles.prose} />
+          </div>
+          {overflows || open ? (
+            <button type="button" className={styles.more} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Less" : "More"}</button>
+          ) : null}
+        </>
       ) : (
-        <div className={styles.lines} aria-busy="true" style={{ minHeight: lastTextHeight }}>
-          {barWidths(lastTextHeight).map((w, i) => <Skeleton key={i} height={14} width={w} />)}
+        <div className={styles.lines} aria-busy="true">
+          <Skeleton height={12} width="92%" />
+          <Skeleton height={12} width="64%" />
+          {state.note ? <span className="sr-only">{state.note}</span> : null}
         </div>
       )}
     </section>

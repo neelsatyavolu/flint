@@ -1,14 +1,15 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Eye, Paperclip } from "lucide-react";
+import { Eye, Paperclip, Search, SquarePen } from "lucide-react";
 import clsx from "clsx";
 import type { FlintApi, ThreadListItem, TrackedMessage } from "@flint/core";
 import { useFlintQuery } from "../../lib/hooks";
 import { formatListTime, formatParticipants } from "../../lib/format";
 import { useResolvedTheme } from "../../lib/theme";
-import { Avatar, Button, Skeleton } from "../../ui";
+import { Avatar, Button, IconButton, Skeleton } from "../../ui";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { useApp } from "../../state/AppContext";
 import { navStore } from "../../state/nav";
+import { compose } from "../mail/mailCommands";
 import { rowAvatar } from "../mail/rowText";
 import { receiptMarker } from "../../state/receiptText";
 import { greeting } from "./greeting";
@@ -19,9 +20,7 @@ import { bumpSceneOffset, parseSceneOffset, pickScene, readSceneMode, readSceneO
 import { SCENES } from "./scenes";
 import { useNow } from "./useNow";
 import { Backdrop, useSceneLayers } from "./widgets/Backdrop";
-import { Glance } from "./widgets/Glance";
 import { Hero, SceneMenu } from "./widgets/Hero";
-import { QuickActions } from "./widgets/QuickActions";
 import { RecentDrafts, useDrafts } from "./widgets/RecentDrafts";
 import { Today } from "./widgets/Today";
 import { todayRows } from "./widgets/todayRows";
@@ -35,7 +34,7 @@ function ThreadLine({ item, now }: { item: ThreadListItem; now: number }) {
   return (
     <li>
       <button type="button" className={styles.row} onClick={() => navStore.getState().openThread(item.id, { fromOutside: true })}>
-        <Avatar address={lead.address} name={lead.name} size={24} />
+        <Avatar address={lead.address} name={lead.name} size={32} />
         <span className={clsx(styles.who, unread && styles.unread)}>{formatParticipants(item.participants)}</span>
         {unread ? <span className="sr-only">unread</span> : null}
         <span className={styles.subject}>{item.subject || "(no subject)"}</span>
@@ -57,7 +56,7 @@ function ReceiptLine({ item, now }: { item: TrackedMessage; now: number }) {
         className={styles.row}
         onClick={() => (item.threadId !== null ? navStore.getState().openThread(item.threadId, { fromOutside: true }) : navStore.getState().go({ view: "receipts" }))}
       >
-        <Avatar address={first?.email ?? ""} name={first?.name} size={24} />
+        <Avatar address={first?.email ?? ""} name={first?.name} size={32} />
         <span className={styles.who}>{formatParticipants(item.recipients.map((r) => ({ name: r.name, address: r.email })))}</span>
         <span className={styles.subject}>{item.subject}</span>
         <span className={clsx("t-data", styles.marker, marker.tone === "ok" && styles.ok)}><Eye size={12} strokeWidth={1.5} />{marker.text} opened</span>
@@ -98,6 +97,21 @@ async function listSnoozed(api: FlintApi): Promise<ThreadListItem[]> {
   return items;
 }
 
+function openSearch(): void {
+  // Search lives in the mail list, so it opens over the inbox.
+  navStore.getState().go({ view: "inbox" });
+  navStore.getState().openSearch();
+}
+
+/** "Rodney and Tomas are waiting on you." Null when nobody is. */
+export function waitingLine(names: readonly string[]): string | null {
+  const people = [...new Set(names.map((n) => n.trim().split(/\s+/)[0] ?? "").filter(Boolean))];
+  if (!people.length) return null;
+  if (people.length === 1) return `${people[0]} is waiting on you.`;
+  if (people.length === 2) return `${people[0]} and ${people[1]} are waiting on you.`;
+  return `${people[0]}, ${people[1]} and ${people.length - 2} more are waiting on you.`;
+}
+
 /** Still loading for the first time: its block may be about to appear. */
 const pending = (q: { data: unknown; error: Error | undefined }) => q.data === undefined && !q.error;
 
@@ -117,6 +131,9 @@ export function HomeView() {
   const waiting = scheduled.some((s) => s.status === "awaiting_approval");
   const others = !pending(needsReply) && !pending(drafts) && !needsReply.data?.length && !drafts.data?.length && !todayRows(snoozed, scheduled, now).length;
   const nothing = data && !data.unreadPeople.length && !data.pinned.length && !data.awaitingReply.length && !data.recentReceipts.length && !waiting && others;
+  // Someone waiting on a reply is already listed above.
+  const waitingIds = new Set(needsReply.data?.map((r) => r.threadId));
+  const unread = (data?.unreadPeople ?? []).filter((i) => !waitingIds.has(i.id));
   const sceneStyle = shown ? ({ "--photo-scrim": shown.scrim } as CSSProperties) : undefined;
 
   return (
@@ -124,12 +141,12 @@ export function HomeView() {
       <Backdrop layers={layers} onLoad={onLoad} ready={shown !== null} />
       <PaneHeader className={styles.header}>
         <SceneMenu mode={choice.mode} onMode={choice.setMode} onNext={choice.next} />
+        <IconButton label="Search" shortcut="/" className={styles.sceneButton} onClick={openSearch}><Search size={17} strokeWidth={1.6} /></IconButton>
+        <Button variant="primary" size="sm" icon={<SquarePen size={15} strokeWidth={1.6} />} onClick={compose}>Compose</Button>
       </PaneHeader>
       <div className={styles.scroll}>
-        <Hero title={data ? greeting(now, data.greetingName) : "Home"} now={now} scene={shown} />
+        <Hero title={data ? greeting(now, data.greetingName) : "Home"} now={now} lead={waitingLine((needsReply.data ?? []).map((r) => r.from.name || r.from.address))} scene={shown} />
         <div className={styles.sheet}>
-          {sidebar ? <Glance counts={sidebar.counts} /> : null}
-
           {loading && !data && !error ? (
             <div className={styles.skeletons}><Skeleton width="30%" /><Skeleton width="90%" height={24} /><Skeleton width="85%" height={24} /><Skeleton width="88%" height={24} /></div>
           ) : null}
@@ -144,12 +161,12 @@ export function HomeView() {
 
           {data ? (
             <>
-              <CatchMeUp />
-              <NeedsReplyList rows={needsReply.data ?? []} now={now} />
               <WaitingForOk scheduled={scheduled} onStale={scheduledQ.refetch} />
+              <NeedsReplyList rows={needsReply.data ?? []} now={now} />
+              <CatchMeUp />
               <Today snoozed={snoozed} scheduled={scheduled} now={now} />
-              <Block title="Unread from people" empty={!data.unreadPeople.length}>
-                {data.unreadPeople.map((i) => <ThreadLine key={i.id} item={i} now={now} />)}
+              <Block title="Unread from people" empty={!unread.length}>
+                {unread.map((i) => <ThreadLine key={i.id} item={i} now={now} />)}
               </Block>
               <Block title="Pinned" empty={!data.pinned.length}>
                 {data.pinned.map((i) => <ThreadLine key={i.id} item={i} now={now} />)}
@@ -164,7 +181,6 @@ export function HomeView() {
               {nothing ? (
                 <p className={clsx("t-headline-sm", styles.quiet)} role="status">{firstSync ? "Getting your mail…" : "Nothing needs you right now."}</p>
               ) : null}
-              <QuickActions />
             </>
           ) : null}
         </div>

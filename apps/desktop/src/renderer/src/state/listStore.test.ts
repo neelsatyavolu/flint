@@ -45,6 +45,17 @@ describe("list store", () => {
     expect(s.getState().nextCursor).toBeNull();
   });
 
+  it("shows mail that needs you first, in items as well as entries", async () => {
+    const s = createListStore(api());
+    s.getState().setQuery({ view: "inbox" });
+    await vi.waitFor(() => expect(s.getState().status).toBe("ready"));
+    s.getState().setNeedsYou([3]);
+    expect(s.getState().items.slice(0, 3).map((i) => i.id)).toEqual([3, 1, 2]);
+    expect(s.getState().entries[0]?.key).toBe("t3");
+    s.getState().setNeedsYou([]);
+    expect(s.getState().items[0]?.id).toBe(1);
+  });
+
   it("ignores a repeated query and clears on null", async () => {
     const a = api();
     const s = createListStore(a);

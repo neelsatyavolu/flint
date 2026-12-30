@@ -92,9 +92,9 @@ export function AppearanceSection() {
       />
       <SelectRow
         icon={<AlignLeft size={18} strokeWidth={1.5} />}
-        title="Lines in preview"
+        title="Message preview"
         value={a.previewLines}
-        choices={[{ value: 0, label: "None" }, { value: 1, label: "1 line" }, { value: 2, label: "2 lines" }]}
+        choices={[{ value: 0, label: "Hidden" }, { value: 1, label: "After the subject" }, { value: 2, label: "On its own line" }]}
         onChange={(v) => void save({ appearance: { previewLines: v } })}
       />
       <SelectRow

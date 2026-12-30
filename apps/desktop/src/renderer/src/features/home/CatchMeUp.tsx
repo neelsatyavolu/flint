@@ -80,7 +80,7 @@ function AiCatchUp({ titleId }: { titleId: string }): JSX.Element {
   const threads = running ? s.run.citations : s.result?.citations ?? [];
 
   let body: JSX.Element;
-  if (text) body = <DigestList text={text} threads={threads} busy={running} onOpen={openThread} />;
+  if (text) body = <DigestList text={text} threads={threads} busy={running} showSubject={false} onOpen={openThread} />;
   else if (running) {
     body = (
       <div className={styles.lines} aria-hidden>
@@ -93,7 +93,7 @@ function AiCatchUp({ titleId }: { titleId: string }): JSX.Element {
       : "A short read of your unread mail from people, and what needs a reply.";
     return (
       <section className={hs.block} aria-labelledby={titleId}>
-        <Head titleId={titleId} ai />
+        <Head titleId={titleId} />
         <div className={styles.ask}>
           <p className={clsx("t-body", styles.hint)}>{hint}</p>
           <Button size="sm" variant="ghost" onClick={s.status === "not_connected" ? () => openSettings("ai") : refresh}>
@@ -105,18 +105,17 @@ function AiCatchUp({ titleId }: { titleId: string }): JSX.Element {
   }
   return (
     <section className={hs.block} aria-labelledby={titleId} aria-busy={running}>
-      <Head titleId={titleId} ai />
+      <Head titleId={titleId} />
       {body}
       <Footer s={s} />
     </section>
   );
 }
 
-function Head({ titleId, ai = false }: { titleId: string; ai?: boolean }): JSX.Element {
+function Head({ titleId }: { titleId: string }): JSX.Element {
   return (
     <div className={hs.blockHead}>
       <h2 id={titleId} className={clsx("t-label", hs.blockLabel)}>Catch me up</h2>
-      {ai ? <span className={`t-data ${hs.tag}`}>+AI</span> : null}
     </div>
   );
 }

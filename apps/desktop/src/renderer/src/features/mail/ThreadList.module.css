@@ -8,20 +8,14 @@
 .fill { flex: 1; min-height: 0; height: 100%; background: var(--plane-1); }
 .canvas { position: relative; width: 100%; }
 .row, .label { position: absolute; top: 0; left: 0; width: 100%; }
-/*
- * Date groups (DESIGN §5 List): Label style in --fg with a --line rule above. In-flow and sticky labels share one band.
- * Both sit 1px high so their rule lands on the previous row's hairline instead of doubling it.
- */
-.label, .sticky { display: flex; align-items: center; padding: 0 16px; background: var(--plane-1); border-top: 1px solid var(--line); }
-/* Scoped under the scroller so it wins over .t-label's --fg-3 regardless of stylesheet order. */
-.scroll .label, .scroll .sticky { color: var(--fg); }
-.label { top: -1px; }
-.sticky { position: sticky; top: -1px; z-index: 3; height: 28px; margin-bottom: -28px; }
-.clearance { height: var(--ask-clearance, 0px); }
-.progress { width: 160px; height: 1px; background: var(--line-strong); }
-.progress span { display: block; height: 100%; background: var(--accent); transition: width var(--dur-fast) var(--ease); }
+/* Group labels: quiet text on the plane, no rules. In-flow and sticky labels share one band. */
+.label, .sticky { display: flex; align-items: flex-end; height: 32px; padding: 0 24px 6px; background: var(--plane-1); }
+.sticky { position: sticky; top: 0; z-index: 3; margin-bottom: -32px; }
+.clearance { height: var(--bottom-clearance, 0px); }
+.progress { width: 160px; height: 3px; border-radius: var(--r-round); background: var(--active); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--fg); transition: width var(--dur-fast) var(--ease); }
 /* Drawn off screen just long enough to be captured as the drag image. */
 .dragImage {
-  position: fixed; top: -100px; left: 0; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  position: fixed; top: -100px; left: 0; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-control);
   background: var(--plane-3); color: var(--fg); white-space: nowrap;
 }

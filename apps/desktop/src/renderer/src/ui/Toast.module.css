@@ -1,8 +1,8 @@
 .viewport {
-  /* Bottom-right, resting on top of the Ask field, so it never covers the thread list, the quick replies or the field itself. */
+  /* Bottom-right, above any minimized drafts, so it never covers the thread list. */
   position: fixed;
   right: var(--s-4);
-  bottom: max(var(--s-4), var(--ask-clearance, 0px));
+  bottom: max(var(--s-4), var(--bottom-clearance, 0px));
   max-width: calc(100vw - 2 * var(--s-4));
   z-index: var(--z-toast);
   display: flex;
@@ -17,13 +17,14 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  min-height: 36px;
+  min-height: 40px;
   max-width: min(480px, 100%);
   /* Even top and bottom so a wrapped message sits centred; the close button needs less room on the right. */
   padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
   background: var(--plane-3);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
+  box-shadow: var(--shadow);
   color: var(--fg);
   pointer-events: auto;
   animation: in var(--dur-panel) var(--ease);
@@ -32,9 +33,9 @@
 .error { border-color: var(--danger); }
 .message { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: 4px 0; }
 .dot { flex: none; color: var(--fg-3); }
-.action { flex: none; border: 0; background: transparent; padding: 4px 2px; color: var(--accent); font-weight: 500; border-radius: var(--r-control); white-space: nowrap; }
+.action { flex: none; border: 0; background: transparent; padding: 4px 8px; color: var(--fg); font-weight: 600; border-radius: var(--r-control); white-space: nowrap; }
 .close { flex: none; }
-.action:hover { text-decoration: underline; }
+.action:hover { background: var(--hover); }
 /* A countdown toast's deadline: a hairline along the bottom edge that drains to the left. */
 .progress {
   position: absolute;
@@ -42,7 +43,7 @@
   right: 0;
   bottom: 0;
   height: 2px;
-  background: var(--accent);
+  background: var(--fg-3);
   transform-origin: left center;
   animation-name: drain;
   animation-timing-function: linear;

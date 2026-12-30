@@ -1,9 +1,9 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type DragEvent, type ReactNode } from "react";
 import { Activity, Archive, Ban, CalendarClock, Clock, Eye, FileText, Folder, Home, Inbox, MoreHorizontal, PanelLeft, Pin, Send, Settings, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { Account, Folder as MailFolder } from "@flint/core";
-import { avatarColor, initials } from "../lib/avatar";
+import { openAsk } from "../features/ai/events";
 import { isMac } from "../lib/host";
 import { Avatar, IconButton, useToast } from "../ui";
 import { useApp } from "../state/AppContext";
@@ -12,13 +12,14 @@ import { listStore } from "../state/listStore";
 import { navStore, useNav, type NavTarget } from "../state/nav";
 import { useThreadActions } from "../state/useActions";
 import { isActiveTarget, moreFolders, sidebarCounts, syncSummary } from "../state/sidebarModel";
-import { NavItem } from "./NavItem";
+import { NavItem, THREADS_MIME } from "./NavItem";
 import { SidebarProjects } from "./SidebarProjects";
 import { Section } from "./SidebarSection";
 import { SyncButton } from "./SyncButton";
 import styles from "./Sidebar.module.css";
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+const ICON = { size: 17, strokeWidth: 1.6 } as const;
+const MORE_VIEWS = new Set(["scheduled", "archive", "trash", "spam", "blocked", "receipts", "folder"]);
 
 /** The account's picture, or its generated avatar when it has none (the same source as Settings, Accounts). */
 function AccountChip({ account }: { account: Account }) {
@@ -34,7 +35,10 @@ export function Sidebar({ rail, onNavigated }: Props) {
   );
   const { run } = useThreadActions();
   /** Drop handler for a row that files dragged conversations. */
-  const dropAs = (action: ThreadAction) => (ids: number[]) => void run(action, ids);
+  const dropAs = (action: ThreadAction) => (ids: number[]) => {
+    void run(action, ids);
+    onNavigated?.();
+  };
   const toast = useToast();
   /** Drop handler for a folder row. Core moves mail only within its account, so conversations from another are refused. */
   const dropInFolder = (f: Pick<MailFolder, "id" | "name" | "accountId">) => (ids: number[]) => {
@@ -44,6 +48,13 @@ export function Sidebar({ rail, onNavigated }: Props) {
       return;
     }
     void run({ type: "move", folderId: f.id, folderName: f.name }, ids);
+    onNavigated?.();
+  };
+  /** Conversations dragged over More open it (from the icon rail, the whole sidebar), so Archive, Trash and folders stay drop targets. */
+  const openForDrag = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes(THREADS_MIME)) return;
+    if (!moreOpen) toggle("more");
+    if (rail) navStore.getState().toggleSidebar(true);
   };
   const counts = useMemo(() => sidebarCounts(sidebar), [sidebar]);
   const sync = useMemo(() => syncSummary(sidebar), [sidebar]);
@@ -80,7 +91,11 @@ export function Sidebar({ rail, onNavigated }: Props) {
   const showInboxChildren = multi && nav.expanded.inbox && !rail;
   const showTrashChildren = multi && nav.expanded.trash && !rail;
   const folders = sidebar?.accounts ?? [];
-  const hasMoreFolders = folders.some((a) => moreFolders(a.folders).length > 0);
+  // A view that lives under More keeps it open, so the current row is always visible.
+  const moreOpen = nav.expanded.more || (!nav.settingsOpen && (MORE_VIEWS.has(nav.view) || (nav.view === "agent_activity" && counts.awaitingApproval === 0)));
+  // Account inboxes already have rows under Inbox.
+  const recents = nav.recents.filter((r) => r.view !== "inbox");
+  const agentActivity = item("agent_activity", "Agent activity", <Activity {...ICON} />, counts.awaitingApproval, { tone: "warn", countNoun: "awaiting approval" });
 
   return (
     <nav className={clsx(styles.sidebar, rail && styles.rail)} aria-label="Mailboxes">
@@ -121,26 +136,66 @@ export function Sidebar({ rail, onNavigated }: Props) {
             onDropThreads={dropAs({ type: "inbox" })}
           />
           {showInboxChildren ? accountChildren("inbox", true) : null}
-          {item("agent_activity", "Agent activity", <Activity {...ICON} />, counts.awaitingApproval, { tone: "warn", countNoun: "awaiting approval" })}
+          {/* Lives under More until an agent is waiting on the user. */}
+          {counts.awaitingApproval > 0 ? agentActivity : null}
           {item("pinned", "Pins", <Pin {...ICON} />, undefined, { shortcut: "g p" })}
+          {item("snoozed", "Snoozed", <Clock {...ICON} />, counts.snoozed, { countNoun: "" })}
           {item("drafts", "Drafts", <FileText {...ICON} />, counts.drafts, { shortcut: "g d", countNoun: "" })}
           {item("sent", "Sent", <Send {...ICON} />, undefined, { shortcut: "g s" })}
-          {item("scheduled", "Scheduled", <CalendarClock {...ICON} />, counts.scheduled, { countNoun: "" })}
-          {item("snoozed", "Snoozed", <Clock {...ICON} />, counts.snoozed, { countNoun: "" })}
-          <NavItem
-            icon={<Trash2 {...ICON} />}
-            label="Trash"
-            active={active({ view: "trash" })}
-            expandable={multi}
-            expanded={nav.expanded.trash}
-            onToggle={() => toggle("trash")}
-            onClick={() => go({ view: "trash" })}
-            rail={rail}
-            onDropThreads={dropAs({ type: "trash" })}
-          />
-          {showTrashChildren ? accountChildren("trash", false) : null}
-          {item("spam", "Spam", <ShieldAlert {...ICON} />, counts.spam, { onDropThreads: dropAs({ type: "spam", spam: true }) })}
+          <div className={styles.group} onDragEnter={openForDrag}>
+            <NavItem
+              icon={<MoreHorizontal {...ICON} />}
+              label="More"
+              expandable={!rail}
+              expanded={moreOpen}
+              onToggle={() => toggle("more")}
+              onClick={() => (rail ? navStore.getState().toggleSidebar(true) : toggle("more"))}
+              rail={rail}
+            />
+          </div>
         </div>
+
+        {moreOpen && !rail ? (
+          <div className={clsx(styles.group, styles.more)}>
+            {item("scheduled", "Scheduled", <CalendarClock {...ICON} />, counts.scheduled, { countNoun: "" })}
+            {item("archive", "Archive", <Archive {...ICON} />, undefined, { onDropThreads: dropAs({ type: "archive" }) })}
+            <NavItem
+              icon={<Trash2 {...ICON} />}
+              label="Trash"
+              active={active({ view: "trash" })}
+              expandable={multi}
+              expanded={nav.expanded.trash}
+              onToggle={() => toggle("trash")}
+              onClick={() => go({ view: "trash" })}
+              onDropThreads={dropAs({ type: "trash" })}
+            />
+            {showTrashChildren ? accountChildren("trash", false) : null}
+            {item("spam", "Spam", <ShieldAlert {...ICON} />, counts.spam, { onDropThreads: dropAs({ type: "spam", spam: true }) })}
+            {item("blocked", "Blocked", <Ban {...ICON} />)}
+            {item("receipts", "Read receipts", <Eye {...ICON} />)}
+            {counts.awaitingApproval > 0 ? null : agentActivity}
+            {folders.map((a) => {
+              const list = moreFolders(a.folders);
+              if (list.length === 0) return null;
+              return (
+                <div key={a.account.id} className={styles.group}>
+                  <div className={clsx("t-label", styles.acctLabel)}>{multi ? a.account.email : "Folders"}</div>
+                  {list.map((f) => (
+                    <NavItem
+                      key={f.id}
+                      icon={<Folder {...ICON} />}
+                      label={f.name}
+                      count={f.unread}
+                      active={active({ view: "folder", accountId: f.accountId, folderId: f.id })}
+                      onClick={() => go({ view: "folder", accountId: f.accountId, folderId: f.id }, f.name)}
+                      onDropThreads={dropInFolder(f)}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
 
         {rail && sidebar?.projects.length ? <div className={styles.railRule} /> : null}
         <SidebarProjects
@@ -151,51 +206,12 @@ export function Sidebar({ rail, onNavigated }: Props) {
           onDropThreads={(p, ids) => void run({ type: "project", projectId: p.id, projectName: p.name }, ids)}
         />
 
-        {rail ? <div className={styles.railRule} /> : null}
-        <Section title="Folders">
-          {item("archive", "Archive", <Archive {...ICON} />, undefined, { onDropThreads: dropAs({ type: "archive" }) })}
-          {item("blocked", "Blocked", <Ban {...ICON} />)}
-          {item("receipts", "Read receipts", <Eye {...ICON} />)}
-          <NavItem
-            icon={<MoreHorizontal {...ICON} />}
-            label="More"
-            expandable={!rail && hasMoreFolders}
-            expanded={nav.expanded.more}
-            onToggle={() => toggle("more")}
-            onClick={() => toggle("more")}
-            rail={rail}
-          />
-          {nav.expanded.more && !rail
-            ? folders.map((a) => {
-                const list = moreFolders(a.folders);
-                if (list.length === 0) return null;
-                return (
-                  <div key={a.account.id}>
-                    {multi ? <div className={clsx("t-data", styles.acctLabel)}>{a.account.email}</div> : null}
-                    {list.map((f) => (
-                      <NavItem
-                        key={f.id}
-                        depth={1}
-                        icon={<Folder {...ICON} />}
-                        label={f.name}
-                        count={f.unread}
-                        active={active({ view: "folder", accountId: f.accountId, folderId: f.id })}
-                        onClick={() => go({ view: "folder", accountId: f.accountId, folderId: f.id }, f.name)}
-                        onDropThreads={dropInFolder(f)}
-                      />
-                    ))}
-                  </div>
-                );
-              })
-            : null}
-        </Section>
-
-        {!rail && nav.recents.length ? (
+        {!rail && recents.length ? (
           <Section
             title="Recents"
             action={<button type="button" className={clsx("t-data", styles.clear)} onClick={() => navStore.getState().clearRecents()}>Clear</button>}
           >
-            {nav.recents.map((r) => (
+            {recents.map((r) => (
               <NavItem
                 key={r.id}
                 icon={<Folder {...ICON} />}
@@ -209,8 +225,8 @@ export function Sidebar({ rail, onNavigated }: Props) {
       </div>
 
       <div className={styles.footer}>
-        <NavItem icon={<Sparkles {...ICON} />} label="Agents & CLI" active={nav.settingsOpen && nav.settingsSection === "agents"} onClick={() => openSettings("agents")} rail={rail} />
-        <NavItem icon={<Settings {...ICON} />} label="Settings" active={nav.settingsOpen && nav.settingsSection !== "agents"} onClick={() => openSettings()} rail={rail} shortcut="mod+," />
+        <NavItem icon={<Sparkles {...ICON} />} label="Ask Flint" onClick={() => { openAsk(); onNavigated?.(); }} rail={rail} />
+        <NavItem icon={<Settings {...ICON} />} label="Settings" active={nav.settingsOpen} onClick={() => openSettings()} rail={rail} shortcut="mod+," />
       </div>
     </nav>
   );

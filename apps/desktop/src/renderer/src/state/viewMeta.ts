@@ -18,11 +18,9 @@ export function viewTitle(nav: MetaInput, folders: Folder[] = [], projects: Proj
   return TITLES[nav.view] ?? "Mail";
 }
 
-export function viewSubtitle(nav: MetaInput, focused: boolean, accounts: Account[]): string {
-  const scope = nav.accountId ? accounts.find((a) => a.id === nav.accountId)?.email ?? "" : accounts.length > 1 ? "All accounts" : "";
-  if (nav.searchOpen && nav.search.trim()) return scope || "All mail";
-  if (nav.view === "inbox" && !nav.category) return scope ? `${focused ? "Focused" : "All mail"} · ${scope}` : focused ? "Focused" : "All mail";
-  return scope;
+/** Shown beside the title only when the list is narrower than its name says: one account of several. */
+export function viewSubtitle(nav: MetaInput, accounts: Account[]): string {
+  return nav.accountId && accounts.length > 1 ? accounts.find((a) => a.id === nav.accountId)?.email ?? "" : "";
 }
 
 /** Plain empty-state copy per view (DESIGN §8: no emoji, no filler). */

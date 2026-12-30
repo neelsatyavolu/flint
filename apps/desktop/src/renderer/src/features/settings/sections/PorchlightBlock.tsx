@@ -86,7 +86,7 @@ export function PorchlightBlock() {
           </div>
           <div className={styles.inline}>
             {connection ? <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void disconnect()}>{busy === "disconnect" ? "Disconnecting…" : "Disconnect"}</Button> : null}
-            {!connection || connection.signedOut ? <Button variant="accent" size="sm" disabled={busy !== null} onClick={connect}>Connect Porchlight</Button> : null}
+            {!connection || connection.signedOut ? <Button variant="primary" size="sm" disabled={busy !== null} onClick={connect}>Connect Porchlight</Button> : null}
           </div>
         </div>
       )}

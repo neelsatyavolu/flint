@@ -12,7 +12,7 @@ import styles from "./MailView.module.css";
 
 export const LIST_MIN = 320;
 export const LIST_MAX = 560;
-export const LIST_DEFAULT = 380;
+export const LIST_DEFAULT = 400;
 
 /** List and reader. Split layout shows both; full layout shows one at a time. */
 export function MailView() {

@@ -1,108 +1,109 @@
-/* Flint design tokens ("Ledger", from ~/DESIGN.md v3). Source of truth: DESIGN.md §2-§7. Components never use raw hex. tokens.test.ts checks the contrast floors. */
+/* Flint design tokens ("Quiet"). Source of truth: DESIGN.md §2-§7. Components never use raw hex. tokens.test.ts checks the contrast floors. */
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --plane-0: #0b0b0a;
-  --plane-1: #0e0e0d;
-  --plane-2: #0e0e0d;
-  --plane-3: #141413;
-  --deep: #090908;
-  --fg: #f2f0ea;
-  --fg-2: rgba(242, 240, 234, 0.86);
-  --fg-3: rgba(242, 240, 234, 0.55);
-  --fg-4: rgba(242, 240, 234, 0.28);
-  --hover: rgba(242, 240, 234, 0.045);
-  --active: rgba(242, 240, 234, 0.08);
-  --line: rgba(242, 240, 234, 0.08);
-  --line-strong: rgba(242, 240, 234, 0.18);
-  --field: rgba(242, 240, 234, 0.42);
-  --primary: #f2f0ea;
-  --primary-fg: #0e0e0d;
-  --primary-hover: #e4e1d9;
-  --accent: #4c8dff;
-  --accent-hover: #6fa3ff;
-  --accent-fg: #0e0e0d;
-  --accent-soft: rgba(76, 141, 255, 0.1);
-  --accent-ring: rgba(76, 141, 255, 0.68);
-  --selection: rgba(76, 141, 255, 0.35);
-  --scrim: rgba(9, 9, 8, 0.7);
-  --danger: #ee5a4b;
-  --ok: #4fbf85;
-  --warn: #d9a23a;
-  --avatar-l: 0.5;
-  --avatar-c: 0.05;
-  --avatar-fg: #f2f0ea;
-  --scrollbar-thumb: rgba(242, 240, 234, 0.16);
-  --scrollbar-thumb-hover: rgba(242, 240, 234, 0.28);
+  --plane-0: #111110;
+  --plane-1: #171716;
+  --plane-2: #171716;
+  --plane-3: #1f1f1d;
+  --deep: #0b0b0a;
+  --fg: #f1f1ee;
+  --fg-2: rgba(241, 241, 238, 0.76);
+  --fg-3: rgba(241, 241, 238, 0.57);
+  --fg-4: rgba(241, 241, 238, 0.3);
+  --hover: rgba(241, 241, 238, 0.045);
+  --active: rgba(241, 241, 238, 0.085);
+  --line: rgba(241, 241, 238, 0.085);
+  --line-strong: rgba(241, 241, 238, 0.15);
+  --field: rgba(241, 241, 238, 0.2);
+  --primary: #f1f1ee;
+  --primary-fg: #171716;
+  --primary-hover: #dcdcd8;
+  --accent: #ff7a4d;
+  --accent-hover: #ff9168;
+  --accent-fg: #1c0a03;
+  --accent-soft: rgba(255, 122, 77, 0.13);
+  --accent-ring: rgba(255, 122, 77, 0.68);
+  --link: #8ab4ff;
+  --selection: rgba(255, 122, 77, 0.3);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --danger: #ff7f92;
+  --ok: #5cc48e;
+  --warn: #dda844;
+  --avatar-l: 0.38;
+  --avatar-c: 0.045;
+  --avatar-fg: #f1f1ee;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.42);
+  --scrollbar-thumb: rgba(241, 241, 238, 0.16);
+  --scrollbar-thumb-hover: rgba(241, 241, 238, 0.28);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --plane-0: #f1eee6;
-  --plane-1: #f7f5ef;
-  --plane-2: #f7f5ef;
-  --plane-3: #fbfaf6;
-  --deep: #141413;
-  --fg: #16161a;
-  --fg-2: rgba(22, 22, 26, 0.86);
-  --fg-3: rgba(22, 22, 26, 0.64);
-  --fg-4: rgba(22, 22, 26, 0.28);
-  --hover: rgba(22, 22, 26, 0.045);
-  --active: rgba(22, 22, 26, 0.08);
-  --line: rgba(22, 22, 26, 0.1);
-  --line-strong: rgba(22, 22, 26, 0.22);
-  --field: rgba(22, 22, 26, 0.5);
-  --primary: #16161a;
-  --primary-fg: #f7f5ef;
-  --primary-hover: #2a2a2f;
-  --accent: #2a63cc;
-  --accent-hover: #1f4fa8;
+  --plane-0: #f7f7f6;
+  --plane-1: #ffffff;
+  --plane-2: #ffffff;
+  --plane-3: #ffffff;
+  --deep: #171716;
+  --fg: #151514;
+  --fg-2: rgba(21, 21, 20, 0.74);
+  --fg-3: rgba(21, 21, 20, 0.62);
+  --fg-4: rgba(21, 21, 20, 0.32);
+  --hover: rgba(21, 21, 20, 0.035);
+  --active: rgba(21, 21, 20, 0.07);
+  --line: rgba(21, 21, 20, 0.085);
+  --line-strong: rgba(21, 21, 20, 0.14);
+  --field: rgba(21, 21, 20, 0.2);
+  --primary: #151514;
+  --primary-fg: #ffffff;
+  --primary-hover: #33332f;
+  --accent: #cf3d0e;
+  --accent-hover: #b3340b;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(42, 99, 204, 0.09);
-  --accent-ring: rgba(42, 99, 204, 0.81);
-  --selection: rgba(42, 99, 204, 0.25);
-  --scrim: rgba(22, 22, 26, 0.4);
-  --danger: #bc2e23;
+  --accent-soft: rgba(207, 61, 14, 0.08);
+  --accent-ring: rgba(207, 61, 14, 0.78);
+  --link: #2158b8;
+  --selection: rgba(207, 61, 14, 0.18);
+  --scrim: rgba(21, 21, 20, 0.28);
+  --danger: #b51f45;
   --ok: #1a7048;
   --warn: #8a5e12;
-  --avatar-l: 0.62;
-  --avatar-c: 0.05;
-  --avatar-fg: #f7f5ef;
-  --scrollbar-thumb: rgba(22, 22, 26, 0.16);
-  --scrollbar-thumb-hover: rgba(22, 22, 26, 0.3);
+  --avatar-l: 0.905;
+  --avatar-c: 0.035;
+  --avatar-fg: #33332f;
+  --shadow: 0 1px 2px rgba(21, 21, 20, 0.06), 0 12px 32px rgba(21, 21, 20, 0.12);
+  --scrollbar-thumb: rgba(21, 21, 20, 0.16);
+  --scrollbar-thumb-hover: rgba(21, 21, 20, 0.3);
 }
 
 :root {
   /* Type families */
-  /* Ink (what a person reads) is Newsreader; Instrument (what a person scans) is Geist, with Geist Mono for every
-     number, date, label and key. */
+  /* One face for everything. Mono is only for things copied or compared character by character: one-time codes,
+     pairing codes, raw source, commands and hostnames. */
   --font-ui: "Geist Variable", "Geist", ui-sans-serif, sans-serif;
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
-  --font-serif: "Newsreader Variable", "Newsreader", Georgia, serif;
-  --font-prose: var(--font-serif);
-  --font-display: var(--font-serif);
 
   /* Type scale (size / line) */
   --text-body: 13.5px;
   --lh-body: 20px;
-  --text-title: 15px;
-  --lh-title: 22px;
-  --text-subject: 24px;
-  --lh-subject: 30px;
-  --text-compose: 24px;
+  --text-title: 20px;
+  --lh-title: 28px;
+  --text-subject: 26px;
+  --lh-subject: 32px;
+  --text-compose: 22px;
   --lh-compose: 30px;
-  --text-headline-sm: 18px;
+  --text-headline-sm: 17px;
   --lh-headline-sm: 24px;
   --text-data: 12px;
   --lh-data: 16px;
   --text-label: 12px;
   --lh-label: 16px;
-  --text-prose: 17px;
-  --lh-prose: 26px;
-  --text-display: 40px;
-  --lh-display: 44px;
-  --text-setting: 14.5px;
+  --text-prose: 15px;
+  --lh-prose: 24px;
+  --text-display: 32px;
+  --lh-display: 40px;
+  --text-setting: 13.5px;
   /* Plain-text mail bodies and the compose editor, matching HTML mail. */
   --text-message: 14.5px;
   --lh-message: 22px;
@@ -119,15 +120,15 @@
 
   /* Radius */
   --r-0: 0;
-  --r-control: 4px;
-  /* Message cards, the draft card, the reply dock, panels and wells. Nothing is rounder (pills excepted). */
-  --r-card: 6px;
+  --r-control: 7px;
+  /* Menus, popovers, dialogs, the reply dock and wells. Nothing is rounder (pills excepted). */
+  --r-card: 12px;
   --r-round: 999px;
 
   /* Control heights */
   --h-control: 32px;
   --h-icon: 28px;
-  --h-menu-item: 28px;
+  --h-menu-item: 30px;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -140,7 +141,7 @@
   --focus-offset: 2px;
 
   /* Layout */
-  --titlebar-h: 38px;
+  --titlebar-h: 52px;
   --z-menu: 1000;
   --z-dialog: 900;
   --z-toast: 1100;
@@ -150,38 +151,40 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
-    --plane-0: #f1eee6;
-    --plane-1: #f7f5ef;
-    --plane-2: #f7f5ef;
-    --plane-3: #fbfaf6;
-    --deep: #141413;
-    --fg: #16161a;
-    --fg-2: rgba(22, 22, 26, 0.86);
-    --fg-3: rgba(22, 22, 26, 0.64);
-    --fg-4: rgba(22, 22, 26, 0.28);
-    --hover: rgba(22, 22, 26, 0.045);
-    --active: rgba(22, 22, 26, 0.08);
-    --line: rgba(22, 22, 26, 0.1);
-    --line-strong: rgba(22, 22, 26, 0.22);
-    --field: rgba(22, 22, 26, 0.5);
-    --primary: #16161a;
-    --primary-fg: #f7f5ef;
-    --primary-hover: #2a2a2f;
-    --accent: #2a63cc;
-    --accent-hover: #1f4fa8;
+    --plane-0: #f7f7f6;
+    --plane-1: #ffffff;
+    --plane-2: #ffffff;
+    --plane-3: #ffffff;
+    --deep: #171716;
+    --fg: #151514;
+    --fg-2: rgba(21, 21, 20, 0.74);
+    --fg-3: rgba(21, 21, 20, 0.62);
+    --fg-4: rgba(21, 21, 20, 0.32);
+    --hover: rgba(21, 21, 20, 0.035);
+    --active: rgba(21, 21, 20, 0.07);
+    --line: rgba(21, 21, 20, 0.085);
+    --line-strong: rgba(21, 21, 20, 0.14);
+    --field: rgba(21, 21, 20, 0.2);
+    --primary: #151514;
+    --primary-fg: #ffffff;
+    --primary-hover: #33332f;
+    --accent: #cf3d0e;
+    --accent-hover: #b3340b;
     --accent-fg: #ffffff;
-    --accent-soft: rgba(42, 99, 204, 0.09);
-    --accent-ring: rgba(42, 99, 204, 0.81);
-    --selection: rgba(42, 99, 204, 0.25);
-    --scrim: rgba(22, 22, 26, 0.4);
-    --danger: #bc2e23;
+    --accent-soft: rgba(207, 61, 14, 0.08);
+    --accent-ring: rgba(207, 61, 14, 0.78);
+    --link: #2158b8;
+    --selection: rgba(207, 61, 14, 0.18);
+    --scrim: rgba(21, 21, 20, 0.28);
+    --danger: #b51f45;
     --ok: #1a7048;
     --warn: #8a5e12;
-    --avatar-l: 0.62;
-    --avatar-c: 0.05;
-    --avatar-fg: #f7f5ef;
-    --scrollbar-thumb: rgba(22, 22, 26, 0.16);
-    --scrollbar-thumb-hover: rgba(22, 22, 26, 0.3);
+    --avatar-l: 0.905;
+    --avatar-c: 0.035;
+    --avatar-fg: #33332f;
+    --shadow: 0 1px 2px rgba(21, 21, 20, 0.06), 0 12px 32px rgba(21, 21, 20, 0.12);
+    --scrollbar-thumb: rgba(21, 21, 20, 0.16);
+    --scrollbar-thumb-hover: rgba(21, 21, 20, 0.3);
   }
 }
 
@@ -189,17 +192,19 @@
 @media (prefers-contrast: more) {
   :root,
   [data-theme="dark"] {
-    --fg-2: rgba(242, 240, 234, 0.92);
-    --hover: rgba(242, 240, 234, 0.07);
-    --active: rgba(242, 240, 234, 0.12);
-    --line-strong: rgba(242, 240, 234, 0.42);
+    --fg-2: rgba(241, 241, 238, 0.92);
+    --hover: rgba(241, 241, 238, 0.07);
+    --active: rgba(241, 241, 238, 0.12);
+    --line-strong: rgba(241, 241, 238, 0.42);
+    --field: rgba(241, 241, 238, 0.42);
   }
 
   [data-theme="light"] {
-    --fg-2: rgba(22, 22, 26, 0.92);
-    --hover: rgba(22, 22, 26, 0.06);
-    --active: rgba(22, 22, 26, 0.1);
-    --line-strong: rgba(22, 22, 26, 0.5);
+    --fg-2: rgba(21, 21, 20, 0.92);
+    --hover: rgba(21, 21, 20, 0.06);
+    --active: rgba(21, 21, 20, 0.1);
+    --line-strong: rgba(21, 21, 20, 0.5);
+    --field: rgba(21, 21, 20, 0.5);
   }
 
   /* Hover and selection tints are too faint to rely on here, so they also get a 1px outline. */
@@ -214,10 +219,11 @@
 
 @media (prefers-contrast: more) and (prefers-color-scheme: light) {
   :root:not([data-theme]) {
-    --fg-2: rgba(22, 22, 26, 0.92);
-    --hover: rgba(22, 22, 26, 0.06);
-    --active: rgba(22, 22, 26, 0.1);
-    --line-strong: rgba(22, 22, 26, 0.5);
+    --fg-2: rgba(21, 21, 20, 0.92);
+    --hover: rgba(21, 21, 20, 0.06);
+    --active: rgba(21, 21, 20, 0.1);
+    --line-strong: rgba(21, 21, 20, 0.5);
+    --field: rgba(21, 21, 20, 0.5);
   }
 }
 
@@ -229,17 +235,17 @@
   }
 }
 
-/* Type role classes */
+/* Type role classes. Weight and grey carry the hierarchy; size changes only for headings. */
 .t-body { font: 400 var(--text-body) / var(--lh-body) var(--font-ui); }
 .t-strong { font: 600 var(--text-body) / var(--lh-body) var(--font-ui); }
-.t-title { font: 600 var(--text-title) / var(--lh-title) var(--font-ui); }
-.t-subject { font: 400 var(--text-subject) / var(--lh-subject) var(--font-serif); letter-spacing: -0.005em; text-wrap: balance; }
-.t-compose { font: 400 var(--text-compose) / var(--lh-compose) var(--font-serif); }
-.t-headline-sm { font: 400 var(--text-headline-sm) / var(--lh-headline-sm) var(--font-serif); }
-/* Numbers, dates, counts, sizes, IDs: always mono and tabular. */
-.t-data { font: 400 var(--text-data) / var(--lh-data) var(--font-mono); font-variant-numeric: tabular-nums; }
-/* Labels are mono in sentence case. Never uppercase, never tracked. */
-.t-label { font: 400 var(--text-label) / var(--lh-label) var(--font-mono); color: var(--fg-3); }
+.t-title { font: 600 var(--text-title) / var(--lh-title) var(--font-ui); letter-spacing: -0.015em; }
+.t-subject { font: 600 var(--text-subject) / var(--lh-subject) var(--font-ui); letter-spacing: -0.02em; text-wrap: balance; }
+.t-compose { font: 600 var(--text-compose) / var(--lh-compose) var(--font-ui); letter-spacing: -0.015em; }
+.t-headline-sm { font: 600 var(--text-headline-sm) / var(--lh-headline-sm) var(--font-ui); letter-spacing: -0.01em; }
+/* Numbers, dates, counts and sizes: tabular, so columns line up. */
+.t-data { font: 400 var(--text-data) / var(--lh-data) var(--font-ui); font-variant-numeric: tabular-nums; }
+/* Sentence case. Never uppercase, never tracked. */
+.t-label { font: 500 var(--text-label) / var(--lh-label) var(--font-ui); font-variant-numeric: tabular-nums; color: var(--fg-3); }
 .t-message { font: 400 var(--text-message) / var(--lh-message) var(--font-ui); }
-.t-prose { font: 400 var(--text-prose) / var(--lh-prose) var(--font-prose); max-width: 65ch; }
-.t-display { font: 400 var(--text-display) / var(--lh-display) var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+.t-prose { font: 400 var(--text-prose) / var(--lh-prose) var(--font-ui); max-width: 68ch; }
+.t-display { font: 600 var(--text-display) / var(--lh-display) var(--font-ui); letter-spacing: -0.025em; text-wrap: balance; }

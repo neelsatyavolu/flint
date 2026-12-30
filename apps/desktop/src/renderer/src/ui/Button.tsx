@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import clsx from "clsx";
 import styles from "./Button.module.css";
 
-/** accent: the one key action (accent fill). primary: ink button. secondary: older name for primary. ghost: most buttons. */
+/** accent: Send, and nothing else. primary: ink button, the main action of a page or dialog. secondary: older name for primary. ghost: most buttons. */
 export type ButtonVariant = "accent" | "primary" | "secondary" | "ghost" | "danger" | "icon";
 export type ButtonSize = "md" | "sm";
 

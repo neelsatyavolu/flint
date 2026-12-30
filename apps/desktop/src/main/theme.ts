@@ -1,7 +1,7 @@
-/** DESIGN.md --plane-1 for each theme; the window shows it before the renderer paints. */
-export const PLANE_1_DARK = "#161615";
-export const PLANE_1_LIGHT = "#F6F4EE";
+/** DESIGN.md --plane-2 for each theme; the window shows it before the renderer paints. */
+export const PAGE_DARK = "#171716";
+export const PAGE_LIGHT = "#ffffff";
 
 export function planeBackground(dark: boolean): string {
-  return dark ? PLANE_1_DARK : PLANE_1_LIGHT;
+  return dark ? PAGE_DARK : PAGE_LIGHT;
 }

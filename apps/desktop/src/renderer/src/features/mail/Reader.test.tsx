@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Draft, MessageView } from "@flint/core";
 import { MessageItem, hasSingleRecipient } from "./MessageItem";
-import { Reader, focusIsBusy, inboxThreadIdsFrom } from "./Reader";
+import { Reader, ReplyBar, foldedCount, replyRecipients, focusIsBusy, inboxThreadIdsFrom } from "./Reader";
 import { navStore } from "../../state/nav";
 import { DraftCard, draftPreviewText } from "./DraftCard";
 import { FrameGateContext } from "./frameGate";
@@ -29,6 +29,50 @@ const props = { expanded: true, selfAddresses: ["alex@me.dev"], onToggle: vi.fn(
 
 beforeEach(() => useInlineReply.getState().close());
 
+describe("ReplyBar", () => {
+  it("replies to the sender, and offers Reply all when others are on the message", () => {
+    wrap(<ReplyBar message={msg()} selfAddresses={["alex@me.dev"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reply to Carla Mendes" }));
+    expect(useInlineReply.getState().request).toMatchObject({ threadId: 3, messageId: 7, mode: "reply" });
+    fireEvent.click(screen.getByRole("button", { name: "Reply all" }));
+    expect(useInlineReply.getState().request?.mode).toBe("replyAll");
+    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    expect(useInlineReply.getState().request?.mode).toBe("forward");
+  });
+  it("leaves out Reply all when it would do the same as Reply", () => {
+    const m = msg({ to: [addr("Alex", "alex@me.dev")], cc: [] });
+    expect(hasSingleRecipient(m, ["alex@me.dev"])).toBe(true);
+    wrap(<ReplyBar message={m} selfAddresses={["alex@me.dev"]} />);
+    expect(screen.queryByRole("button", { name: "Reply all" })).toBeNull();
+  });
+});
+
+describe("replyRecipients", () => {
+  const me = ["alex@me.dev"];
+  it("names who the reply really goes to: Reply-To before From", () => {
+    const m = msg({ replyTo: [addr("Support", "support@x.com")] });
+    expect(replyRecipients(m, me).map((a) => a.address)).toEqual(["support@x.com"]);
+    wrap(<ReplyBar message={m} selfAddresses={me} />);
+    expect(screen.getByRole("button", { name: "Reply to Support" })).toBeTruthy();
+  });
+  it("counts everyone a sent message went to, without you", () => {
+    const m = msg({ isFromMe: true, to: [addr("Alex", "alex@me.dev"), addr("Ann", "ann@x.com"), addr("Bo", "bo@x.com")] });
+    wrap(<ReplyBar message={m} selfAddresses={me} />);
+    expect(screen.getByRole("button", { name: "Reply to Ann and 1 more" })).toBeTruthy();
+  });
+});
+
+describe("foldedCount", () => {
+  const thread = [1, 2, 3, 4].map((id) => msg({ id }));
+  it("folds the older messages that open collapsed", () => expect(foldedCount(thread, new Set([4]))).toBe(3));
+  it("keeps one or two as rows", () => expect(foldedCount(thread.slice(1), new Set([4]))).toBe(0));
+  it("stops at the visit's fold end, and lets out a message that turns unread above it", () => {
+    expect(foldedCount(thread, new Set(), 4)).toBe(3);
+    expect(foldedCount(thread.map((m) => (m.id === 2 ? { ...m, seen: false } : m)), new Set([4]), 4)).toBe(0);
+  });
+  it("never folds an unread message", () => expect(foldedCount([msg({ id: 1 }), msg({ id: 2, seen: false }), ...thread.slice(2)], new Set([4]))).toBe(0));
+});
+
 describe("MessageItem card", () => {
   it("shows 'to Name +N' and lists everyone in the popover", () => {
     wrap(<MessageItem message={msg()} {...props} />);
@@ -38,20 +82,11 @@ describe("MessageItem card", () => {
     expect(screen.getByText("tomas@x.com".replace("tomas", "t"))).toBeTruthy();
     expect(screen.getByText("carla@school.org")).toBeTruthy();
   });
-  it("always shows Reply all and Forward, and they open the inline reply", () => {
+  it("answers any message from its own menu", () => {
     wrap(<MessageItem message={msg()} {...props} />);
-    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Reply all/ }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Reply all/ }));
     expect(useInlineReply.getState().request).toMatchObject({ threadId: 3, messageId: 7, mode: "replyAll" });
-    fireEvent.click(screen.getByRole("button", { name: /Forward/ }));
-    expect(useInlineReply.getState().request?.mode).toBe("forward");
-  });
-  it("adds Reply when there is a single recipient", () => {
-    const m = msg({ to: [addr("Alex", "alex@me.dev")], cc: [] });
-    expect(hasSingleRecipient(m, ["alex@me.dev"])).toBe(true);
-    wrap(<MessageItem message={m} {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
-    expect(useInlineReply.getState().request?.mode).toBe("reply");
   });
   it("offers Show original once the ... menu is opened on adapted dark mail", () => {
     document.documentElement.setAttribute("data-theme", "dark");

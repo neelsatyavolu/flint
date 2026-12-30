@@ -36,7 +36,7 @@ export function ProjectNameDialog({ project, onClose }: { project?: Project; onC
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="accent" type="submit" form={FORM_ID} disabled={!name.trim() || saving}>{project ? "Rename" : "Create"}</Button>
+          <Button variant="primary" type="submit" form={FORM_ID} disabled={!name.trim() || saving}>{project ? "Rename" : "Create"}</Button>
         </>
       }
     >

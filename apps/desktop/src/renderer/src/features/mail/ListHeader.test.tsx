@@ -56,24 +56,25 @@ describe("ListHeader filter and selection", () => {
   it("filters the inbox to unread or attachments, and only offers unread inside a bundle", async () => {
     vi.spyOn(flint, "aiStatus").mockResolvedValue(status(false));
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Has attachments/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter and select" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Has attachments/ }));
     expect(navStore.getState().listFilter).toBe("attachments");
     expect(screen.getByRole("button", { name: "Filter: Has attachments" }).getAttribute("aria-pressed")).toBe("true");
     cleanup();
     navStore.getState().openCategory("newsletters");
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    expect(await screen.findByRole("menuitem", { name: /Unread/ })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: /Has attachments/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter and select" }));
+    expect(await screen.findByRole("menuitemradio", { name: /Unread/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitemradio", { name: /Has attachments/ })).toBeNull();
   });
 
   it("offers no filter outside inbox and folder views", async () => {
     vi.spyOn(flint, "aiStatus").mockResolvedValue(status(false));
     navStore.getState().go({ view: "sent" });
     await mount();
-    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Select all" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filter and select" }));
+    expect(await screen.findByRole("menuitem", { name: /Select all/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitemradio", { name: /Unread/ })).toBeNull();
   });
 });
 
@@ -86,7 +87,7 @@ describe("ListHeader bundle triage", () => {
     const archive = vi.spyOn(flint, "archive").mockResolvedValue({ undoToken: "u1" });
     navStore.getState().openCategory("notifications");
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "More for Notifications" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter and select" }));
     await act(async () => { fireEvent.click(await screen.findByRole("menuitem", { name: "Archive all" })); });
     expect(list).toHaveBeenCalledWith({ view: "inbox", category: "notifications", accountId: undefined, limit: 200 });
     expect(archive).toHaveBeenCalledWith([1, 2, 3]);
@@ -98,7 +99,7 @@ describe("ListHeader bundle triage", () => {
     const markRead = vi.spyOn(flint, "markRead").mockResolvedValue({ undoToken: "u2" });
     navStore.getState().openCategory("newsletters");
     await mount();
-    fireEvent.click(screen.getByRole("button", { name: "More for Newsletters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter and select" }));
     await act(async () => { fireEvent.click(await screen.findByRole("menuitem", { name: "Mark all as read" })); });
     expect(markRead).not.toHaveBeenCalled();
     expect(screen.getByText(/60 unread conversations will be marked as read/)).toBeTruthy();

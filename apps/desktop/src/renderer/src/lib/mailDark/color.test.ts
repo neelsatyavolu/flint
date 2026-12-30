@@ -104,9 +104,9 @@ describe("DARK constants", () => {
   const dark = tokens.slice(0, tokens.indexOf("}"));
   const value = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(dark)?.[1]?.trim();
   it("mirror the dark tokens", () => {
-    expect(value("--plane-3")).toBe(DARK.bg);
+    expect(value("--plane-2")).toBe(DARK.bg);
     expect(value("--fg")).toBe(DARK.fg);
-    expect(value("--accent")).toBe(DARK.accent);
+    expect(value("--link")).toBe(DARK.accent);
     expect(value("--line-strong")).toBe(DARK.line);
   });
 });

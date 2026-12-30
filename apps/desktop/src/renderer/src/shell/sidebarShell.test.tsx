@@ -35,6 +35,22 @@ function mount(data: AppData, ui: React.ReactNode) {
 
 const dragData = (payload: string) => ({ types: [THREADS_MIME], getData: (t: string) => (t === THREADS_MIME ? payload : ""), dropEffect: "none" });
 
+describe("Sidebar rail", () => {
+  it("opens the whole sidebar when conversations are dragged over More, and closes it after the drop", async () => {
+    navStore.setState({ narrowExpanded: false, expanded: { ...navStore.getState().expanded, more: false } });
+    const data = await appData();
+    const rail = mount(data, <Sidebar rail />);
+    fireEvent.dragEnter(screen.getByRole("button", { name: "More" }), { dataTransfer: dragData("") });
+    expect(navStore.getState()).toMatchObject({ narrowExpanded: true, expanded: { more: true } });
+    rail.unmount();
+    const done = vi.fn();
+    mount(data, <Sidebar rail={false} onNavigated={done} />);
+    fireEvent.drop(screen.getByRole("button", { name: "Archive" }).parentElement!, { dataTransfer: dragData("[1]") });
+    expect(done).toHaveBeenCalled();
+    navStore.setState({ narrowExpanded: false, expanded: { ...navStore.getState().expanded, more: false } });
+  });
+});
+
 describe("NavItem", () => {
   it("names the count for screen readers in full and rail mode", () => {
     expect(navAriaLabel("Inbox", 3)).toBe("Inbox, 3 unread");
@@ -77,6 +93,9 @@ describe("Sidebar drop targets", () => {
   it("archives conversations dropped on Archive", async () => {
     const archive = vi.spyOn(flint, "archive").mockResolvedValue({ undoToken: "u1" });
     mount(await appData(), <Sidebar rail={false} />);
+    // Archive is under More, which opens when conversations are dragged over it.
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    fireEvent.dragEnter(screen.getByRole("button", { name: "More" }), { dataTransfer: dragData("") });
     const row = screen.getByRole("button", { name: "Archive" }).parentElement!;
     await act(async () => { fireEvent.drop(row, { dataTransfer: dragData("[11]") }); });
     expect(archive).toHaveBeenCalledWith([11]);

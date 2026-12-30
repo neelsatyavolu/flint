@@ -1,16 +1,14 @@
-.summary { position: relative; margin: var(--s-4) var(--s-6); padding: 2px 0 2px var(--s-4); border-left: 1px solid var(--accent); }
-.head { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; }
-.head button { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: default; color: var(--fg-3); border-radius: var(--r-control); }
-.head button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.head button:hover { color: var(--fg-2); }
-.note { color: var(--fg-3); }
-.text { margin-top: 4px; color: var(--fg); }
-/* The last paragraph's bottom margin would add 8px beyond the height the placeholder reserved. */
-.text > div > :last-child { margin-bottom: 0 !important; }
-.caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: text-bottom; background: var(--accent); animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-.error { margin-top: 4px; color: var(--fg-3); display: flex; align-items: center; gap: var(--s-2); }
-.lines { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+/* A quiet well above the messages: two lines, and the rest on request. */
+.summary { display: flex; align-items: flex-start; gap: 12px; margin: 0 var(--s-6) var(--s-2); padding: 12px 12px 12px 16px; border-radius: var(--r-card); background: var(--plane-0); }
+.glyph { flex: none; margin-top: 3px; color: var(--fg-3); }
+.text { flex: 1; min-width: 0; min-height: 40px; }
+.prose { max-width: none; font: 400 var(--text-body) / var(--lh-body) var(--font-ui); color: var(--fg-2); }
+.text .prose > :last-child { margin-bottom: 0 !important; }
+.clamped { height: 40px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.more { flex: none; align-self: flex-end; height: 24px; margin-bottom: -2px; padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); font: 500 var(--text-body) / 1 var(--font-ui); }
+.more:hover { background: var(--active); }
+.error { flex: 1; min-height: 40px; color: var(--fg-3); display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.lines { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; height: 40px; }
 /* A summary written while the thread is open fades in instead of popping over the placeholder. */
 .arrive { animation: arrive var(--dur-panel) var(--ease) both; }
 @keyframes arrive { from { opacity: 0; } }

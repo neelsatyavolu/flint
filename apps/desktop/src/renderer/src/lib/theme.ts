@@ -110,15 +110,15 @@ export type FrameColors = { bg: string; fg: string; link: string; line: string }
 /** Mail-frame colors from the live tokens (the iframe cannot read CSS variables itself). Falls back to the dark/light token values. */
 export function readFrameColors(theme: ResolvedTheme): FrameColors {
   const fallback: FrameColors = theme === "dark"
-    ? { bg: "#111114", fg: "#fcfdff", link: "#4c8dff", line: "rgba(255,255,255,0.14)" }
+    ? { bg: "#171716", fg: "#f1f1ee", link: "#8ab4ff", line: "rgba(255,255,255,0.14)" }
     : { bg: "#ffffff", fg: "#0a0a0c", link: "#2f6fe0", line: "rgba(0,0,0,0.12)" };
   if (typeof document === "undefined" || typeof getComputedStyle !== "function") return fallback;
   const cs = getComputedStyle(document.documentElement);
   const pick = (name: string, fb: string) => cs.getPropertyValue(name).trim() || fb;
   return {
-    bg: theme === "dark" ? pick("--plane-3", fallback.bg) : fallback.bg,
+    bg: theme === "dark" ? pick("--plane-2", fallback.bg) : fallback.bg,
     fg: pick("--fg", fallback.fg),
-    link: pick("--accent", fallback.link),
+    link: pick("--link", fallback.link),
     line: pick("--line-strong", fallback.line),
   };
 }

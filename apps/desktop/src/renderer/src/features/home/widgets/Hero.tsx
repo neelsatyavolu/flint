@@ -6,8 +6,8 @@ import { IconButton, Menu } from "../../../ui";
 import type { Scene, SceneMode } from "../scene";
 import styles from "../HomeView.module.css";
 
-/** The band at the top of Home: greeting, date and the live time, with the photo credit at its foot. */
-export function Hero({ title, now, scene }: { title: string; now: number; scene: Scene | null }): JSX.Element {
+/** The band at the top of Home: greeting, date and the live time, one line on who is waiting, with the photo credit at its foot. */
+export function Hero({ title, now, lead, scene }: { title: string; now: number; lead?: string | null; scene: Scene | null }): JSX.Element {
   return (
     <div className={styles.band}>
       <h1 className={clsx("t-display", styles.greeting)}>{title}</h1>
@@ -16,6 +16,7 @@ export function Hero({ title, now, scene }: { title: string; now: number; scene:
         <span aria-hidden> · </span>
         <time dateTime={format(now, "HH:mm")}>{format(now, "h:mm a")}</time>
       </p>
+      {lead ? <p className={clsx("t-message", styles.lead)}>{lead}</p> : null}
       {scene ? <p className={clsx("t-label", styles.credit)}>Photo: {scene.credit} · {scene.place}</p> : null}
     </div>
   );
@@ -34,7 +35,7 @@ export function SceneMenu({ mode, onMode, onNext }: { mode: SceneMode; onMode: (
         { id: "photo", label: "Photo", icon: <Image {...I} />, checked: mode === "photo", onSelect: () => onMode("photo") },
         { id: "plain", label: "Plain", icon: <ImageOff {...I} />, checked: mode === "plain", onSelect: () => onMode("plain") },
       ]}
-      trigger={<IconButton label="Home background" className={styles.sceneButton}><Image size={18} strokeWidth={1.5} /></IconButton>}
+      trigger={<IconButton label="Home background" className={styles.sceneButton}><Image size={17} strokeWidth={1.6} /></IconButton>}
     />
   );
 }

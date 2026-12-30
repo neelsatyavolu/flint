@@ -1,7 +1,5 @@
 @import "@fontsource-variable/geist/index.css";
 @import "@fontsource-variable/geist-mono/index.css";
-@import "@fontsource-variable/newsreader/opsz.css";
-@import "@fontsource-variable/newsreader/opsz-italic.css";
 @import "./tokens.css";
 
 
@@ -55,7 +53,7 @@ ul, ol {
 }
 
 a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: none;
 }
 
@@ -75,7 +73,7 @@ textarea,
 
 input,
 textarea {
-  caret-color: var(--accent);
+  caret-color: var(--fg);
 }
 
 ::selection {

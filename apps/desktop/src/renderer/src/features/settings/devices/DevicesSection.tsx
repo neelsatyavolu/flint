@@ -37,7 +37,7 @@ export function DevicesSection() {
               <div className={styles.rowTitle}>Set up iPhone</div>
               <div className={styles.rowSub}>Moves your accounts, signatures, templates, rules and blocked senders.</div>
             </div>
-            <Button variant="accent" size="sm" onClick={() => setOpen(true)}>Show code</Button>
+            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>Show code</Button>
           </div>
           <PairingDialog open={open} onClose={() => setOpen(false)} onPaired={refresh} />
           <div className={styles.group}>

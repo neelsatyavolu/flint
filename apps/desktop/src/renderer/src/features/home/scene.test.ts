@@ -104,10 +104,10 @@ describe("scene preferences", () => {
     expect(parseSceneOffset(bumpSceneOffset(yesterday, at(2026, 10, 25, 12)), at(2026, 10, 25, 12))).toBe(1);
   });
 
-  it("defaults to the photo background", () => {
-    expect(readSceneMode()).toBe("photo");
-    writeSceneMode("plain");
-    expect(localStorage.getItem(SCENE_MODE_KEY)).toBe("plain");
+  it("defaults to a plain background", () => {
     expect(readSceneMode()).toBe("plain");
+    writeSceneMode("photo");
+    expect(localStorage.getItem(SCENE_MODE_KEY)).toBe("photo");
+    expect(readSceneMode()).toBe("photo");
   });
 });

@@ -17,17 +17,19 @@
 .sm { height: var(--h-icon); padding: 0 var(--s-2); }
 .lead { display: inline-flex; margin-left: -2px; }
 
-/* The single most important action in view (Send, Connect, Add account). */
-.accent { background: var(--accent); color: var(--accent-fg); }
+/* Send. */
+.accent { border-color: transparent; background: var(--accent); color: var(--accent-fg); }
 .accent:hover { background: var(--accent-hover); }
 
-/* Ink button. Never in the same view as an accent button. `secondary` is the older name for it. */
+/* Ink button: the main action of a page or dialog that is not about sending. `secondary` is the older name for it. */
 .primary, .secondary { background: var(--primary); color: var(--primary-fg); }
 .primary:hover, .secondary:hover { background: var(--primary-hover); }
+/* A filled button that can't be pressed yet loses its fill, or its grey label would sit on ink. */
+.accent:disabled, .primary:disabled, .secondary:disabled { border-color: transparent; background: var(--active); color: var(--fg-3); }
 
-.ghost { border-color: var(--line-strong); color: var(--fg); }
-.ghost:hover { background: var(--hover); }
-.ghost:active { background: var(--active); }
+.ghost { border-color: var(--line-strong); background: var(--plane-3); color: var(--fg); }
+.ghost:hover { background: linear-gradient(var(--hover), var(--hover)), var(--plane-3); }
+.ghost:active { background: linear-gradient(var(--active), var(--active)), var(--plane-3); }
 
 .danger { border-color: var(--line-strong); color: var(--danger); }
 .danger:hover { background: var(--hover); border-color: var(--danger); }

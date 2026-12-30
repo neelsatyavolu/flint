@@ -74,7 +74,7 @@ export function OutgoingCard({ send, departed, threadId, messageId, onChanged }:
   };
 
   return (
-    <article className={clsx(styles.card, styles.draft, styles.outgoing)} aria-label="Reply being sent" aria-busy={!departed || undefined}>
+    <article className={clsx(styles.boxed, styles.draft, styles.outgoing)} aria-label="Reply being sent" aria-busy={!departed || undefined}>
       <header className={styles.draftHead}>
         <Avatar address={draft.from} accountId={draft.accountId} size={32} />
         <span className={clsx("t-body", styles.draftTo)}>

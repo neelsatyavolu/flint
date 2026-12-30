@@ -20,7 +20,7 @@
   border: 0;
   color: var(--fg);
   font: 400 var(--text-body) / var(--lh-body) var(--font-ui);
-  caret-color: var(--accent);
+  caret-color: var(--fg);
 }
 .linkInput:focus { outline: none; }
 .linkInput::placeholder { color: var(--fg-3); }

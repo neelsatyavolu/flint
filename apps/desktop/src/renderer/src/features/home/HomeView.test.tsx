@@ -7,7 +7,7 @@ import { createMockApi } from "../../mock";
 import { AppContext, type AppData } from "../../state/AppContext";
 import { navStore } from "../../state/nav";
 import { ToastProvider } from "../../ui";
-import { HomeView } from "./HomeView";
+import { HomeView, waitingLine } from "./HomeView";
 
 const EMPTY_HOME: HomeData = { greetingName: "Alex", unreadPeople: [], pinned: [], awaitingReply: [], recentReceipts: [], snoozedToday: 0, scheduledCount: 0 };
 const EMPTY_PAGE: ThreadPage = { items: [], bundles: [], nextCursor: null };
@@ -57,10 +57,15 @@ describe("HomeView", () => {
     expect(await screen.findByText("Getting your mail…")).toBeTruthy();
   });
 
-  it("opens a view from the glance row", async () => {
+  it("says who is waiting, and starts a search from the header", async () => {
+    expect(waitingLine([])).toBeNull();
+    expect(waitingLine(["Rodney Okafor"])).toBe("Rodney is waiting on you.");
+    expect(waitingLine(["Rodney Okafor", "Tomas L", "Rodney Okafor"])).toBe("Rodney and Tomas are waiting on you.");
+    expect(waitingLine(["Rodney", "Tomas", "Elena", "Hiro"])).toBe("Rodney, Tomas and 2 more are waiting on you.");
     await mount();
-    fireEvent.click(await screen.findByRole("button", { name: /^Drafts\s*\d+$/ }));
-    expect(navStore.getState().view).toBe("drafts");
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(navStore.getState()).toMatchObject({ view: "inbox", searchOpen: true });
+    navStore.getState().closeSearch();
   });
 
   it("says nothing needs you only when no block has anything", async () => {

@@ -1,6 +1,6 @@
 import { useState, type JSX } from "react";
 import { Button } from "../../ui/Button";
-import { AskLauncher } from "../ai/AskLauncher";
+import { AskHost } from "../ai/AskHost";
 import { QuickReplies } from "../ai/QuickReplies";
 import { ThreadSummary } from "../ai/ThreadSummary";
 import { ComposerHost } from "./ComposerHost";
@@ -49,7 +49,7 @@ export function Harness(): JSX.Element {
         ) : null}
       </main>
       <ComposerHost />
-      <AskLauncher />
+      <AskHost />
     </div>
   );
 }

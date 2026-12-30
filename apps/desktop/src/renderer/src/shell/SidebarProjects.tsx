@@ -7,7 +7,7 @@ import { NavItem } from "./NavItem";
 import { DeleteProjectDialog, ProjectNameDialog } from "./ProjectDialogs";
 import { Section } from "./SidebarSection";
 
-const ICON = { size: 16, strokeWidth: 1.5 } as const;
+const ICON = { size: 17, strokeWidth: 1.6 } as const;
 type Open = { kind: "new" } | { kind: "rename" | "delete"; project: Project } | null;
 
 type Props = {
@@ -18,7 +18,7 @@ type Props = {
   onDropThreads: (project: Project, ids: number[]) => void;
 };
 
-/** The Projects section: one row per project (a drop target), + to add one, right-click to rename or delete. */
+/** The Projects section: one row per project (a drop target), the + in its heading adds one, right-click to rename or delete. */
 export function SidebarProjects({ projects, rail, isActive, go, onDropThreads }: Props) {
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
@@ -42,8 +42,8 @@ export function SidebarProjects({ projects, rail, isActive, go, onDropThreads }:
   return (
     <>
       {rail ? rows : (
-        <Section title="Projects" action={<IconButton label="New project" size={24} onClick={create}><Plus size={14} strokeWidth={1.5} /></IconButton>}>
-          {rows.length > 0 ? rows : <NavItem icon={<Plus {...ICON} />} label="Add a project" onClick={create} />}
+        <Section title="Projects" action={<IconButton label="New project" size={24} onClick={create}><Plus size={14} strokeWidth={1.75} /></IconButton>}>
+          {rows}
         </Section>
       )}
       {open?.kind === "new" ? <ProjectNameDialog onClose={close} /> : null}

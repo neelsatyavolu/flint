@@ -1,9 +1,5 @@
-/* Calendar invitation card (reader). Flat, hairline, one accent (DESIGN.md). State is the 1px left rule. */
-.card { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 16px; border: 1px solid var(--line-strong); border-left-color: var(--accent); border-radius: var(--r-card); background: var(--plane-2); }
-.updated { border-left-color: var(--warn); }
-.cancelled { border-left-color: var(--danger); }
-.past, .superseded, .counter { border-left-color: var(--line-strong); }
-.reply { border-left-color: var(--ok); }
+/* Calendar invitation card (reader). A flat well (DESIGN.md). State is said in the top line, in its state colour. */
+.card { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 20px; border-radius: var(--r-card); background: var(--plane-0); }
 .replyLine { margin: 0; }
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .dim { color: var(--fg-3); }
@@ -16,7 +12,7 @@
 .changes { margin: 0; padding: 0 0 0 12px; list-style: none; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid var(--warn); }
 .meta { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .meta > div { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: baseline; gap: 8px; }
-.meta dt { color: var(--fg-3); font: 400 var(--text-label) / var(--lh-label) var(--font-mono); display: flex; align-items: center; }
+.meta dt { color: var(--fg-3); font: 400 var(--text-label) / var(--lh-label) var(--font-ui); display: flex; align-items: center; }
 .meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .sub { display: block; }
 .nowrap { white-space: nowrap; }
@@ -25,7 +21,7 @@
 .clash { color: var(--warn); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--accent); text-align: left; cursor: pointer; font: inherit; }
+.link { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--fg); font-weight: 500; text-align: left; font: inherit; }
 .link:hover { text-decoration: underline; }
 .link:disabled { color: var(--fg-4); cursor: default; text-decoration: none; }
 .link:focus-visible, .answer:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
@@ -46,8 +42,7 @@
 .rsvp { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .rsvpRow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .answers { display: inline-flex; gap: 8px; }
-.chosen { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.chosen:hover { background: var(--accent-soft); }
+.chosen, .chosen:hover { background: var(--primary); border-color: transparent; color: var(--primary-fg); }
 .chosen:disabled { opacity: 1; }
 .note { width: 100%; resize: vertical; }
 .connect { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }

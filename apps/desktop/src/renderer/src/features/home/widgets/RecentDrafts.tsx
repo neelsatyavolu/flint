@@ -26,7 +26,7 @@ export function RecentDrafts({ all, now }: { all: readonly Draft[]; now: number 
         return (
           <li key={d.id}>
             <button type="button" className={styles.row} onClick={() => openComposer({ draftId: d.id })}>
-              {lead ? <Avatar address={lead.address} name={lead.name} size={24} /> : <span className={styles.noAvatar} aria-hidden />}
+              {lead ? <Avatar address={lead.address} name={lead.name} size={32} /> : <span className={styles.noAvatar} aria-hidden />}
               <span className={clsx(styles.who, !to && styles.none)}>{to ? `to ${to}` : "No recipients"}</span>
               <span className={styles.subject}>{d.subject || "(no subject)"}</span>
               <span className={clsx("t-data", styles.ago)}>{formatAgo(d.updatedAt, now)}</span>

@@ -34,6 +34,14 @@ describe("ReaderToolbar", () => {
     expect(run).toHaveBeenLastCalledWith({ type: "spam", spam: false }, [9]);
   });
 
+  it("keeps the way back in the full layout while a thread loads or fails", () => {
+    navStore.setState({ view: "inbox", openId: 9 });
+    const full = { ...app, settings: { ...app.settings, appearance: { ...app.settings.appearance, layout: "full" as const } } };
+    render(<ToastProvider><AppContext.Provider value={full}><ReaderToolbar thread={undefined} /></AppContext.Provider></ToastProvider>);
+    fireEvent.click(screen.getByRole("button", { name: /Back to list/ }));
+    expect(navStore.getState().openId).toBeNull();
+  });
+
   it("keeps Archive and Mark as spam in the inbox", () => {
     navStore.setState({ view: "inbox" });
     show();

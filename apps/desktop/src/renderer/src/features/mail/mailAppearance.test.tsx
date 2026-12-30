@@ -33,7 +33,7 @@ describe("useMailAppearance", () => {
     expect(result.current.canToggle).toBe(true);
     expect(result.current.showingOriginal).toBe(false);
     expect(result.current.html).not.toBe(GMAIL_REPLY);
-    expect(result.current.html).toContain("#4c8dff");
+    expect(result.current.html).toContain("#8ab4ff");
   });
 
   it("toggleOriginal shows the original on a light sheet and back", () => {

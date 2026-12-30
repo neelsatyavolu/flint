@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
-import { AskLauncher } from "../features/ai/AskLauncher";
+import { AskHost } from "../features/ai/AskHost";
 import { AgentActivityView } from "../features/agents/AgentActivityView";
 import { HomeView } from "../features/home/HomeView";
 import { MailView } from "../features/mail/MailView";
@@ -35,7 +35,7 @@ function warmChunks(): void {
 
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 320;
-export const SIDEBAR_DEFAULT = 232;
+export const SIDEBAR_DEFAULT = 248;
 export const RAIL_WIDTH = 56;
 const TRAFFIC_LIGHTS_CLEAR = 78;
 const RAIL_LIGHTS_CLEAR = 22;
@@ -74,12 +74,8 @@ function ViewAnnouncer() {
   return <div className="sr-only" aria-live="polite">{said}</div>;
 }
 
-/** "Ask anything" belongs on mail and Home. Settings, Read receipts, Agent activity and Scheduled have their own content to read. */
-const NO_ASK_VIEWS = new Set(["receipts", "agent_activity", "scheduled"]);
-
 export function AppShell() {
   const { narrow } = useAppCore();
-  const view = useNav((s) => s.view);
   const collapsed = useNav((s) => s.sidebarCollapsed);
   const narrowExpanded = useNav((s) => s.narrowExpanded);
   const settingsOpen = useNav((s) => s.settingsOpen);
@@ -139,8 +135,7 @@ export function AppShell() {
       </div>
       <ViewAnnouncer />
       <Suspense fallback={null}><ComposerHost /></Suspense>
-      {/* Kept mounted (display: none) so an open conversation survives a trip through Settings. */}
-      <div hidden={settingsOpen || NO_ASK_VIEWS.has(view)}><AskLauncher /></div>
+      <AskHost />
       <Overlays cmds={cmds} />
     </div>
   );

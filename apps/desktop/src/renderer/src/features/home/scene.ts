@@ -65,8 +65,9 @@ export type SceneMode = "photo" | "plain";
 export const SCENE_MODE_KEY = "flint.homeScene";
 export const SCENE_OFFSET_KEY = "flint.homeSceneOffset";
 
+/** Plain unless a photo was chosen on this device. */
 export function readSceneMode(): SceneMode {
-  return readStored(SCENE_MODE_KEY) === "plain" ? "plain" : "photo";
+  return readStored(SCENE_MODE_KEY) === "photo" ? "photo" : "plain";
 }
 
 export function writeSceneMode(mode: SceneMode): void {

@@ -33,7 +33,7 @@ type Props = {
   onSend: () => void;
 };
 
-/** Bottom toolbar of the docked reply: tools at the left, From and Send at the right. */
+/** Bottom toolbar of the composer and the docked reply: tools at the left, From and Send at the right. */
 export function ReplyToolbar(p: Props): JSX.Element {
   const moreItems = moreMenuItems({ fields: p.fields, signatures: p.signatures, onSignature: p.onSignature, onDiscard: p.onDiscard });
   return (
@@ -54,12 +54,12 @@ export function ReplyToolbar(p: Props): JSX.Element {
           onSendLaterOpenChange={p.onSendLaterOpenChange}
           onToggleTrack={p.onToggleTrack}
         />
-        <Menu items={moreItems} placement="top-start" trigger={<IconButton label="More"><MoreHorizontal size={18} strokeWidth={1.5} /></IconButton>} />
+        <Menu items={moreItems} placement="top-start" trigger={<IconButton label="More"><MoreHorizontal size={17} strokeWidth={1.6} /></IconButton>} />
         <span className={`t-data ${styles.saved}`} role="status" aria-live="polite">{SAVE_LABEL[p.saveState]}</span>
       </div>
       <div className={styles.send}>
         <FromSelector value={p.fields.from} options={p.fromOptions} accountId={p.fields.accountId} onChange={p.onFrom} />
-        <Button variant="accent" size="sm" icon={<SendHorizontal size={16} strokeWidth={1.5} />} disabled={p.sending} onClick={p.onSend}>Send</Button>
+        <Button variant="accent" icon={<SendHorizontal size={16} strokeWidth={1.5} />} disabled={p.sending} onClick={p.onSend}>Send</Button>
       </div>
     </div>
   );

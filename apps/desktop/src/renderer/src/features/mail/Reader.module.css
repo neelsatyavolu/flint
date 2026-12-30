@@ -1,41 +1,62 @@
 .reader { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
-.toolbar { display: flex; align-items: center; gap: 8px; flex: none; height: var(--titlebar-h); padding: 0 12px; border-bottom: 1px solid var(--line); }
+.toolbar { display: flex; align-items: center; gap: 8px; flex: none; height: var(--titlebar-h); padding: 0 12px 0 16px; container: toolbar / inline-size; }
 .full .toolbar { padding-left: max(12px, var(--lights-inset, 0px)); }
 .cluster { display: flex; align-items: center; gap: 2px; }
+.tool { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-2); font: 500 var(--text-body) / 1 var(--font-ui); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.tool:hover { background: var(--hover); color: var(--fg); }
+.tool:active { background: var(--active); }
+@container toolbar (max-width: 560px) { .tool { width: 30px; padding: 0; justify-content: center; } .toolText { display: none; } }
 .grow { flex: 1; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; }
-.stage { min-width: 0; }
+/* One centred column. HTML mail is mostly 600px wide, so it fits beside the avatar indent. */
+.stage { min-width: 0; max-width: 808px; margin: 0 auto; }
 /* The next thread is laid out here, out of sight, until its mail frames have their height; the one before it stays on screen meanwhile. */
-.staged { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; pointer-events: none; }
+.staged { position: absolute; top: 0; left: 0; right: 0; margin: 0 auto; visibility: hidden; pointer-events: none; }
 /* Only if loading takes a moment does the old thread dim, so quick opens never flicker. */
 .stale { animation: stale 140ms var(--ease, ease) 350ms both; }
 @keyframes stale { to { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .stale { animation: none; } }
-.skelCard { padding: 16px 20px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--plane-3); }
+.skelCard { padding: 20px 0; }
 .skelHead { display: flex; align-items: center; gap: 12px; }
 .skelLines { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-/* Header and summary share the 16px gutter of the message cards below them. */
-.threadHead { padding: 24px 16px 16px; }
+.threadHead { padding: 28px 32px 16px; }
 .subject { overflow-wrap: anywhere; }
 /* Keyboard opens move focus here as a reading start point; it is not a control, so it shows no ring. */
 .subject:focus { outline: none; }
-.summarySlot > section, .summarySlot > div { margin-inline: 16px; }
-.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.categoryChip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--r-control); background: var(--active); color: var(--fg-2); font: 400 var(--text-label) / 1 var(--font-mono); cursor: default; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.summarySlot > section, .summarySlot > div { margin-inline: 32px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.categoryChip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--r-control); background: var(--active); color: var(--fg-2); font: 400 var(--text-label) / 1 var(--font-ui); cursor: default; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .categoryChip:hover { background: var(--hover); color: var(--fg); }
 .categoryChip:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .acctDot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .acctBadge { max-width: 240px; }
 .acctText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.messages { display: flex; flex-direction: column; gap: 12px; padding: 0 16px; }
-.drafts { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 0; }
+.messages { display: flex; flex-direction: column; padding: 8px 32px 0; }
+.messages > * + * { border-top: 1px solid var(--line); }
+/* Older read messages, folded into one line until asked for. */
+.earlier { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0; border: 0; background: transparent; color: var(--fg-3); text-align: left; font: 500 var(--text-body) / 1 var(--font-ui); }
+.earlier:hover { color: var(--fg); }
+.faces { display: inline-flex; flex: none; }
+.faces > * { box-shadow: 0 0 0 2px var(--plane-2); }
+.faces > * + * { margin-left: -8px; }
+.drafts { display: flex; flex-direction: column; gap: 12px; padding: 12px 32px 0; }
 /* The inline reply is the last thing in the thread. Opening it scrolls it to the bottom of the reader. */
-.dock { padding: 12px 16px 16px; max-height: 72vh; overflow-y: auto; outline: none; }
-.foot { display: flex; flex-direction: column; gap: 12px; min-height: 40px; padding: 12px 16px 0; }
-/* Room for the floating "Ask anything" field (16px gap + 40px field + 16px), so it never covers the end of a message or the inline reply. */
+.dock { padding: 12px 32px 24px; max-height: 72vh; overflow-y: auto; outline: none; }
+.foot { display: flex; flex-direction: column; gap: 12px; min-height: 40px; padding: 16px 32px 0; }
+/* The way to answer, always the last thing in the thread. */
+.replyBar { display: flex; align-items: center; gap: 4px; margin: 16px 32px 0; padding-right: 8px; border: 1px solid var(--line-strong); border-radius: var(--r-card); transition: border-color var(--dur-fast) var(--ease); }
+.replyBar:hover { border-color: var(--fg-4); }
+.replyMain { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 0; border-radius: var(--r-card); background: transparent; color: var(--fg-3); text-align: left; font: 400 var(--text-message) / 1 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
 .dockLoading { min-height: var(--reply-dock-h, 300px); }
-/* Empty and error states: one Newsreader line in --fg-2, at most one ghost action (DESIGN.md, Reader). */
+/* Empty and error states: one line, at most one ghost action (DESIGN.md, Reader). */
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; min-height: 160px; padding: 24px; text-align: center; }
 .emptyTitle { margin: 0; color: var(--fg-2); }
 .emptyDesc { margin: 0; color: var(--fg-3); max-width: 36ch; }
-.askClearance { flex: none; height: var(--ask-clearance, 72px); }
+.endSpace { flex: none; height: calc(var(--bottom-clearance, 16px) + 24px); }
+/* A narrow reader gives the gutters back to the mail. */
+.scroll { container: reader / inline-size; }
+@container reader (max-width: 560px) {
+  .threadHead { padding: 20px 20px 12px; }
+  .summarySlot > section, .summarySlot > div, .replyBar { margin-inline: 20px; }
+  .messages, .drafts, .foot, .dock { padding-inline: 20px; }
+}

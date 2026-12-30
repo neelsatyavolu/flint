@@ -1,28 +1,29 @@
 .panel { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--plane-2); position: relative; }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: var(--titlebar-h); padding: 0 var(--s-3) 0 max(var(--s-3), var(--lights-inset, 0px)); flex: none; border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: var(--titlebar-h); padding: 0 var(--s-3) 0 max(var(--s-3), var(--lights-inset, 0px)); flex: none; }
+.barTitle { margin: 0; padding-left: var(--s-3); font: 600 var(--text-body) / var(--lh-body) var(--font-ui); color: var(--fg); }
 .group { display: flex; align-items: center; gap: 2px; min-width: 0; }
-.saved { margin-left: var(--s-2); color: var(--fg-3); }
-.sep { width: 1px; height: 18px; margin: 0 var(--s-2); background: var(--line-strong); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.page { width: 100%; max-width: 808px; margin-inline: auto; padding: var(--s-5) var(--s-6) var(--s-12); box-sizing: border-box; }
+.page { width: 100%; max-width: 808px; margin-inline: auto; padding: var(--s-4) var(--s-6) var(--s-8); box-sizing: border-box; }
 .note { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0 40px; color: var(--fg-3); }
-.subject { display: block; width: 100%; padding: 0; margin: 0 0 var(--s-2); border: 0; outline: none; background: transparent; color: var(--fg); caret-color: var(--accent); -webkit-user-select: text; user-select: text; }
+/* The tools and Send, on the same column as the text. */
+.footer { flex: none; width: 100%; max-width: 808px; margin-inline: auto; padding: 0 var(--s-6) var(--s-4); box-sizing: border-box; }
+.subject { display: block; width: 100%; padding: var(--s-4) 0; margin: 0; border: 0; border-bottom: 1px solid var(--line); outline: none; background: transparent; color: var(--fg); caret-color: var(--fg); -webkit-user-select: text; user-select: text; }
 .subject::placeholder { color: var(--fg-3); }
-.reveal { all: unset; color: var(--fg-3); padding: var(--s-1) var(--s-2); border-radius: var(--r-control); font: 400 var(--text-label) / var(--lh-label) var(--font-mono); }
+.reveal { all: unset; color: var(--fg-3); padding: var(--s-1) var(--s-2); border-radius: var(--r-control); font: 400 var(--text-label) / var(--lh-label) var(--font-ui); }
 .reveal:hover { background: var(--hover); color: var(--fg-2); }
 .reveal:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .error { margin: var(--s-1) 0 0 40px; color: var(--danger); }
-.body { margin-top: var(--s-4); }
+.body { margin-top: var(--s-5); }
 .quoteWrap { margin-top: var(--s-3); }
 .pill { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 18px; padding: 0; border: 0; border-radius: var(--r-round); background: var(--active); color: var(--fg-2); font: 500 13px / 1 var(--font-ui); }
 .pill:hover { background: var(--line-strong); color: var(--fg); }
 .pill:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .quote { margin-top: var(--s-2); padding-left: var(--s-3); border-left: 1px solid var(--line-strong); }
-.drop { position: absolute; inset: var(--titlebar-h) 0 0 0; display: grid; place-items: center; background: var(--accent-soft); border: 1px dashed var(--accent); color: var(--accent); pointer-events: none; z-index: 5; }
+.drop { position: absolute; inset: var(--titlebar-h) 0 0 0; display: grid; place-items: center; margin: 0 var(--s-3) var(--s-3); background: var(--plane-0); border: 1px dashed var(--line-strong); border-radius: var(--r-card); color: var(--fg-2); pointer-events: none; z-index: 5; }
 .loading { padding: var(--s-8); color: var(--fg-3); }
 .chip {
   display: flex; align-items: center; gap: var(--s-1); height: 32px; padding: 0 var(--s-1) 0 var(--s-3);
-  background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: var(--r-control); box-shadow: var(--shadow);
 }
 .chipOpen { all: unset; display: inline-flex; align-items: center; gap: var(--s-2); height: 100%; max-width: 220px; cursor: default; color: var(--fg); font: 400 var(--text-body) / 1 var(--font-ui); }
 .chipOpen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

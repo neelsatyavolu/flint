@@ -45,6 +45,9 @@ export type ListState = {
   /** The rows on screen belong to the list the user just left; the new one is still loading. They show dimmed so the pane never goes blank. */
   stale: boolean;
   hidden: ThreadId[];
+  /** Conversations someone is waiting on, shown first in the inbox. Empty in every other list. */
+  needsYou: readonly ThreadId[];
+  setNeedsYou(ids: readonly ThreadId[]): void;
   setQuery(query: ThreadQuery | null): void;
   refresh(): Promise<void>;
   loadMore(): Promise<void>;
@@ -145,10 +148,17 @@ function reuse(prev: ThreadListItem[], next: ThreadListItem[]): ThreadListItem[]
   });
 }
 
-function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], sort: "newest" | "oldest") {
+const visible = (raw: ThreadListItem[], hidden: ThreadId[]): ThreadListItem[] => {
   const gone = new Set(hidden);
-  const items = gone.size ? raw.filter((i) => !gone.has(i.id)) : raw;
-  return { items, entries: buildEntries(items, bundles, sort) };
+  return gone.size ? raw.filter((i) => !gone.has(i.id)) : raw;
+};
+
+function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], sort: "newest" | "oldest", needsYou: readonly ThreadId[]) {
+  const shown = visible(raw, hidden);
+  const entries = buildEntries(shown, bundles, sort, needsYou);
+  // In display order, so "next conversation" after an archive is the row below.
+  const items = needsYou.length ? entries.flatMap((e) => (e.kind === "thread" ? [e.item] : [])) : shown;
+  return { items, entries };
 }
 
 /** What a list showed when the user left it, so coming back paints at once while a refresh checks for changes. */
@@ -164,7 +174,7 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
 
   return createStore<ListState>((set, get) => {
     const apply = (raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[] = get().hidden) =>
-      set({ raw, bundles, hidden, ...derive(raw, bundles, hidden, get().query?.sort ?? "newest") });
+      set({ raw, bundles, hidden, ...derive(raw, bundles, hidden, get().query?.sort ?? "newest", get().needsYou) });
 
     const fail = (id: number, err: unknown) => {
       if (id !== seq) return;
@@ -201,6 +211,14 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
       restored: null,
       stale: false,
       hidden: [],
+      needsYou: [],
+
+      setNeedsYou(ids) {
+        const cur = get().needsYou;
+        if (cur.length === ids.length && cur.every((id, i) => id === ids[i])) return;
+        set({ needsYou: ids });
+        apply(get().raw, get().bundles);
+      },
 
       setQuery(query) {
         const key = query ? queryKey(query) : null;
@@ -208,7 +226,7 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
         const left = get();
         if (left.queryKey !== null && left.status === "ready" && left.query?.view !== "search") {
           snapshots.delete(left.queryKey);
-          snapshots.set(left.queryKey, { items: left.items, bundles: left.bundles, nextCursor: left.nextCursor, olderOnServer: left.olderOnServer, place });
+          snapshots.set(left.queryKey, { items: visible(left.raw, left.hidden), bundles: left.bundles, nextCursor: left.nextCursor, olderOnServer: left.olderOnServer, place });
           if (snapshots.size > SNAPSHOT_LIMIT) snapshots.delete(snapshots.keys().next().value as string);
         }
         const id = ++seq;

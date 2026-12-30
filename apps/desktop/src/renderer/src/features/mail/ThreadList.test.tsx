@@ -51,6 +51,21 @@ describe("ThreadList keyboard and screen-reader access", () => {
     expect(document.getElementById("row-t1")?.getAttribute("role")).toBe("option");
   });
 
+  it("keeps the cursor's row on screen when Needs you moves it to the top", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => item(i + 1));
+    await mount(many);
+    act(() => listbox().focus());
+    act(() => navStore.getState().setCursor("t30"));
+    const box = listbox();
+    const scrollTo = vi.fn();
+    box.scrollTo = scrollTo as unknown as typeof box.scrollTo;
+    box.scrollTop = 1500;
+    fireEvent.scroll(box);
+    act(() => listStore.getState().setNeedsYou([30]));
+    expect(scrollTo).toHaveBeenCalled();
+    act(() => listStore.getState().setNeedsYou([]));
+  });
+
   it("selects every row with mod+A", async () => {
     await mount();
     fireEvent.keyDown(listbox(), { key: "a", ...mod });

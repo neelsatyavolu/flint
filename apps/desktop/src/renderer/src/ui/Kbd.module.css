@@ -1,5 +1,5 @@
 .kbd {
-  font: 400 var(--text-data) / var(--lh-data) var(--font-mono);
+  font: 400 var(--text-data) / var(--lh-data) var(--font-ui);
   font-variant-numeric: tabular-nums;
   color: var(--fg-3);
   white-space: nowrap;

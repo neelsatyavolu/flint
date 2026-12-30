@@ -68,7 +68,7 @@ export function CodesSection() {
         >
           <div className={styles.inline}>
             {anyInstalled ? <Button variant="ghost" onClick={() => void change("remove")} disabled={busy}>Remove helper</Button> : null}
-            <Button variant={anyInstalled ? "ghost" : "accent"} onClick={() => void change("install")} disabled={busy || !h || !h.cliAvailable || !c.enabled}>
+            <Button variant={anyInstalled ? "ghost" : "primary"} onClick={() => void change("install")} disabled={busy || !h || !h.cliAvailable || !c.enabled}>
               {anyInstalled ? "Reinstall helper" : "Install helper"}
             </Button>
           </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEntries, groupByDate, rangeIds, stepKey, threadIdOf, threadKey } from "./grouping";
+import { buildEntries, groupByDate, pickNeedsYou, rangeIds, stepKey, threadIdOf, threadKey } from "./grouping";
 import { bundle, item } from "./testFixtures";
 
 const NOW = Date.UTC(2026, 9, 25, 15);
@@ -26,6 +26,21 @@ describe("grouping", () => {
   it("inserts a label before each date group", () => {
     const rows = groupByDate(buildEntries([item(1), item(2, { lastDate: NOW - 3 * 86_400_000 })], []), NOW);
     expect(rows.map((r) => r.kind)).toEqual(["label", "thread", "label", "thread"]);
+  });
+
+  it("lifts mail that needs you above everything, newest first", () => {
+    const items = [item(1), item(2), item(3)];
+    const rows = groupByDate(buildEntries(items, [bundle("newsletters", items[0]!.lastDate + 1)], "newest", [3, 2]), NOW);
+    expect(rows[0]).toMatchObject({ kind: "label", label: "Needs you" });
+    expect(rows.filter((r) => r.kind !== "label").map((r) => r.key)).toEqual(["t2", "t3", "b:newsletters", "t1"]);
+    expect(buildEntries(items, [], "oldest", [3]).map((e) => e.key)).toEqual(["t1", "t2", "t3"]);
+  });
+
+  it("caps Needs you, and leaves out old mail and rows far down the list", () => {
+    const many = Array.from({ length: 60 }, (_, i) => item(i + 1, { lastDate: NOW - i * 60_000 }));
+    expect([...pickNeedsYou(many, many.map((i) => i.id))]).toEqual([1, 2, 3, 4, 5]);
+    expect(pickNeedsYou(many, [50]).size).toBe(0);
+    expect(pickNeedsYou([item(1, { lastDate: NOW }), item(2, { lastDate: NOW - 15 * 86_400_000 })], [2]).size).toBe(0);
   });
 
   it("maps keys to ids", () => {

@@ -17,7 +17,7 @@ export function draftPreviewText(html: string): string {
 
 type Props = { draftId: number; threadId: number; messageId: number | null; reloadKey: number; onChanged: () => void };
 
-/** A saved reply shown in the thread: DRAFT tag, "to Name", and Delete / Edit / Send. */
+/** A saved reply shown in the thread: "Draft", "to Name", and Delete / Edit / Send. */
 export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }: Props) {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -77,7 +77,7 @@ export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }
   };
 
   return (
-    <article className={clsx(styles.card, styles.draft)} aria-label="Draft reply">
+    <article className={clsx(styles.boxed, styles.draft)} aria-label="Draft reply">
       <header className={styles.draftHead}>
         <Avatar address={draft.from} accountId={draft.accountId} size={32} />
         <span className={clsx("t-label", styles.draftTag)}>Draft</span>
@@ -92,8 +92,7 @@ export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }
         <div className={styles.draftActions}>
           <Button size="sm" variant="ghost" className={styles.draftDelete} onClick={remove} disabled={busy}>Delete</Button>
           <Button size="sm" variant="ghost" onClick={edit} disabled={busy}>Edit</Button>
-          <span className={styles.draftDivider} aria-hidden />
-          <Button size="sm" variant="ghost" onClick={send} disabled={busy || draft.to.length === 0}>Send</Button>
+          <Button size="sm" variant="accent" onClick={send} disabled={busy || draft.to.length === 0}>Send</Button>
         </div>
       </header>
       {text ? <div className={clsx("selectable", styles.pre, styles.messageText, styles.draftText)}>{text}</div> : <div className={clsx("t-body", styles.toPlain)}>Empty draft</div>}

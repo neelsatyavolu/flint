@@ -7,15 +7,15 @@ export type Rgba = { r: number; g: number; b: number; a: number };
 export type Oklch = { l: number; c: number; h: number };
 
 /**
- * The reader card the mail sits on, plus text, accent and line. The iframe cannot read the app's
- * CSS variables, so these mirror tokens.css (dark): --plane-3, --fg, --accent, --line-strong.
+ * The reader page the mail sits on, plus text, link and line. The iframe cannot read the app's
+ * CSS variables, so these mirror tokens.css (dark): --plane-2, --fg, --link, --line-strong.
  * A test keeps them in sync with tokens.css.
  */
 export const DARK = {
-  bg: "#141413",
-  fg: "#f2f0ea",
-  accent: "#4c8dff",
-  line: "rgba(242, 240, 234, 0.18)",
+  bg: "#171716",
+  fg: "#f1f1ee",
+  accent: "#8ab4ff",
+  line: "rgba(241, 241, 238, 0.15)",
 } as const;
 
 const NAMED: Record<string, string> = {

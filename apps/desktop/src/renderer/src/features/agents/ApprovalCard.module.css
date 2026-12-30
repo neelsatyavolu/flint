@@ -1,9 +1,9 @@
-.card { display: flex; flex-direction: column; gap: 12px; padding: 16px 0 15px; border-bottom: 1px solid var(--line); }
+.card { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: var(--r-card); background: var(--plane-0); }
+.card + .card { margin-top: 12px; }
 .head { display: flex; flex-direction: column; }
 .summary { overflow-wrap: anywhere; font-weight: 600; }
 .meta { color: var(--fg-3); }
-/* The queued message: no box, a 1px --warn rule at left (it is waiting on you). Padding counts the rule. */
-.fields { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 4px 0 4px 15px; border-left: 1px solid var(--warn); }
+.fields { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .field { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: baseline; }
 .field dt { color: var(--fg-3); }
 .value { margin: 0; overflow-wrap: anywhere; }

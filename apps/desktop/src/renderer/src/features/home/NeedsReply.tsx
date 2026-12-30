@@ -25,7 +25,7 @@ export function NeedsReplyList({ rows, now }: { rows: readonly NeedsReplyRow[]; 
       {rows.map((r) => (
         <li key={r.threadId}>
           <button type="button" className={styles.row} onClick={() => navStore.getState().openThread(r.threadId, { fromOutside: true })}>
-            <Avatar address={r.from.address} name={r.from.name} size={24} />
+            <Avatar address={r.from.address} name={r.from.name} size={32} />
             <span className={clsx(styles.who, r.unreadCount > 0 && styles.unread)}>{r.from.name || r.from.address}</span>
             <span className={styles.subject}>{r.subject || "(no subject)"}</span>
             <span className={clsx("t-data", styles.marker)}>{REASON_LABEL[r.reason]}</span>

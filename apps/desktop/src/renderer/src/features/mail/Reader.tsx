@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Pin, BellOff, ChevronDown as CaretDown, Package } from "lucide-react";
+import { Pin, BellOff, ChevronDown as CaretDown, Forward, Package, ReplyAll } from "lucide-react";
 import clsx from "clsx";
-import type { FlintApi, MessageView, ThreadDetail, ThreadId } from "@flint/core";
+import type { Address, FlintApi, MessageView, ThreadDetail, ThreadId } from "@flint/core";
 import type { PorchlightPackage } from "@flint/core/types";
 import { openExternal } from "../../lib/host";
 import { flint } from "../../lib/api";
 import { formatPresetTime } from "../../lib/time";
-import { Badge, Button, Dialog, Menu, Skeleton, useToast } from "../../ui";
+import { Avatar, Badge, Button, Dialog, IconButton, Menu, Skeleton, useToast } from "../../ui";
 import { displayName } from "../../lib/format";
 import { useAppCore } from "../../state/AppContext";
 import { replyTarget } from "../../state/compose";
@@ -26,7 +26,7 @@ import { DraftCard } from "./DraftCard";
 import { OutgoingCard } from "./OutgoingCard";
 import { useOutgoing } from "./useOutgoing";
 import { FrameGateContext, type FrameGate } from "./frameGate";
-import { MessageItem } from "./MessageItem";
+import { hasSingleRecipient, MessageItem } from "./MessageItem";
 import { ReaderToolbar, OUT_OF_INBOX } from "./ReaderToolbar";
 import { categoryMenuItems } from "./rowMenu";
 import { initialExpanded, wordCount } from "./quotedText";
@@ -48,7 +48,7 @@ export function ThreadHeader({ thread, staged = false }: { thread: ThreadDetail;
   const chips = [
     thread.pinned ? <Badge key="pin"><Pin size={10} strokeWidth={1.5} />Pinned</Badge> : null,
     thread.muted ? <Badge key="mute"><BellOff size={10} strokeWidth={1.5} />Muted</Badge> : null,
-    thread.snoozedUntil && thread.snoozedUntil > Date.now() ? <Badge key="snz" tone="accent">Snoozed until {formatPresetTime(thread.snoozedUntil)}</Badge> : null,
+    thread.snoozedUntil && thread.snoozedUntil > Date.now() ? <Badge key="snz">Snoozed until {formatPresetTime(thread.snoozedUntil)}</Badge> : null,
     thread.category !== "people" ? (
       OUT_OF_INBOX.has(view) ? (
         <Badge key="cat">{CATEGORY_TITLES[thread.category]}</Badge>
@@ -201,7 +201,7 @@ function UnsubscribeDialog({ message, open, onClose }: { message: MessageView; o
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="accent" onClick={() => void confirm()}>Unsubscribe</Button>
+          <Button variant="primary" onClick={() => void confirm()}>Unsubscribe</Button>
         </>
       }
     >
@@ -226,6 +226,52 @@ const REVEAL_TIMEOUT_MS = 700;
 const PIN_NEWEST_MS = 15_000;
 const NOOP = () => undefined;
 
+/** Fewer read messages than this stay as rows: folding two saves nothing. */
+const FOLD_FROM = 3;
+
+/** How many messages at the top of a thread fold into one line: the run of read, collapsed ones, never past `endId`. */
+export function foldedCount(messages: readonly MessageView[], expanded: ReadonlySet<number>, endId?: number): number {
+  const at = messages.findIndex((m) => m.id === endId || expanded.has(m.id) || !m.seen);
+  return at >= FOLD_FROM ? at : 0;
+}
+
+/** Who Reply writes to: Reply-To before From, and the people a sent message went to. Core's replyDraft uses the same rule. */
+export function replyRecipients(m: MessageView, selfAddresses: readonly string[]): Address[] {
+  const selves = new Set(selfAddresses.map((s) => s.toLowerCase()));
+  const people = m.isFromMe ? m.to : m.replyTo.length ? m.replyTo : m.from;
+  const others = [...new Map(people.map((a) => [a.address.toLowerCase(), a])).values()].filter((a) => !selves.has(a.address.toLowerCase()));
+  return others.length ? others : m.to.slice(0, 1);
+}
+
+/** "Reply to Alice", "Reply to Alice and 2 more", or plain "Reply" when nobody is named. */
+function replyLabel([first, ...rest]: Address[]): string {
+  if (!first) return "Reply";
+  return `Reply to ${displayName(first)}${rest.length ? ` and ${rest.length} more` : ""}`;
+}
+
+function EarlierMessages({ messages, onShow }: { messages: readonly MessageView[]; onShow: () => void }) {
+  const faces = [...new Map(messages.map((m) => [m.from[0]?.address.toLowerCase() ?? "", m])).values()].slice(-3);
+  return (
+    <button type="button" className={styles.earlier} onClick={onShow}>
+      <span className={styles.faces} aria-hidden>
+        {faces.map((m) => <Avatar key={m.id} address={m.from[0]?.address ?? ""} name={m.from[0]?.name} size={24} {...(m.isFromMe ? { accountId: m.accountId } : {})} />)}
+      </span>
+      Show {messages.length} earlier messages
+    </button>
+  );
+}
+
+export function ReplyBar({ message, selfAddresses }: { message: MessageView; selfAddresses: string[] }) {
+  const open = (mode: "reply" | "replyAll" | "forward") => useInlineReply.getState().open({ threadId: message.threadId, messageId: message.id, mode });
+  return (
+    <div className={styles.replyBar} role="group" aria-label="Reply">
+      <button type="button" className={styles.replyMain} onClick={() => open("reply")}>{replyLabel(replyRecipients(message, selfAddresses))}</button>
+      {hasSingleRecipient(message, selfAddresses) ? null : <IconButton label="Reply all" shortcut="a" onClick={() => open("replyAll")}><ReplyAll size={17} strokeWidth={1.6} /></IconButton>}
+      <IconButton label="Forward" shortcut="f" onClick={() => open("forward")}><Forward size={17} strokeWidth={1.6} /></IconButton>
+    </div>
+  );
+}
+
 type BodyProps = {
   thread: ThreadDetail;
   refetch: () => void;
@@ -240,6 +286,10 @@ type BodyProps = {
 function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
   const { selfAddresses } = useAppCore();
   const [expanded, setExpanded] = useState(() => initialExpanded(thread.messages));
+  // The fold's end is fixed for the visit, so collapsing a message by hand never folds it away. What is above it is
+  // counted afresh, so mail that turns unread or arrives late there comes out of the fold.
+  const [foldEnd, setFoldEnd] = useState<number | null>(() => thread.messages[foldedCount(thread.messages, expanded)]?.id ?? null);
+  const folded = foldEnd === null ? 0 : foldedCount(thread.messages, expanded, foldEnd);
   const stageRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -307,7 +357,7 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
     }
     const end = box.bottom + footReach.current;
     const top = box.top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-    const clearance = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ask-clearance")) || 72;
+    const clearance = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bottom-clearance")) || 16;
     scroller.scrollTop = scrollTargetTop({ cardTop: top, cardHeight: end - box.top, viewport: scroller.clientHeight, clearance });
     placedAt.current = scroller.scrollTop;
   }, []);
@@ -401,7 +451,8 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
           <ThreadSummary threadId={thread.id} messageCount={thread.messages.length} wordCount={words} thread={thread} staged={staged} />
         </div>
         <div className={styles.messages} ref={messagesRef}>
-          {thread.messages.map((m) => (
+          {folded > 0 ? <EarlierMessages messages={thread.messages.slice(0, folded)} onShow={() => setFoldEnd(null)} /> : null}
+          {thread.messages.slice(folded).map((m) => (
             <MessageItem key={m.id} message={m} expanded={expanded.has(m.id)} selfAddresses={selfAddresses} onToggle={toggle} onUpdated={refetch} now={now} />
           ))}
         </div>
@@ -429,7 +480,10 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
             <Suspense fallback={<div className={styles.dockLoading} aria-hidden />}><InlineReplyDock key={request.nonce} request={request} onClose={closeDock} /></Suspense>
           </div>
         ) : (
-          <div className={styles.askClearance} aria-hidden />
+          <>
+            {target && drafts.length === 0 && outgoing.length === 0 ? <ReplyBar message={target} selfAddresses={selfAddresses} /> : null}
+            <div className={styles.endSpace} aria-hidden />
+          </>
         )}
       </div>
     </FrameGateContext.Provider>
@@ -446,7 +500,7 @@ function ReaderSkeleton() {
       <div className={styles.messages}>
         <div className={styles.skelCard}>
           <div className={styles.skelHead}>
-            <Skeleton width={32} height={32} />
+            <Skeleton width={36} height={36} />
             <Skeleton width="30%" />
           </div>
           <div className={styles.skelLines}>
@@ -621,7 +675,7 @@ export function Reader() {
       <ReaderToolbar thread={thread} />
       <div className={styles.scroll} data-reader-scroll>
         {openId === null ? (
-          <div className={styles.empty}><h2 className={clsx("t-headline-sm", styles.emptyTitle)}>No conversation selected</h2></div>
+          <div className={styles.empty}><p className={clsx("t-body", styles.emptyDesc)}>No conversation selected</p></div>
         ) : error && !thread ? (
           <div className={styles.empty}>
             <h2 className={clsx("t-headline-sm", styles.emptyTitle)}>Couldn't open this conversation</h2>

@@ -29,11 +29,9 @@ describe("viewMeta", () => {
     expect(viewTitle({ ...nav, view: "receipts" })).toBe("Read receipts");
   });
   it("subtitles", () => {
-    expect(viewSubtitle(nav, true, accounts)).toBe("Focused · All accounts");
-    expect(viewSubtitle({ ...nav, accountId: "a2" }, false, accounts)).toBe("All mail · b@x.test");
-    expect(viewSubtitle(nav, true, [accounts[0]!])).toBe("Focused");
-    expect(viewSubtitle({ ...nav, view: "sent" }, true, accounts)).toBe("All accounts");
-    expect(viewSubtitle({ ...nav, searchOpen: true, search: "q" }, true, [])).toBe("All mail");
+    expect(viewSubtitle(nav, accounts)).toBe("");
+    expect(viewSubtitle({ ...nav, accountId: "a2" }, accounts)).toBe("b@x.test");
+    expect(viewSubtitle({ ...nav, accountId: "a1" }, [accounts[0]!])).toBe("");
   });
   it("empty copy per view", () => {
     expect(emptyCopy(nav).title).toBe("Inbox zero.");
@@ -51,10 +49,10 @@ describe("viewMeta", () => {
 
 describe("rowHeight", () => {
   it("follows density and preview lines", () => {
-    expect(rowHeight("comfortable", 1)).toBe(76);
-    expect(rowHeight("comfortable", 2)).toBe(96);
-    expect(rowHeight("comfortable", 0)).toBe(56);
-    expect(rowHeight("compact", 2)).toBe(56);
+    expect(rowHeight("comfortable", 1)).toBe(64);
+    expect(rowHeight("comfortable", 2)).toBe(84);
+    expect(rowHeight("comfortable", 0)).toBe(64);
+    expect(rowHeight("compact", 2)).toBe(52);
   });
 });
 

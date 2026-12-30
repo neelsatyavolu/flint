@@ -233,6 +233,15 @@ export function ThreadList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.cursorKey]);
 
+  // "Needs you" arrives after the list and can lift the cursor's row to the top. Follow it while the keyboard is in use.
+  const needsYou = useList((s) => s.needsYou);
+  useEffect(() => {
+    if (!nav.cursorKey || !scrollRef.current?.contains(document.activeElement)) return;
+    const at = rows.findIndex((r) => r.key === nav.cursorKey);
+    if (at !== -1) virt.scrollToIndex(at, { align: "auto" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsYou]);
+
   const onSelect = useCallback((item: ThreadListItem, e: MouseEvent) => {
     const n = navStore.getState();
     const key = `t${item.id}`;

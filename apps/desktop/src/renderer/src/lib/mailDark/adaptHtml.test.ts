@@ -45,8 +45,8 @@ describe("Gmail reply", () => {
     const quoted = doc.querySelector("blockquote div[style*='color']")!;
     expect(contrast(color(inline(quoted, "color"))!, color(DARK.bg)!)).toBeGreaterThan(4.5);
   });
-  it("gives links the accent", () => {
-    for (const a of Array.from(doc.querySelectorAll("a"))) expect(color(inline(a, "color"))).toMatchObject({ r: 76, g: 141, b: 255 });
+  it("gives links the link color", () => {
+    for (const a of Array.from(doc.querySelectorAll("a"))) expect(color(inline(a, "color"))).toMatchObject({ r: 138, g: 180, b: 255 });
   });
   it("swaps the pale grey quote rule for the theme line", () => {
     const bq = doc.querySelector("blockquote")!;
@@ -65,7 +65,7 @@ describe("Outlook MsoNormal reply", () => {
     expect(contrast(color(parseDecls(normal).find((d) => d.prop === "color")!.value)!, color(DARK.bg)!)).toBeGreaterThan(4.5);
     expect(normal).toContain("font-size:11.0pt"); // other declarations survive
     const link = /a:link[^{]*\{([^}]*)\}/.exec(css)![1]!;
-    expect(parseDecls(link).find((d) => d.prop === "color")!.value).toBe("#4c8dff");
+    expect(parseDecls(link).find((d) => d.prop === "color")!.value).toBe("#8ab4ff");
   });
   it("keeps a callout readable: pale fill sinks, its text reads on it", () => {
     const css = doc.querySelector("style")!.textContent!;

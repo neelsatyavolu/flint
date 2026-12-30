@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { Forward, MoreHorizontal, Reply, ReplyAll } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import clsx from "clsx";
 import type { MessageView } from "@flint/core";
 import { flint } from "../../lib/api";
@@ -37,7 +37,7 @@ function senderOf(m: MessageView) {
   return m.from[0] ?? { name: "", address: "" };
 }
 
-/** True when a reply would go to one person, so a plain Reply is shown next to Reply all. */
+/** True when a reply would go to one person, so Reply all would do the same as Reply. */
 export function hasSingleRecipient(m: MessageView, selfAddresses: string[]): boolean {
   const selves = new Set(selfAddresses.map((s) => s.toLowerCase()));
   const others = new Set([...m.from, ...m.to, ...m.cc].map((a) => a.address.toLowerCase()).filter((a) => !selves.has(a)));
@@ -55,7 +55,7 @@ function MessageItemImpl(props: Props) {
   return props.expanded ? <ExpandedMessage {...props} /> : <CollapsedMessage {...props} />;
 }
 
-/** A 48px row. It never touches the mail's HTML, so a long thread's older messages cost nothing to show. */
+/** A 52px row. It never touches the mail's HTML, so a long thread's older messages cost nothing to show. */
 function CollapsedMessage({ message: m, onToggle, now }: Props) {
   const sender = senderOf(m);
   const name = m.isFromMe ? "me" : displayName(sender);
@@ -82,7 +82,6 @@ function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Pro
   const avatar = m.isFromMe ? { accountId: m.accountId } : {};
   const receipt = receiptOf(m);
   const reply = (mode: InlineReplyMode) => useInlineReply.getState().open({ threadId: m.threadId, messageId: m.id, mode });
-  const single = hasSingleRecipient(m, selfAddresses);
 
   const menu: MenuItem[] = [
     { id: "reply", label: "Reply", shortcut: "r", onSelect: () => reply("reply") },
@@ -120,9 +119,9 @@ function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Pro
 
   const act = (e: React.MouseEvent) => e.stopPropagation();
   return (
-    <article className={clsx(styles.card, styles.message)} aria-label={`Message from ${name}`} data-message-card>
+    <article className={styles.message} aria-label={`Message from ${name}`} data-message-card>
       <header className={styles.head} onClick={() => onToggle(m.id)}>
-        <Avatar address={sender.address} name={sender.name} size={32} className={styles.headAvatar} {...avatar} />
+        <Avatar address={sender.address} name={sender.name} size={36} className={styles.headAvatar} {...avatar} />
         <div className={styles.headText}>
           {sender.address ? (
             <PersonCard
@@ -142,7 +141,7 @@ function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Pro
         <div className={styles.headRight} onClick={act}>
           {receipt ? <ReceiptCheck marker={receipt.marker} detail={receipt.detail} className={styles.headCheck} /> : null}
           <time className={clsx("t-data", styles.time)} dateTime={new Date(m.date).toISOString()}>{formatFullDate(m.date)}</time>
-          <Menu items={menu} placement="bottom-end" trigger={<IconButton size={24} label="More" onPointerDown={() => setMenuOpened(true)} onKeyDown={() => setMenuOpened(true)}><MoreHorizontal size={14} strokeWidth={1.5} /></IconButton>} />
+          <Menu items={menu} placement="bottom-end" trigger={<IconButton label="More" onPointerDown={() => setMenuOpened(true)} onKeyDown={() => setMenuOpened(true)}><MoreHorizontal size={16} strokeWidth={1.6} /></IconButton>} />
         </div>
       </header>
       <CodeBanner badge={m.verificationCode} />
@@ -150,11 +149,6 @@ function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Pro
       {m.invite ? <OriginalToggle><MessageBody message={m} onUpdated={onUpdated} /></OriginalToggle> : <MessageBody message={m} onUpdated={onUpdated} />}
       <AttachmentTiles attachments={m.invite ? m.attachments.filter((a) => !isCalendarFile(a)) : m.attachments} />
       {m.receipt ? <ReceiptPanel receipt={m.receipt} /> : null}
-      <footer className={styles.cardFoot}>
-        {single ? <IconButton size={28} label="Reply" shortcut="r" onClick={() => reply("reply")}><Reply size={16} strokeWidth={1.5} /></IconButton> : null}
-        <IconButton size={28} label="Reply all" shortcut="a" onClick={() => reply("replyAll")}><ReplyAll size={16} strokeWidth={1.5} /></IconButton>
-        <IconButton size={28} label="Forward" shortcut="f" onClick={() => reply("forward")}><Forward size={16} strokeWidth={1.5} /></IconButton>
-      </footer>
     </article>
   );
 }
