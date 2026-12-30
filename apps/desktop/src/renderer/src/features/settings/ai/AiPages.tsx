@@ -28,7 +28,7 @@ export function PersonalizationPage() {
           placeholder="Short and warm. First names. No exclamation marks. Sign off with Thanks."
           onCommit={(v) => void save({ ai: { writingStyle: v } })}
         />
-        <p className={styles.muted}>Saved as you type. It is sent to your AI provider along with the mail you ask about.</p>
+        <p className={styles.muted}>Saved as you type. It goes to the AI along with the mail you ask about.</p>
       </div>
     </SectionPage>
   );
@@ -65,7 +65,7 @@ export function TranslationPage() {
   };
   return (
     <SectionPage title="Translation">
-      <ToggleRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate automatically" description="When you open a thread that is clearly in another language, translate it above the messages. If Flint isn't sure, it asks first." checked={s.ai.autoTranslate} onChange={(v) => void save({ ai: { autoTranslate: v } })} />
+      <ToggleRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate automatically" description="When you open a thread that is clearly in another language, show the messages translated. You can always switch back to the original. If Flint isn't sure, it asks first." checked={s.ai.autoTranslate} onChange={(v) => void save({ ai: { autoTranslate: v } })} />
       <SettingsRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate to" description="The language the Translate action uses by default. Remembered on this computer.">
         <ChoiceSelect label="Translate to" value={lang} choices={languageChoices(lang, "Ask each time")} onChange={choose} />
       </SettingsRow>
@@ -77,7 +77,7 @@ export function AssistantPage() {
   return (
     <SectionPage title="Assistant">
       <SettingsRow icon={<Sparkles size={18} strokeWidth={1.5} />} title="Ask anything" description="The field at the bottom right of the reader answers questions about your mail, such as what a project owes you this week. Answers cite the threads they came from." />
-      <p className={styles.muted} style={{ paddingTop: "var(--s-3)" }}>Flint searches your local mail first and sends only the relevant excerpts to your AI provider.</p>
+      <p className={styles.muted} style={{ paddingTop: "var(--s-3)" }}>Flint searches your local mail first and gives the AI only the relevant excerpts.</p>
     </SectionPage>
   );
 }

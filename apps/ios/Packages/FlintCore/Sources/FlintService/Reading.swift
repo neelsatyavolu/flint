@@ -14,6 +14,8 @@ extension ServiceCore {
     static let attachmentURLPrefix = "flint-attachment://"
     /// How long opening a thread waits for missing bodies before showing what it has.
     static let bodyWait: Duration = .milliseconds(1500)
+    /// The same for a thread on screen, which shows its messages at once and fills them in as they arrive.
+    static let liveBodyWait: Duration = .milliseconds(120)
     /// How long one body fetch may hold up the others; the fetch itself carries on.
     static let bodyFetchTimeout: Duration = .seconds(8)
     static let bodyParallelism = 4
@@ -85,8 +87,8 @@ extension ServiceCore {
         _ = await Race.finishes(within: bodyFetchTimeout) { try? await session.fetchBody(id) }
     }
 
-    func threadDetail(_ id: ThreadID) async throws -> ThreadDetail {
-        let rows = try await loadThread(id)
+    func threadDetail(_ id: ThreadID, wait: Duration? = ServiceCore.bodyWait) async throws -> ThreadDetail {
+        let rows = try await loadThread(id, wait: wait)
         let views = try await messageViews(rows)
         return ThreadDetail(
             id: rows.id, accountId: rows.accountId, subject: rows.subject, category: rows.category, pinned: rows.pinned, muted: rows.muted,
@@ -250,7 +252,7 @@ extension ServerSearchQuery {
         func date(_ ms: EpochMs?) -> Date? { ms.map { Date(timeIntervalSince1970: Double($0) / 1000) } }
         self.init(
             from: request.from, to: request.to, cc: request.cc, subject: request.subject, text: request.text, seen: request.seen,
-            flagged: request.flagged, since: date(request.sinceMs), before: date(request.beforeMs))
+            flagged: request.flagged, since: date(request.sinceMs), before: date(request.beforeMs), larger: request.larger, smaller: request.smaller)
     }
 }
 

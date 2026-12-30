@@ -39,7 +39,7 @@ export const SECTIONS: { id: SectionId; group: SectionGroup; label: string; keyw
   { id: "receipts", group: "Mail", label: "Read receipts", keywords: "tracking opened notify" },
   { id: "codes", group: "Mail", label: "Verification codes", keywords: "one-time code otp 2fa two-factor autofill browser extension copy" },
   { id: "blocked", group: "Mail", label: "Blocked", keywords: "senders block" },
-  { id: "calendars", group: "Connections", label: "Calendars", keywords: "calendar invitations invites rsvp google icloud fastmail caldav app-specific password" },
+  { id: "calendars", group: "Connections", label: "Calendars", keywords: "calendar invitations invites rsvp google icloud fastmail caldav app-specific password menu bar meeting alerts join world clock week start reminders" },
   { id: "devices", group: "Connections", label: "Devices", keywords: "iphone phone ios pair set up qr code scan" },
   { id: "ai", group: "Connections", label: "+AI", keywords: "ai assistant model chatgpt grok catch up smart replies summaries translation personalization categorization" },
   { id: "agents", group: "Connections", label: "Agents", keywords: "cli command skill claude codex" },

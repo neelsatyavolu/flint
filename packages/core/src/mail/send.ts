@@ -5,7 +5,8 @@ import { logger } from "../log";
 import { FlintError, type Account, type Provider } from "../types";
 import { buildMime, newMessageId, type MimeInput } from "./compose";
 import { smtpOptions, describeConnectError, type MailAuth } from "./connect";
-import { withMailbox, type ImapRunner } from "./runner";
+import type { DraftCopy } from "../store/pendingOps";
+import { assertSameMailbox, isUnreachable, refusedBy, withMailbox, type ImapRunner } from "./runner";
 
 const log = logger("mail.send");
 
@@ -90,7 +91,9 @@ async function findUids(runner: ImapRunner, path: string, messageId: string): Pr
     let lock: MailboxLockObject;
     try {
       lock = await c.getMailboxLock(path, { readOnly: true });
-    } catch {
+    } catch (error) {
+      if (isUnreachable(error)) throw error; // not "there is none"
+      if (c.usable === false) throw refusedBy(c);
       return [];
     }
     try {
@@ -108,9 +111,26 @@ async function findUids(runner: ImapRunner, path: string, messageId: string): Pr
   });
 }
 
-async function deleteUids(runner: ImapRunner, path: string, uids: number[]): Promise<void> {
+async function deleteUids(runner: ImapRunner, path: string, uids: number[], uidValidity: number | null = null): Promise<void> {
   if (uids.length === 0) return;
-  await runner.run((c) => withMailbox(c, path, async () => { await c.messageDelete(uids.join(","), { uid: true }); }));
+  await runner.run((c) => withMailbox(c, path, async () => {
+    assertSameMailbox(c, uidValidity);
+    if ((await c.messageDelete(uids.join(","), { uid: true })) === false) throw refusedBy(c, "The server refused to delete the message.");
+  }));
+}
+
+/** Deletes messages for good. Gmail keeps expunged mail in All Mail, so there they go through Trash (`gmailTrash`) and are deleted in it. */
+async function purgeUids(runner: ImapRunner, path: string, uids: number[], gmailTrash: string | null, messageId: string | null, uidValidity: number | null = null): Promise<void> {
+  if (uids.length === 0) return;
+  if (gmailTrash === null || gmailTrash === path) return deleteUids(runner, path, uids, uidValidity);
+  const moved = await runner.run((c) => withMailbox(c, path, async () => {
+    assertSameMailbox(c, uidValidity);
+    const res = await c.messageMove(uids.join(","), gmailTrash, { uid: true });
+    if (res === false) throw refusedBy(c, "The server refused to delete the message.");
+    return res;
+  }));
+  const trashed = moved?.uidMap ? [...moved.uidMap.values()] : messageId ? await findUids(runner, gmailTrash, messageId) : [];
+  await deleteUids(runner, gmailTrash, trashed);
 }
 
 /** True when a Gmail message also carries the Inbox label, i.e. it is the copy the user received (self or Bcc-self sends). */
@@ -299,8 +319,27 @@ export async function appendDraft(runner: ImapRunner, draftsPath: string, mime: 
   return res.uid ?? null;
 }
 
-export async function deleteDraftByUid(runner: ImapRunner, draftsPath: string, uid: number): Promise<void> {
-  await deleteUids(runner, draftsPath, [uid]);
+export type DraftFolders = { draftsPath: string | null; /** Set on Gmail only, where deleting for good goes through Trash. */ gmailTrash: string | null };
+
+/** Removes a draft's server copy for good: every copy with its Message-ID in Drafts, or else the message at its folder and UID. */
+export async function purgeDraft(runner: ImapRunner, folders: DraftFolders, copy: DraftCopy): Promise<void> {
+  const found = copy.messageId && folders.draftsPath ? await findUids(runner, folders.draftsPath, copy.messageId) : [];
+  if (found.length > 0) return purgeUids(runner, folders.draftsPath!, found, folders.gmailTrash, copy.messageId);
+  if (copy.path === null || copy.uid === null) return;
+  // A UID alone says nothing without the UIDVALIDITY it belongs to.
+  if (typeof copy.uidValidity === "number") return purgeUids(runner, copy.path, [copy.uid], folders.gmailTrash, copy.messageId, copy.uidValidity);
+  if (copy.messageId === null || copy.path !== folders.draftsPath) throw new Error("The draft can't be told apart from other mail on the server.");
+}
+
+/** Removes the copy an autosave replaced. Another app keeps the Message-ID when it edits a draft, so its newer copy stays. */
+async function dropReplaced(runner: ImapRunner, folders: DraftFolders, copy: DraftCopy): Promise<void> {
+  if (copy.uid === null) return; // can't tell which one was ours
+  if (!copy.messageId || !folders.draftsPath) return purgeDraft(runner, folders, copy);
+  const found = await findUids(runner, folders.draftsPath, copy.messageId);
+  if (found.length === 0) return purgeDraft(runner, folders, copy);
+  if (!found.includes(copy.uid)) return;
+  // On Gmail a Message-ID search in Trash could find more than this copy, so only the reported one goes.
+  return purgeUids(runner, folders.draftsPath, [copy.uid], folders.gmailTrash, null, copy.uidValidity ?? null);
 }
 
 /** UID of the copy of a draft in the server Drafts folder, found by Message-ID (null when the server has none). */
@@ -309,8 +348,8 @@ export async function findDraftUid(runner: ImapRunner, draftsPath: string, messa
 }
 
 /** Appends the new copy first, then removes the previous one, so a failure never leaves the server with no draft. */
-export async function replaceDraft(runner: ImapRunner, draftsPath: string, previousUid: number | null, mime: Buffer): Promise<number | null> {
+export async function replaceDraft(runner: ImapRunner, draftsPath: string, previous: DraftCopy | null, mime: Buffer, gmailTrash: string | null = null): Promise<number | null> {
   const uid = await appendDraft(runner, draftsPath, mime);
-  if (previousUid !== null) await deleteDraftByUid(runner, draftsPath, previousUid).catch((e) => log.warn("old draft copy not removed", { reason: (e as Error).message }));
+  if (previous) await dropReplaced(runner, { draftsPath, gmailTrash }, previous).catch((e) => log.warn("old draft copy not removed", { reason: (e as Error).message }));
   return uid;
 }

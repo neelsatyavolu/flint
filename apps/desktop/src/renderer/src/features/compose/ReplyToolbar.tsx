@@ -31,11 +31,13 @@ type Props = {
   onSignature: (s: Signature | null) => void;
   onDiscard: () => void;
   onSend: () => void;
+  /** Sends the reply and archives its conversation. Omitted where archiving means nothing. */
+  onSendArchive?: () => void;
 };
 
 /** Bottom toolbar of the composer and the docked reply: tools at the left, From and Send at the right. */
 export function ReplyToolbar(p: Props): JSX.Element {
-  const moreItems = moreMenuItems({ fields: p.fields, signatures: p.signatures, onSignature: p.onSignature, onDiscard: p.onDiscard });
+  const moreItems = moreMenuItems({ onSendArchive: p.sending ? undefined : p.onSendArchive, fields: p.fields, signatures: p.signatures, onSignature: p.onSignature, onDiscard: p.onDiscard });
   return (
     <div className={styles.toolbar}>
       <div className={styles.tools}>

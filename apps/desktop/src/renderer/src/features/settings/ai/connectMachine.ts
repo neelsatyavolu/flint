@@ -1,17 +1,17 @@
-import type { AiProvider } from "@flint/core";
+import type { AiAccountProvider, AiProvider } from "@flint/core";
 
 /** Sign-in flow for +AI. Connected state itself comes from aiStatus, not from here. */
 export type ConnectState =
   | { kind: "idle" }
-  | { kind: "starting"; provider: AiProvider }
+  | { kind: "starting"; provider: AiAccountProvider }
   /** Codex: the browser finishes sign-in on the localhost callback; Flint polls aiStatus. */
-  | { kind: "waiting"; provider: AiProvider; url: string; startedAt: number }
+  | { kind: "waiting"; provider: AiAccountProvider; url: string; startedAt: number }
   /** Paste a code (Grok) or the callback link (Codex fallback). */
-  | { kind: "paste"; provider: AiProvider; url: string; busy: boolean; error: string | null; fallback: boolean }
-  | { kind: "error"; provider: AiProvider; message: string };
+  | { kind: "paste"; provider: AiAccountProvider; url: string; busy: boolean; error: string | null; fallback: boolean }
+  | { kind: "error"; provider: AiAccountProvider; message: string };
 
 export type ConnectAction =
-  | { type: "start"; provider: AiProvider }
+  | { type: "start"; provider: AiAccountProvider }
   | { type: "started"; url: string; needsPaste: boolean; now: number }
   | { type: "failed"; message: string }
   | { type: "usePaste" }
@@ -46,6 +46,6 @@ export function connectReducer(state: ConnectState, action: ConnectAction): Conn
   }
 }
 
-export const PROVIDER_LABEL: Record<AiProvider, string> = { codex: "ChatGPT", grok: "Grok" };
+export const PROVIDER_LABEL: Record<AiProvider, string> = { codex: "ChatGPT", grok: "Grok", apple: "Apple Intelligence" };
 export const POLL_MS = 2000;
 export const POLL_TIMEOUT_MS = 5 * 60 * 1000;

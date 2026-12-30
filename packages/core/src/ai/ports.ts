@@ -20,7 +20,7 @@ export type AiThreadBrief = {
   self?: { name: string; addresses: string[] };
 };
 
-export type AiThreadListKind = "unread_people" | "needs_reply_candidates" | "notifications" | "newsletters";
+export type AiThreadListKind = "unread_people" | "unread_notifications" | "needs_reply_candidates" | "notifications" | "newsletters";
 
 /** Search request for the OR-ranked retrieval behind "ask your inbox". */
 export type AiRankedQuery = {
@@ -61,4 +61,6 @@ export interface AiContext {
   /** IANA zone for dates shown to the model. Defaults to the system zone. */
   timeZone?: string;
   fetch?: typeof fetch;
+  /** The most mail text one request may carry. Set for models with a small window. */
+  maxChars?: number;
 }

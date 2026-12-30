@@ -4,6 +4,7 @@ import { FlintError, type ProjectGroup, type ProjectId, type ProjectSortMode, ty
 import type { AiContext } from "./ports";
 import { formatAddress, neutralizeTags } from "./context";
 import { projectSortPrompt } from "./prompts";
+import { smallSmartPlan, smallSort, smallSortPlan, type SmallPlan, type SortPlan } from "./small";
 
 // Sorts the conversations of a project into categories ("Dining", with "Kyoto" under it), either by the user's own
 // instructions or by what the mail suggests. Each conversation is read once; new ones are sorted as they are filed.
@@ -11,6 +12,7 @@ import { projectSortPrompt } from "./prompts";
 const log = logger("ai-project-sort");
 
 export const SORT_BATCH = 30;
+const ON_DEVICE_BATCH = 8;
 const EXCERPT_CHARS = 900;
 const MAX_NAME = 40;
 const MAX_CATEGORIES = 24;
@@ -41,7 +43,9 @@ export type ProjectSorterPorts = {
   thread: AiContext["getThreadForAi"];
   /** +AI is on and a provider is signed in. */
   connected(): Promise<boolean>;
-  complete(system: string, user: string): Promise<string>;
+  complete(system: string, user: string, small?: SmallPlan): Promise<string>;
+  /** True while the model on this Mac answers. It takes fewer conversations at once and is given the categories to choose from. */
+  onDevice?(): Promise<boolean>;
   /** Stores a batch. Does nothing when the user set the sorting again while the model was working. */
   save(project: SortableProject, categories: string[], groups: Map<ThreadId, ProjectGroup>): ThreadId[];
   /** A project's state or its groups changed. */
@@ -116,6 +120,7 @@ export function createProjectSorter(ports: ProjectSorterPorts, options: { deboun
   let retry: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
   let again = false;
+  let plan: { key: string; value: SortPlan } | null = null;
   let disposed = false;
 
   const setState = (id: ProjectId, state: ProjectSortState, changed: ThreadId[] = []) => {
@@ -132,12 +137,42 @@ export function createProjectSorter(ports: ProjectSorterPorts, options: { deboun
     return { subject: thread.subject, from: formatAddress(message.from), text };
   }
 
+  /** The categories to choose from: the user's own (read once per choice), or ones that suit these subjects and those in use. */
+  async function planFor(project: SortableProject, subjects: string[]): Promise<SortPlan> {
+    const inUse = project.categories.filter((c) => c !== OTHER);
+    if (project.mode !== "custom") {
+      const found = JSON.parse(await ports.complete("", [inUse.length ? `Already in use: ${neutralizeTags(inUse.join(", "))}` : "", `Project: ${neutralizeTags(project.name)}`, neutralizeTags(subjects.map((s) => `- ${s.slice(0, 120)}`).join("\n"))].filter(Boolean).join("\n\n"), smallSmartPlan)) as SortPlan;
+      const split = (name: string) => (project.groups.some((g) => g.category === name && g.subcategory) ? "group already in use, or a new one like them," : "");
+      return [...inUse.map((name) => ({ name, splitBy: split(name) })), ...found.filter((c) => !inUse.some((n) => same(n, c.name)))];
+    }
+    const key = `${project.id}:${project.revision}`;
+    if (plan?.key !== key) plan = { key, value: JSON.parse(await ports.complete("", project.instructions, smallSortPlan)) as SortPlan };
+    return plan.value;
+  }
+
+  async function ask(project: SortableProject, items: SortItem[], plan: SortPlan | null): Promise<ReturnType<typeof parseSortAnswer>> {
+    const system = projectSortPrompt(project.mode === "custom" ? project.instructions : null);
+    if (!plan) return parseSortAnswer(await ports.complete(system, buildSortRequest(project, items)));
+    const how = smallSort(plan, OTHER, items.length);
+    try {
+      return parseSortAnswer(await ports.complete(system, buildSortRequest(project, items), how));
+    } catch (err) {
+      // One mail the model will not read, or one long one, must not keep the rest from being sorted.
+      if (err instanceof FlintError && err.code !== "invalid") throw err;
+      if (items.length === 1) return { categories: [], items: [{ id: 1, category: OTHER }] };
+      const half = Math.ceil(items.length / 2);
+      const [a, b] = [await ask(project, items.slice(0, half), plan), await ask(project, items.slice(half), plan)];
+      return { categories: a.categories, items: [...a.items, ...b.items.map((i) => ({ ...i, id: i.id + half }))] };
+    }
+  }
+
   async function sortProject(id: ProjectId): Promise<void> {
     const tried = new Set<ThreadId>();
     for (;;) {
       // Read again each round: the last batch added categories, and the user may have changed the instructions.
       const project = ports.projects().find((p) => p.id === id);
-      const batch = project ? ports.unsorted(id).filter((t) => !tried.has(t)).slice(0, SORT_BATCH) : [];
+      const small = (await ports.onDevice?.()) ?? false;
+      const batch = project ? ports.unsorted(id).filter((t) => !tried.has(t)).slice(0, small ? ON_DEVICE_BATCH : SORT_BATCH) : [];
       if (!project || batch.length === 0) return setState(id, "idle");
       batch.forEach((t) => tried.add(t));
       setState(id, "sorting");
@@ -154,7 +189,9 @@ export function createProjectSorter(ports: ProjectSorterPorts, options: { deboun
         items.forEach((x) => tried.delete(x.id));
         continue;
       }
-      const answer = parseSortAnswer(await ports.complete(projectSortPrompt(project.mode === "custom" ? project.instructions : null), buildSortRequest(project, items.map((x) => x.item))));
+      // The first time, look past this batch, so the categories suit the whole project.
+      const ahead = small && project.mode === "smart" && project.categories.length === 0 ? (await Promise.all(ports.unsorted(id).filter((t) => !tried.has(t)).slice(0, SORT_BATCH).map(read))).filter((x) => x !== null) : [];
+      const answer = await ask(project, items.map((x) => x.item), small ? await planFor(project, [...items.map((x) => x.item), ...ahead].map((x) => x.subject)) : null);
       if (disposed) return;
       const { categories, groups } = resolveGroups(project, items.map((x) => x.id), answer);
       const saved = ports.save(project, categories, groups);

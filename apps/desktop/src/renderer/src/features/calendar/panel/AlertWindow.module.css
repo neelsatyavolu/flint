@@ -1,0 +1,7 @@
+.alert { height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; background: var(--plane-2); }
+.head { display: flex; align-items: flex-start; gap: 8px; }
+.head > div { flex: 1; min-width: 0; }
+.head h1 { margin: 0; font: 600 16px / 22px var(--font-ui); letter-spacing: -0.01em; color: var(--fg); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.head p { margin: 2px 0 0; font: 400 13px / 18px var(--font-ui); color: var(--fg-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foot { display: flex; justify-content: flex-end; gap: 8px; }
+.foot button:last-child { flex: 1; }

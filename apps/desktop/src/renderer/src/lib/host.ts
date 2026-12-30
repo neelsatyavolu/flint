@@ -1,5 +1,6 @@
 import type { PairingUiEvent } from "@flint/core/pairing/controller";
 import type { PairedDevice } from "@flint/core/pairing/devices";
+import type { UpdateSnapshot } from "../../../preload/update-status";
 import { readStored, writeStored } from "./storage";
 
 /** Shape of window.flintHost (declared by preload). Kept local so renderer code needs no global augmentation. */
@@ -18,6 +19,23 @@ export type FlintHost = {
     devices(): Promise<PairedDevice[]>;
     forget(pairedAt: number): Promise<PairedDevice[]>;
     onEvent(cb: (event: PairingUiEvent) => void): () => void;
+  };
+  /** The menu bar panel and the meeting alert. Main ignores these from the main window. */
+  panel?: {
+    hide(): Promise<void>;
+    /** Opens the main window and runs a menu action there. */
+    open(action: string, arg?: string): Promise<void>;
+    /** Closes the alert and shows it again in some minutes. */
+    later(eventId: string, minutes: number): Promise<void>;
+    onShown(cb: () => void): () => void;
+  };
+  /** App updates. Missing in the web build. */
+  updates?: {
+    status(): Promise<UpdateSnapshot | null>;
+    check(): Promise<void>;
+    /** Restarts into the downloaded update. */
+    install(): Promise<void>;
+    onChange(cb: (status: UpdateSnapshot) => void): () => void;
   };
   /** Absolute path of a dropped or picked file (Electron removed File.path). */
   getPathForFile?(file: File): string;

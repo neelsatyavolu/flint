@@ -1,0 +1,97 @@
+// The menu bar calendar in the real app: the item's text, the panel, an alert window, and what they may call.
+// Run: npx electron-vite build && node e2e/menubar.e2e.mts
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { Page } from "playwright";
+import { addImapAccount, startMail } from "./lib/setup.mts";
+import { cleanup, launch, sleep, SHOTS } from "./lib/app.mts";
+import { results, step, waitForRows } from "./lib/ui.mts";
+
+const MIN = 60_000;
+const gm = await startMail();
+let l = await launch();
+let { app, win } = l;
+const page = async (view: string): Promise<Page> => {
+  for (let i = 0; i < 120; i++) { const p = app.windows().find((w) => w.url().includes(`view=${view}`)); if (p) return p; await sleep(250); }
+  throw new Error(`no ${view} window`);
+};
+type Bar = { tray?: { getTitle(): string; emit(e: string): void } };
+const tray = (run: "title" | "click") => app.evaluate((_e, r) => { const t = (globalThis as Bar).tray!; if (r === "click") t.emit("click"); return t.getTitle(); }, run);
+const visible = (view: string) => app.evaluate(({ BrowserWindow }, v) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes(`view=${v}`) && w.isVisible()), view);
+
+// Playwright can't reach a menu bar item, so keep hold of the one the app makes next.
+const holdTray = () => app.evaluate(({ Tray }) => { const on = Tray.prototype.on; Tray.prototype.on = function (this: never, ...a: never) { (globalThis as Bar).tray = this; return (on as (...x: never) => never).apply(this, a); } as never; });
+
+try {
+  await addImapAccount(win, gm, "alice", "Alice Moreau", { dialog: false });
+  await waitForRows(win, 1);
+  await holdTray();
+
+  await step("the panel opens empty and leads to Settings", async () => {
+    await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: true } }));
+    await sleep(500);
+    await tray("click");
+    const p = await page("panel");
+    await p.getByRole("button", { name: "Add a calendar" }).click();
+    await win.getByRole("switch", { name: "Show in the menu bar" }).waitFor();
+    if (await visible("panel")) throw new Error("the panel stayed open");
+  });
+
+  await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: false } }));
+  await l.close();
+  // An account whose server can't be reached: what was read before still shows. Flint keeps its database to itself, so this happens between two runs.
+  const db = new DatabaseSync(join(l.dataDir, "flint.db"));
+  const start = Date.now() + 5 * MIN + 25_000;
+  const info = { id: "made|up", sourceId: "made", sourceName: "Test", provider: "caldav", name: "Test", color: "#3b82f6", visible: true, primary: true, writable: false, canInvite: false, kind: "events", meet: false };
+  const event = { uid: "u1", title: "Design review", start, end: start + 30 * MIN, allDay: false, startDate: null, endDate: null, location: null, description: null, url: null, status: "confirmed", busy: true, private: false, organizer: null, guests: [], yourResponse: null, conference: { url: "https://meet.example.com/abc", label: "Video call" }, alerts: null, repeat: null, repeats: false, seriesId: null, editable: false };
+  db.prepare("INSERT INTO calendar_accounts (id, kind, name, email, home_url, created_at) VALUES (?,?,?,?,?,?)").run("made", "caldav", "Test", "alice@test.local", "http://127.0.0.1:9/", Date.now());
+  db.prepare("INSERT INTO calendars (id, source_id, key, info_json, synced_from, synced_to, synced_at) VALUES (?,?,?,?,?,?,?)").run("made|up", "made", "up", JSON.stringify(info), Date.now() - 400 * 1440 * MIN, Date.now() + 400 * 1440 * MIN, Date.now());
+  db.prepare("INSERT INTO calendar_events (id, calendar_id, uid, start_at, end_at, event_json, ref_json, words) VALUES (?,?,?,?,?,?,?,?)").run("made|up#1", "made|up", "u1", event.start, event.end, JSON.stringify(event), "{}", "design review");
+  db.close();
+  l = await launch({ dataDir: l.dataDir });
+  ({ app, win } = l);
+  await waitForRows(win, 1);
+  await holdTray();
+
+  await step("the item names the next event and counts down", async () => {
+    await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: true, alertStyle: "window", alertMinutes: 5 } }));
+    await sleep(300);
+    for (let i = 0; i < 20 && !/Design review/.test(await tray("title")); i++) await sleep(250);
+    const text = await tray("title");
+    if (!/Design review {2}in 6 min/.test(text)) throw new Error(`it says "${text}"`);
+    return text;
+  });
+  await step("the panel lists the day", async () => {
+    await tray("click");
+    const p = await page("panel");
+    await p.getByText("Design review").first().waitFor();
+    await sleep(600);
+    await p.screenshot({ path: join(SHOTS, "50-menu-bar-panel.png") });
+    await p.keyboard.press("Escape");
+    await sleep(300);
+    if (await visible("panel")) throw new Error("Escape didn't close it");
+  });
+  await step("the alert window comes up on time and can wait", async () => {
+    const p = await page("alert");
+    await p.getByText("Design review").waitFor();
+    const early = start - 5 * MIN - Date.now();
+    await sleep(500);
+    await p.screenshot({ path: join(SHOTS, "51-meeting-alert.png") });
+    await p.getByRole("button", { name: "In 5 min" }).click();
+    await sleep(400);
+    if (await visible("alert")) throw new Error("it stayed");
+    if (early > 1000) throw new Error(`${early} ms early`);
+  });
+  await step("turning it off removes the panel", async () => {
+    await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: false } }));
+    await sleep(500);
+    if (app.windows().some((w) => w.url().includes("view=panel"))) throw new Error("the panel is still there");
+  });
+} finally {
+  console.log(l.logs.join("").slice(-1800));
+  await l.close();
+  await gm.stop();
+  cleanup(l.dataDir);
+}
+console.log(`\n${results.filter((r) => r.ok).length}/${results.length} steps passed`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);

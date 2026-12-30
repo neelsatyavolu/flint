@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Languages, ListChecks, MessageSquareReply, Sparkles, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, Check, Languages, Laptop, ListChecks, MessageSquareReply, Sparkles, UserRound } from "lucide-react";
+import type { OnDeviceAiState } from "@flint/core";
 import { flint } from "../../../lib/api";
 import { useFlintQuery } from "../../../lib/hooks";
-import { Button, SettingsRow, useToast } from "../../../ui";
+import { Button, SectionLabel, SettingsRow, useToast } from "../../../ui";
 import { AiConnectPanel } from "../ai/AiConnectPanel";
 import { AssistantPage, AutomationPage, PersonalizationPage, TranslationPage, WritingPage } from "../ai/AiPages";
 import { PROVIDER_LABEL } from "../ai/connectMachine";
@@ -37,13 +38,23 @@ export function AiSection({ page: initial }: { page?: string }) {
   return <AiHome onOpen={setPage} />;
 }
 
+const ON_THIS_MAC: Record<OnDeviceAiState, string> = {
+  ready: "Private and free. Your mail stays on this Mac, and it works offline.",
+  off: "Private and free. To use it, turn on Apple Intelligence in System Settings → Apple Intelligence & Siri.",
+  downloading: "Private and free. macOS is still downloading Apple Intelligence. Come back in a few minutes.",
+  unsupported: "Private and free, but it needs a Mac with Apple silicon and macOS 26 or later.",
+};
+
+function InUse() {
+  return <span className={`t-body ${styles.inUse}`}><Check size={16} strokeWidth={1.75} aria-hidden />In use</span>;
+}
+
 function AiHome({ onOpen }: { onOpen: (p: AiPage) => void }) {
   const toast = useToast();
   const { settings: s, save } = useSettingsStore();
   const status = useFlintQuery((api) => api.aiStatus(), [], { mail: false });
   const connect = useAiConnect(() => status.refetch());
   const st = status.data;
-  const connected = st?.connected === true;
 
   const run = async (fn: () => Promise<unknown>, failure: string) => {
     try {
@@ -59,32 +70,40 @@ function AiHome({ onOpen }: { onOpen: (p: AiPage) => void }) {
       <ToggleRow
         icon={<Sparkles size={18} strokeWidth={1.5} />}
         title="Enable +AI"
-        description="Uses your own ChatGPT or Grok subscription. Mail text goes to that provider when you use an AI feature, and every 3 hours for the catch-up on Home, which you can turn off there."
+        description="Works when you ask, and in the background for what you turn on below and the brief on Home."
         checked={s.ai.enabled}
         onChange={(v) => void save({ ai: { enabled: v } })}
       />
 
       <div className={styles.group}>
-        {connected && st ? (
-          <SettingsRow icon={<Bot size={18} strokeWidth={1.5} />} title={`Connected to ${st.provider ? PROVIDER_LABEL[st.provider] : "your provider"}`} description="Choose the model Flint asks.">
-            <ChoiceSelect
-              label="Model"
-              value={st.model ?? ""}
-              choices={[...(st.model ? [] : [{ value: "", label: "Default" }]), ...st.models.map((m) => ({ value: m.id, label: m.label }))]}
-              onChange={(m) => void run(() => flint.aiSetModel(m), "Couldn't change the model. Try again.")}
-            />
-            <Button variant="ghost" onClick={() => void run(() => flint.aiDisconnect(), "Couldn't disconnect. Try again.")}>Disconnect</Button>
-          </SettingsRow>
-        ) : (
-          <div className="t-body" style={{ paddingTop: "var(--s-2)" }}>
-            <div style={{ font: "500 var(--text-setting) / 20px var(--font-ui)" }}>Not connected</div>
-            <div className={styles.muted}>Sign in with the subscription you already have. Flint never sees your password.</div>
-            <AiConnectPanel connect={connect} />
-          </div>
-        )}
+        <SectionLabel className={styles.groupLabel}>Who answers</SectionLabel>
+        <SettingsRow icon={<Laptop size={18} strokeWidth={1.5} />} title="This Mac" description={st ? ON_THIS_MAC[st.onDevice] : "Checking…"}>
+          {st?.provider === "apple" ? <InUse />
+            : <Button variant={st?.connected ? "ghost" : "primary"} disabled={st?.onDevice !== "ready"} onClick={() => void run(() => flint.aiUseOnDevice(true), "Couldn't switch. Try again.")}>Use this Mac</Button>}
+        </SettingsRow>
+        <SettingsRow
+          icon={<Bot size={18} strokeWidth={1.5} />}
+          title={st?.signedIn ? PROVIDER_LABEL[st.signedIn] : "ChatGPT or Grok"}
+          description={`Stronger with long threads and careful writing. Uses ${st?.signedIn ? "your" : "the"} plan you ${st?.signedIn ? "signed in with" : "already pay for"}, and sends the mail you ask about to ${st?.signedIn ? PROVIDER_LABEL[st.signedIn] : "that provider"}.`}
+        >
+          {st?.signedIn && st.provider === "apple" ? <Button variant="ghost" onClick={() => void run(() => flint.aiUseOnDevice(false), "Couldn't switch. Try again.")}>Use {PROVIDER_LABEL[st.signedIn]}</Button> : null}
+          {st?.signedIn && st.provider !== "apple" ? (
+            <>
+              <ChoiceSelect
+                label="Model"
+                value={st.model ?? ""}
+                choices={[...(st.model ? [] : [{ value: "", label: "Default" }]), ...st.models.map((m) => ({ value: m.id, label: m.label }))]}
+                onChange={(m) => void run(() => flint.aiSetModel(m), "Couldn't change the model. Try again.")}
+              />
+              <Button variant="ghost" onClick={() => void run(() => flint.aiDisconnect(), "Couldn't disconnect. Try again.")}>Disconnect</Button>
+            </>
+          ) : null}
+        </SettingsRow>
+        {st && !st.signedIn ? <AiConnectPanel connect={connect} quiet={st.onDevice === "ready"} /> : null}
       </div>
 
       <div className={styles.group}>
+        <SectionLabel className={styles.groupLabel}>What it does</SectionLabel>
         <LinkRow icon={<UserRound size={18} strokeWidth={1.5} />} title="Personalization" description="How you write" onClick={() => onOpen("personalization")} />
         <LinkRow icon={<MessageSquareReply size={18} strokeWidth={1.5} />} title="Writing and replies" description="Smart replies, reply language" onClick={() => onOpen("writing")} />
         <LinkRow icon={<ListChecks size={18} strokeWidth={1.5} />} title="Inbox automation" description="Categorization and summaries" onClick={() => onOpen("automation")} />

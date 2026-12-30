@@ -7,6 +7,7 @@ import { ProviderList, ProviderRow } from "../../onboarding/ProviderRow";
 import { SectionPage } from "../fields";
 import { errorText, useAccounts } from "../useAccounts";
 import { AddCalendarDialog } from "../calendars/AddCalendarDialog";
+import { CalendarPrefs } from "../calendars/CalendarPrefs";
 import { CalendarDetail } from "../calendars/CalendarDetail";
 import { KIND_LABEL, type CalendarKind } from "../calendars/calendarForm";
 import { useCalendars } from "../calendars/useCalendars";
@@ -60,7 +61,7 @@ export function CalendarsSection({ page }: { page?: string }) {
   return (
     <SectionPage
       title="Calendars"
-      description="Where Flint answers invitations, whichever account they arrive on."
+      description="What the Calendar shows, and where Flint answers invitations."
       actions={<Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setChoosing("")}>Add calendar</Button>}
     >
       <div className={styles.listTop}>
@@ -111,6 +112,8 @@ export function CalendarsSection({ page }: { page?: string }) {
           </div>
         </div>
       ) : null}
+
+      <CalendarPrefs />
 
       <Dialog open={choosing !== null} onClose={() => setChoosing(null)} title="Add a calendar" width={460}>
         <div className={styles.stack}>

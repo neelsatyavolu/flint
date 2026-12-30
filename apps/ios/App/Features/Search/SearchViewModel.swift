@@ -40,6 +40,9 @@ final class SearchViewModel {
     private(set) var error: (any Error)?
     private(set) var isLoadingMore = false
 
+    /// The result that was opened, to scroll back to.
+    @ObservationIgnored var opened: ThreadID?
+    @ObservationIgnored private var ran: String?
     private let backend: SearchBackend
     private let debounce: Duration
 
@@ -56,14 +59,16 @@ final class SearchViewModel {
     /// Runs after each edit. The wait makes a burst of typing one search; a newer edit cancels this task.
     func refresh() async {
         guard SearchText.isSearchable(text) else { reset(); return }
+        // Back from a result: the rows are still here.
+        if ran == trimmed, phase == .results { return }
         try? await Task.sleep(for: debounce)
         guard !Task.isCancelled else { return }
         let query = trimmed
         phase = .searching
         serverState = .idle
-        async let found = loadContacts()
+        // People and mail come in together, so a late suggestion never pushes the results down under a finger.
+        let people = await loadContacts()
         await runSearch(query)
-        let people = await found
         guard !Task.isCancelled, query == trimmed else { return }
         contacts = people
     }
@@ -101,6 +106,7 @@ final class SearchViewModel {
 
     private func reset() {
         phase = .idle
+        ran = nil
         results = []
         nextCursor = nil
         contacts = []
@@ -116,6 +122,7 @@ final class SearchViewModel {
             nextCursor = page.nextCursor
             error = nil
             phase = .results
+            ran = query
         } catch {
             guard !Task.isCancelled else { return }
             self.error = error

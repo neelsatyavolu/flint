@@ -9,6 +9,8 @@ import { ProjectSortDialog } from "../../shell/ProjectSortDialog";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { useApp } from "../../state/AppContext";
 import { attachmentsFilterable, filterable, navStore, useNav, type ListFilter as Filter } from "../../state/nav";
+import { askEmpty } from "../../state/deleteForever";
+import { useList } from "../../state/listStore";
 import { useThreadActions } from "../../state/useActions";
 import { CATEGORY_TITLES, viewSubtitle, viewTitle } from "../../state/viewMeta";
 import { BundleSummary, isBundleCategory } from "../ai/BundleSummary";
@@ -86,6 +88,8 @@ export function ListHeader() {
   // A send-only account only has mail of its own in Drafts and Sent.
   const scopes = nav.view === "drafts" || nav.view === "sent" ? accounts : accounts.filter((a) => !a.sendOnly);
   const scoped = scopes.length > 1 && SCOPED_VIEWS.has(nav.view) && !(nav.searchOpen && nav.search.trim());
+  const filled = useList((s) => s.entries.length > 0);
+  const emptying = (nav.view === "trash" || nav.view === "spam") && !(nav.searchOpen && nav.search.trim()) ? nav.view : null;
   const bundle = isBundleCategory(nav.category) ? nav.category : null;
 
   const scopeItems: MenuItem[] = [
@@ -154,6 +158,7 @@ export function ListHeader() {
         </>
       }
     >
+      {emptying && filled ? <Button variant="ghost" size="sm" onClick={() => askEmpty(emptying, nav.accountId)}>Empty {emptying === "trash" ? "Trash" : "Spam"}</Button> : null}
       {bundle ? <BundleSummary category={bundle} /> : null}
       {project ? (
         <IconButton label="Categories" pressed={project.sort !== "off"} onClick={() => setSorting(true)}>

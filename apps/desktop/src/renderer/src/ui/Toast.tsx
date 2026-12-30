@@ -83,7 +83,10 @@ function ToastView({ toast, onDismiss, onAct }: { toast: ToastItem; onDismiss: (
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
     >
-      <span className={styles.message}>{countdown && secondsLeft !== null ? countdown.format(secondsLeft) : toast.message}</span>
+      {countdown && secondsLeft !== null ? (
+        // Announced once: the seconds are for the eye.
+        <><span className="sr-only">{toast.message}</span><span className={styles.message} aria-hidden>{countdown.format(secondsLeft)}</span></>
+      ) : <span className={styles.message}>{toast.message}</span>}
       {toast.action ? (
         <>
           <span className={styles.dot} aria-hidden>·</span>
@@ -123,7 +126,7 @@ function ToastView({ toast, onDismiss, onAct }: { toast: ToastItem; onDismiss: (
 }
 
 /** Bottom-right toasts, above the Ask field. Also turns main-process 'toast' events into toasts, wiring undoToken to "Undo". */
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({ children, corner }: { children: ReactNode; /** A lasting card that keeps the corner itself; toasts stack above it. */ corner?: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   // The list as of the last change, so onDismiss runs outside a state updater, once per toast.
   const live = useRef<ToastItem[]>([]);
@@ -159,7 +162,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       level: e.level,
       // Errors from the core (a send or an action the server refused) stay until read and closed.
       ...(e.level === "error" ? { timeout: 0 } : {}),
-      action: token ? { label: "Undo", onClick: () => void flint.undo(token) } : undefined,
+      action: token ? { label: "Undo", onClick: () => void flint.undo(token).catch(() => show({ message: "Too late to undo that.", level: "error" })) } : undefined,
     });
   });
 
@@ -170,6 +173,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div ref={stack} className={styles.viewport}>
         {toasts.map((t) => <ToastView key={t.id} toast={t} onDismiss={dismiss} onAct={act} />)}
+        {corner}
       </div>
     </ToastContext.Provider>
   );

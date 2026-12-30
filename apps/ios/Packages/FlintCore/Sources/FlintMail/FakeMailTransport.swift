@@ -196,14 +196,16 @@ public actor FakeMailTransport: MailTransport {
         case .all: return true
         case .since(let date): return (env.internalDate ?? env.date ?? .distantPast) >= date
         case .before(let date): return (env.internalDate ?? env.date ?? .distantPast) < date
+        case .larger(let bytes): return (env.size ?? 0) > bytes
+        case .smaller(let bytes): return (env.size ?? 0) < bytes
         case .uid(let set): return resolveContains(set, uid: env.uid)
         case .seen: return env.flags.contains(IMAPFlag.seen)
         case .unseen: return !env.flags.contains(IMAPFlag.seen)
         case .flagged: return env.flags.contains(IMAPFlag.flagged)
         case .header(let name, let value):
             let key = name.lowercased()
-            let actual = key == "message-id" ? env.messageId : env.headers[key]
-            return actual?.localizedCaseInsensitiveContains(value) ?? false
+            if key == "message-id" { return env.messageId.map { MailHeaders.unbracketed($0).lowercased() == MailHeaders.unbracketed(value).lowercased() } ?? false }
+            return env.headers[key]?.localizedCaseInsensitiveContains(value) ?? false
         case .text(let text):
             return env.subject.localizedCaseInsensitiveContains(text) || String(decoding: stored.raw, as: UTF8.self).localizedCaseInsensitiveContains(text)
         case .gmailRaw: throw FlintError(.invalid, "X-GM-RAW is not supported by this server.")

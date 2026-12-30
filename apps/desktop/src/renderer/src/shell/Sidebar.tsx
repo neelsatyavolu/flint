@@ -1,5 +1,5 @@
 import { useMemo, useRef, type DragEvent, type ReactNode } from "react";
-import { Activity, Archive, Ban, CalendarClock, Clock, Eye, FileText, Folder, Home, Inbox, MoreHorizontal, PanelLeft, Pin, Send, Settings, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { Activity, Archive, Ban, CalendarClock, CalendarDays, Clock, Eye, FileText, Folder, Home, Inbox, MoreHorizontal, PanelLeft, Pin, Send, Settings, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { Account, Folder as MailFolder } from "@flint/core";
@@ -10,6 +10,7 @@ import { Avatar, FlintMark, IconButton, useToast } from "../ui";
 import { useApp } from "../state/AppContext";
 import type { ThreadAction } from "../state/actions";
 import { listStore } from "../state/listStore";
+import { useCalendar } from "../features/calendar/calendarStore";
 import { navStore, useNav, type NavTarget } from "../state/nav";
 import { useThreadActions } from "../state/useActions";
 import { isActiveTarget, moreFolders, sidebarCounts, syncSummary } from "../state/sidebarModel";
@@ -103,6 +104,8 @@ export function Sidebar({ rail, onNavigated }: Props) {
   const navRef = useRef<HTMLElement>(null);
   useGlide(navRef, `.${styles.active}`);
 
+  const invitations = useCalendar((c) => c.pending.length);
+
   return (
     <nav ref={navRef} className={clsx(styles.sidebar, rail && styles.rail)} aria-label="Mailboxes">
       <div className={clsx(styles.header, "drag", isMac() && !rail && styles.macInset)}>
@@ -145,6 +148,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
             onDropThreads={dropAs({ type: "inbox" })}
           />
           <Reveal open={!!showInboxChildren} className={styles.group}>{accountChildren("inbox", true)}</Reveal>
+          {item("calendar", "Calendar", <CalendarDays {...ICON} />, invitations, { shortcut: "g c", countNoun: "invitations to answer" })}
           {/* Lives under More until an agent is waiting on the user. */}
           {counts.awaitingApproval > 0 ? agentActivity : null}
           {item("pinned", "Pins", <Pin {...ICON} />, undefined, { shortcut: "g p" })}

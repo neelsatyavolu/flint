@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import clsx from "clsx";
+import { Avatar } from "../../ui/Avatar";
 import { parseDigest } from "./digestParse";
 import type { Citation } from "./aiRun";
 import styles from "./DigestList.module.css";
@@ -27,6 +28,7 @@ export function DigestList({ text, threads, busy = false, showSubject = true, on
               <li key={i}>
                 {item.threadId !== null ? (
                   <button type="button" className={styles.item} onClick={() => onOpen(item.threadId as number)} title={item.subject}>
+                    {item.from ? <span className={styles.face}><Avatar address={item.from.address} name={item.from.name} size={24} /></span> : null}
                     <span className={clsx("t-prose", styles.text)}>{item.text}</span>
                     {showSubject ? <span className={clsx("t-data", styles.ref)}>{item.subject}</span> : null}
                   </button>

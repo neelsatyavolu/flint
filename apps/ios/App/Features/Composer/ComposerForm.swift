@@ -19,6 +19,7 @@ struct ComposerForm: View {
                 ComposerAttachments(attachments: viewModel.fields.attachments) { attachment in
                     Task { await viewModel.removeAttachment(attachment) }
                 }
+                if viewModel.attaching > 0 { attachingRow }
                 ComposerEditor(viewModel: viewModel)
                 ComposerSignatureBlock(viewModel: viewModel)
                 ComposerQuoted(html: viewModel.quotedHTML)
@@ -73,7 +74,7 @@ struct ComposerForm: View {
 
     @ViewBuilder private var recipients: some View {
         RecipientField(
-            label: String(localized: "To", table: "Composer"), identifier: "composer.to", addresses: binding(\.to),
+            label: String(localized: "To", table: "Composer"), identifier: "composer.to", addresses: binding(\.to), text: typing("to"),
             invalid: viewModel.problem == FlintNoRecipients.text,
             autoFocus: viewModel.mode == .new && viewModel.fields.to.isEmpty, suggest: suggest,
             trailing: {
@@ -83,10 +84,10 @@ struct ComposerForm: View {
                 }
             })
         if showCc || !viewModel.fields.cc.isEmpty {
-            RecipientField(label: "Cc", identifier: "composer.cc", addresses: binding(\.cc), autoFocus: showCc && viewModel.fields.cc.isEmpty, suggest: suggest) {}
+            RecipientField(label: "Cc", identifier: "composer.cc", addresses: binding(\.cc), text: typing("cc"), autoFocus: showCc && viewModel.fields.cc.isEmpty, suggest: suggest) {}
         }
         if showBcc || !viewModel.fields.bcc.isEmpty {
-            RecipientField(label: "Bcc", identifier: "composer.bcc", addresses: binding(\.bcc), autoFocus: showBcc && viewModel.fields.bcc.isEmpty, suggest: suggest) {}
+            RecipientField(label: "Bcc", identifier: "composer.bcc", addresses: binding(\.bcc), text: typing("bcc"), autoFocus: showBcc && viewModel.fields.bcc.isEmpty, suggest: suggest) {}
         }
     }
 
@@ -116,6 +117,18 @@ struct ComposerForm: View {
         }
     }
 
+    private var attachingRow: some View {
+        HStack(spacing: FlintMetrics.Space.s3) {
+            ProgressView().controlSize(.small)
+            Text("Adding attachments", tableName: "Composer").flintText(.body, color: FlintColor.fg3)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .frame(minHeight: FlintMetrics.Size.touch)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("composer.attaching")
+    }
+
     private func note(_ text: String, icon: FlintIcon, color: Color, id: String) -> some View {
         HStack(alignment: .top, spacing: FlintMetrics.Space.s2) {
             FlintIconView(icon: icon, size: 14, color: color)
@@ -131,6 +144,10 @@ struct ComposerForm: View {
 
     private func binding(_ path: WritableKeyPath<ComposerFields, [Address]>) -> Binding<[Address]> {
         Binding(get: { viewModel.fields[keyPath: path] }, set: { value in viewModel.edit { $0[keyPath: path] = value } })
+    }
+
+    private func typing(_ field: String) -> Binding<String> {
+        Binding(get: { viewModel.typed[field] ?? "" }, set: { viewModel.typed[field] = $0 })
     }
 
     private func suggest(_ prefix: String) async -> [Contact] {

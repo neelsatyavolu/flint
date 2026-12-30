@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { buildMime } from "../src/mail/compose";
 import { testConnection } from "../src/mail/connect";
 import { oneShotRunner } from "../src/mail/runner";
-import { appendDraft, createSmtp, deleteDraftByUid, fileSentCopy, replaceDraft, sendTracked, sendUntracked } from "../src/mail/send";
+import { appendDraft, createSmtp, purgeDraft, fileSentCopy, replaceDraft, sendTracked, sendUntracked } from "../src/mail/send";
 import { tryStartGreenMail, type GreenMail } from "./greenmail";
 import { addr, makeRig, sourcesIn, uidsIn } from "./harness";
 
@@ -114,7 +114,8 @@ describe.skipIf(!gm)("sending against GreenMail", { timeout: 30_000 }, () => {
     expect(uid1).toBeTypeOf("number");
     expect(await sourcesIn(rig, "Drafts")).toHaveLength(1);
 
-    const uid2 = await replaceDraft(runner, "Drafts", uid1, await draft("second version"));
+    const validity = () => runner.run(async (c) => { const l = await c.getMailboxLock("Drafts"); l.release(); return Number(c.mailbox && c.mailbox.uidValidity); });
+    const uid2 = await replaceDraft(runner, "Drafts", { messageId: null, path: "Drafts", uid: uid1, uidValidity: await validity() }, await draft("second version"));
     const after = await sourcesIn(rig, "Drafts");
     expect(after).toHaveLength(1);
     expect(after[0]).toContain("second version");
@@ -127,7 +128,25 @@ describe.skipIf(!gm)("sending against GreenMail", { timeout: 30_000 }, () => {
       } finally { lock.release(); }
     });
 
-    await deleteDraftByUid(runner, "Drafts", uid2!);
+    await expect(purgeDraft(runner, { draftsPath: "Drafts", gmailTrash: null }, { messageId: null, path: "Drafts", uid: uid2!, uidValidity: 1 })).rejects.toThrow("rebuilt");
+    await purgeDraft(runner, { draftsPath: "Drafts", gmailTrash: null }, { messageId: null, path: "Drafts", uid: uid2!, uidValidity: await validity() });
+    expect(await uidsIn(rig, "Drafts")).toHaveLength(0);
+  });
+
+  it("replaces only its own copy of a draft another app has edited meanwhile", async () => {
+    const rig = makeRig(gm!, "bob");
+    const runner = oneShotRunner(rig.account, async () => rig.auth);
+    const draft = (text: string, messageId: string) => buildMime({ from: { name: "Bob", address: addr("bob") }, to: [], subject: "Shared", html: `<p>${text}</p>`, messageId, keepBcc: true });
+    const mine = await appendDraft(runner, "Drafts", await draft("mine", "shared@test.local"));
+    await appendDraft(runner, "Drafts", await draft("written on the phone", "shared@test.local"));
+    await replaceDraft(runner, "Drafts", { messageId: "shared@test.local", path: "Drafts", uid: mine }, await draft("mine again", "next@test.local"));
+    const left = (await sourcesIn(rig, "Drafts")).join("\n");
+    expect(left).toContain("written on the phone");
+    expect(left).toContain("mine again");
+    expect(left).not.toContain("<p>mine</p>");
+    // Deleting the draft itself takes every copy.
+    await purgeDraft(runner, { draftsPath: "Drafts", gmailTrash: null }, { messageId: "shared@test.local", path: "Drafts", uid: mine });
+    await purgeDraft(runner, { draftsPath: "Drafts", gmailTrash: null }, { messageId: "next@test.local", path: null, uid: null });
     expect(await uidsIn(rig, "Drafts")).toHaveLength(0);
   });
 

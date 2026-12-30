@@ -67,11 +67,12 @@ struct RuleEditorView: View {
     @Environment(SettingsLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var draft: RuleDraft?
+    @State private var original: RuleDraft?
     @State private var tried = false
     @State private var busy = false
 
     var body: some View {
-        SettingsPage(title: ruleId == nil ? sl("New rule") : sl("Rule"), identifier: "rule") {
+        SettingsPage(title: ruleId == nil ? sl("New rule") : sl("Rule"), identifier: "rule", unsaved: draft != original) {
             if draft != nil { editor }
         }
         .task(id: library.isLoaded) { loadDraft() }
@@ -84,6 +85,7 @@ struct RuleEditorView: View {
         } else if ruleId == nil {
             draft = RuleDraft(sortOrder: (library.rules.map(\.sortOrder).max() ?? 0) + 1)
         }
+        original = draft
     }
 
     @ViewBuilder private var editor: some View {

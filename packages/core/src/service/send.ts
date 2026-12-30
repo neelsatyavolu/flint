@@ -204,7 +204,6 @@ export function wireSendLifecycle(ctx: ServiceContext, serverDrafts: ServerDraft
         const draft = store.getDraft(draftId);
         if (!draft) return;
         await serverDrafts.remove(draftId);
-        store.deleteDraft(draftId);
         await removeDraftDir(draftDir(ctx.platform.dataDir, draftId));
         ctx.emit({ type: "mail_changed", accountId: draft.accountId, threadIds: draft.threadId === null ? [] : [draft.threadId] });
       })().catch((e: Error) => log.warn("could not clean up a sent draft", { draftId, reason: e.message }));

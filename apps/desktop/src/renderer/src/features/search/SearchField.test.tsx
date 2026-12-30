@@ -7,7 +7,7 @@ describe("SearchField operator hints", () => {
   it("is a combobox that points at the active hint while hints show", () => {
     render(<SearchField />);
     const input = screen.getByRole("combobox", { name: "Search mail" });
-    const list = screen.getByRole("listbox", { name: "Search operators" });
+    const list = screen.getByRole("listbox", { name: "Search suggestions" });
     const options = screen.getAllByRole("option");
     expect(input.getAttribute("aria-controls")).toBe(list.id);
     expect(input.getAttribute("aria-expanded")).toBe("true");

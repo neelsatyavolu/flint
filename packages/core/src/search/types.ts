@@ -10,10 +10,14 @@ export type ParsedSearch = {
   subject: SearchFilter[];
   in: SearchFilter[];           // inbox, sent, drafts, trash, spam, archive or a folder name
   account: SearchFilter[];      // account email
+  filename: SearchFilter[];     // part of an attachment's name
   hasAttachment: boolean | null; // false when written as -has:attachment
   unread: boolean | null;       // is:unread = true, is:read = false
   pinned: boolean | null;
   snoozed: boolean | null;
+  muted: boolean | null;
+  larger: number | null;        // bytes, exclusive
+  smaller: number | null;       // bytes, exclusive
   before: number | null;        // epoch ms, start of that local day (exclusive)
   after: number | null;         // epoch ms, start of that local day (inclusive)
 };

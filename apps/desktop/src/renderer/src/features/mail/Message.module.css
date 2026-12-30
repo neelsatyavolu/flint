@@ -77,6 +77,9 @@
 .messageText { font: 400 var(--text-message, 14.5px) / var(--lh-message, 22px) var(--font-ui); max-width: none; }
 .prose { color: var(--fg); }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.translated { animation: comeIntoFocus 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes comeIntoFocus { from { opacity: 0.4; filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) { .translated { animation: none; } }
 .quoted { margin-top: 8px; color: var(--fg-3); }
 .quotePill { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 18px; margin-top: 8px; padding: 0; border: 0; border-radius: var(--r-round); background: var(--active); color: var(--fg-2); }
 .quotePill:hover { background: var(--line-strong); color: var(--fg); }

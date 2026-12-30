@@ -5,9 +5,12 @@ struct SettingsPage<Content: View, Trailing: View>: View {
     let title: String
     let identifier: String
     var showsBack = true
+    /// There are changes that leaving would lose: Back asks first.
+    var unsaved = false
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
+    @State private var asksToLeave = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,7 +18,7 @@ struct SettingsPage<Content: View, Trailing: View>: View {
                 title: title,
                 leading: {
                     if showsBack {
-                        FlintIconButton(icon: .arrowLeft, label: sl("Back"), identifier: "settings.back") { dismiss() }
+                        FlintIconButton(icon: .arrowLeft, label: sl("Back"), identifier: "settings.back") { if unsaved { asksToLeave = true } else { dismiss() } }
                     }
                 },
                 trailing: { trailing })
@@ -31,14 +34,19 @@ struct SettingsPage<Content: View, Trailing: View>: View {
         }
         .background(FlintColor.plane1.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .interactiveDismissDisabled(unsaved)
+        .alert(sl("Discard your changes?"), isPresented: $asksToLeave) {
+            Button(sl("Keep editing"), role: .cancel) {}
+            Button(sl("Discard"), role: .destructive) { dismiss() }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings.\(identifier).root")
     }
 }
 
 extension SettingsPage where Trailing == EmptyView {
-    init(title: String, identifier: String, showsBack: Bool = true, @ViewBuilder content: () -> Content) {
-        self.init(title: title, identifier: identifier, showsBack: showsBack, trailing: { EmptyView() }, content: content)
+    init(title: String, identifier: String, showsBack: Bool = true, unsaved: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, identifier: identifier, showsBack: showsBack, unsaved: unsaved, trailing: { EmptyView() }, content: content)
     }
 }
 

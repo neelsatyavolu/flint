@@ -265,6 +265,31 @@ describe.skipIf(!gm)("compose and send against GreenMail", { timeout: 90_000 }, 
     await waitFor(async () => (await mailbox(gm!, "alice", "Drafts")).length === 0, "the server draft to be removed", 15_000);
   });
 
+  it("deletes several drafts at once, wherever they were started, and a sync doesn't bring them back", async () => {
+    const subjects = async () => (await svc().listThreads({ view: "drafts" })).items.map((i) => i.subject).filter((s) => s.startsWith("Bulk")).sort();
+    await onServer(gm!, "alice", async (c) => {
+      await c.mailboxCreate("Drafts").catch(() => undefined);
+      for (const n of [1, 2, 3]) {
+        const raw = [`From: Alice <${addrOf("alice")}>`, `Subject: Bulk web ${n}`, `Message-ID: <bulk-${n}@gmail.example>`, "Date: Mon, 26 Oct 2026 09:00:00 +0000", "", "Hi", ""].join("\r\n");
+        await c.append("Drafts", Buffer.from(raw), ["\\Draft", "\\Seen"]);
+      }
+    });
+    const local = await svc().createDraft({ mode: "new", to: [person("bob")], subject: "Bulk local" });
+    await svc().updateDraft(local.id, { html: "<p>saved</p>" });
+    await waitFor(async () => (await mailbox(gm!, "alice", "Drafts")).length === 4, "the drafts on the server", 25_000);
+    await svc().syncNow();
+    await waitFor(async () => (await subjects()).length === 4, "the drafts in the list", 25_000);
+
+    const rows = (await svc().listThreads({ view: "drafts" })).items.filter((i) => i.subject.startsWith("Bulk"));
+    const deletes = rows.map((r) => (r.draft!.draftId !== null ? svc().deleteDraft(r.draft!.draftId) : svc().deleteServerDraft(r.draft!.messageId!)));
+    expect(await subjects()).toEqual([]); // gone before the server has answered
+    await Promise.all(deletes);
+    expect(await mailbox(gm!, "alice", "Drafts")).toEqual([]);
+    await svc().syncNow();
+    await sleep(1500);
+    expect(await subjects()).toEqual([]);
+  });
+
   it("lists server and local drafts once each and opens a server draft linked to its copy", async () => {
     const draftsView = async (): Promise<ThreadListItem[]> => (await svc().listThreads({ view: "drafts" })).items;
     const bySubject = async (subject: string): Promise<ThreadListItem[]> => (await draftsView()).filter((i) => i.subject === subject);

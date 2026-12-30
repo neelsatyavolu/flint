@@ -17,12 +17,13 @@ public enum InverseOps {
 
     private enum Home: Hashable { case inbox, trash, spam, archive, folder(FolderID) }
 
-    /// Where a message lived before the action, from the snapshot's membership. Sent and draft mail never moves.
+    /// Where a message lived before the action, from the snapshot's membership. Sent mail never moves; drafts only go to Trash.
     private static func home(_ store: any FoldersRepository, _ memberFolderIds: [FolderID]) async -> Home? {
         var folders: [Folder] = []
         for id in memberFolderIds { if let folder = try? await store.folder(id: id) { folders.append(folder) } }
         let roles = Set(folders.compactMap(\.role))
-        if roles.contains(.sent) || roles.contains(.drafts) { return nil }
+        if let drafts = folders.first(where: { $0.role == .drafts }) { return .folder(drafts.id) }
+        if roles.contains(.sent) { return nil }
         if roles.contains(.inbox) { return .inbox }
         if roles.contains(.trash) { return .trash }
         if roles.contains(.spam) { return .spam }

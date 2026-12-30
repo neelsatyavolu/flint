@@ -152,30 +152,41 @@ export function useComposerSession(key: SessionKey, options: { trackMeta?: boole
     }
   }, []);
 
-  /** Saves the draft, or deletes it when there is nothing worth keeping. Resolves true when it was kept. */
-  const close = useCallback(async (): Promise<boolean> => {
+  /** Saves the draft, or deletes it when there is nothing worth keeping. "failed": it is not saved, so keep it on screen. */
+  const close = useCallback(async (): Promise<"kept" | "empty" | "failed"> => {
     const id = draftIdRef.current;
     const f = fieldsRef.current;
-    if (id === null || !f) return false;
+    if (id === null || !f) return "empty";
     const reply = draft?.mode === "reply" || draft?.mode === "replyAll";
     const untouched = isBodyEmpty(f.html) && f.attachments.length === 0 && (reply || (countRecipients(f) === 0 && f.subject.trim() === ""));
     try {
       if (untouched) {
         saverRef.current?.cancel();
-        await flint.deleteDraft(id);
-        return false;
+        await flint.deleteDraft(id).catch(() => undefined); // empty either way
+        return "empty";
       }
       await saverRef.current?.flush();
     } catch (err) {
-      setError(messageOf(err));
+      setError(`This draft isn't saved yet. ${messageOf(err)}`);
+      return "failed";
     }
-    return true;
+    return "kept";
   }, [draft?.mode]);
 
-  const discard = useCallback(async () => {
+  /** False when the draft could not be deleted; it stays open then. */
+  const discard = useCallback(async (): Promise<boolean> => {
     const id = draftIdRef.current;
-    saverRef.current?.cancel();
-    if (id !== null) await flint.deleteDraft(id).catch(() => undefined);
+    const dropped = saverRef.current?.cancel();
+    if (id === null) return true;
+    try {
+      await flint.deleteDraft(id);
+      return true;
+    } catch (err) {
+      // It stays open, so what was typed last must still be saved before it can be sent.
+      if (dropped) saverRef.current?.push(dropped);
+      setError(`Couldn't delete this draft. ${messageOf(err)}`);
+      return false;
+    }
   }, []);
 
   return {

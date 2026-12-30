@@ -5,7 +5,8 @@ import styles from "./forms.module.css";
 
 export type CheckboxProps = {
   checked: boolean;
-  onChange: (checked: boolean) => void;
+  /** `shift`: the Shift key was held, for selecting a range. */
+  onChange: (checked: boolean, shift: boolean) => void;
   label?: ReactNode;
   /** Accessible name when `label` is not shown. */
   ariaLabel?: string;
@@ -28,7 +29,7 @@ export function Checkbox({ checked, onChange, label, ariaLabel, indeterminate = 
         checked={checked}
         disabled={disabled}
         aria-label={label ? undefined : ariaLabel}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => onChange(e.target.checked, (e.nativeEvent as unknown as MouseEvent).shiftKey === true)}
       />
       <span className={styles.box} aria-hidden>
         {indeterminate ? <Minus size={12} strokeWidth={2} /> : <Check size={12} strokeWidth={2} />}

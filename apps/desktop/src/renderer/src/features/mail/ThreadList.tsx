@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
@@ -7,6 +7,7 @@ import { AnchoredMenu, EmptyState, SkeletonRows, Button } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { useAppCore, useSidebar } from "../../state/AppContext";
 import { groupByDate, rangeIds, type LabelRow } from "../../state/grouping";
+import { askDeleteForever } from "../../state/deleteForever";
 import { listStore, useList } from "../../state/listStore";
 import { filterable, navStore, useNav, type ListFilter } from "../../state/nav";
 import { LABEL_ROW_HEIGHT, rowHeight } from "../../state/rowMetrics";
@@ -220,17 +221,19 @@ export function ThreadList() {
 
   // The scroller stays mounted across lists that paint from memory: a list seen before comes back where it was left,
   // a new one starts at the top.
-  useEffect(() => {
-    const place = listStore.getState().restored;
-    if (scrollRef.current) scrollRef.current.scrollTop = place?.scrollTop ?? 0;
-    if (place?.cursorKey && navStore.getState().cursorKey === null) navStore.getState().setCursor(place.cursorKey);
-  }, [listKey]);
+  // While a list still loads, the rows of the one before stay where they are.
+  useLayoutEffect(() => {
+    if (stale) return;
+    const place = listStore.getState().place();
+    if (scrollRef.current) scrollRef.current.scrollTop = place.scrollTop;
+    if (place.cursorKey && navStore.getState().cursorKey === null) navStore.getState().setCursor(place.cursorKey);
+  }, [listKey, stale, pending]);
 
   const onScroll = useCallback(() => {
     const top = scrollRef.current?.scrollTop ?? 0;
     const next = activeLabelIndex(labelIdx, offsets, top);
     setStickyAt((cur) => (cur === next ? cur : next));
-    listStore.getState().savePlace({ scrollTop: top });
+    if (!listStore.getState().stale) listStore.getState().savePlace({ scrollTop: top });
   }, [labelIdx, offsets]);
   useEffect(onScroll, [onScroll]);
 
@@ -260,8 +263,7 @@ export function ThreadList() {
       n.toggleSelected(item.id);
       n.setCursor(key);
     } else if (e.shiftKey) {
-      n.setSelected(rangeIds(listStore.getState().entries, n.cursorKey ?? (n.openId !== null ? `t${n.openId}` : null), key));
-      n.setCursor(key);
+      n.extendTo(key, (from, to) => rangeIds(listStore.getState().entries, from, to));
     } else if (n.view === "drafts") {
       n.setCursor(key);
       void openDraftRow(item, toast.show);
@@ -270,11 +272,11 @@ export function ThreadList() {
     }
   }, [toast.show]);
 
-  const onCheck = useCallback((item: ThreadListItem) => {
+  const onCheck = useCallback((item: ThreadListItem, shift: boolean) => {
     const n = navStore.getState();
+    if (shift) n.extendTo(`t${item.id}`, (from, to) => rangeIds(listStore.getState().entries, from, to));
     // A checkbox picks just this row: unlike Cmd-click, it does not pull the open thread into the selection.
-    n.setSelected(n.selected.includes(item.id) ? n.selected.filter((id) => id !== item.id) : [...n.selected, item.id]);
-    n.setCursor(`t${item.id}`);
+    else n.check(item.id);
   }, []);
 
   const onBundle = useCallback((b: Bundle) => navStore.getState().openCategory(b.category), []);
@@ -282,7 +284,11 @@ export function ThreadList() {
   const onPin = useCallback((i: ThreadListItem) => void run({ type: "pin", pinned: !i.pinned }, [i.id]), [run]);
   const onArchive = useCallback((i: ThreadListItem) => void run({ type: "archive" }, [i.id]), [run]);
   const onTrash = useCallback(
-    (i: ThreadListItem) => (i.draft?.draftId != null ? void deleteDraftRow(i.draft.draftId, toast.show) : void run({ type: "trash" }, [i.id])),
+    (i: ThreadListItem) => {
+      if (i.draft) deleteDraftRow(i, toast.show);
+      else if (navStore.getState().view === "trash") askDeleteForever([i.id]);
+      else void run({ type: "trash" }, [i.id]);
+    },
     [run, toast.show],
   );
   const onSnooze = useCallback((i: ThreadListItem) => openSnooze([i.id]), []);

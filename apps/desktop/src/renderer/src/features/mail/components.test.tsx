@@ -70,7 +70,7 @@ describe("ThreadRow", () => {
     const p = props({ onCheck: vi.fn() });
     render(<ThreadRow {...p} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Quarterly plan" }));
-    expect(p.onCheck).toHaveBeenCalledWith(p.item);
+    expect(p.onCheck).toHaveBeenCalledWith(p.item, false);
     expect(p.onSelect).not.toHaveBeenCalled();
   });
   it("starts a drag only when asked to", () => {

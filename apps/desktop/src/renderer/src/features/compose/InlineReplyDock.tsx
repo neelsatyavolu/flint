@@ -3,6 +3,7 @@ import { EyeOff } from "lucide-react";
 import clsx from "clsx";
 import type { Signature, Template } from "@flint/core";
 import { useInlineReply } from "../../state/inlineReply";
+import { canArchiveIn, useNav } from "../../state/nav";
 import { AppContext } from "../../state/AppContext";
 import { formatRecipients } from "../../lib/format";
 import { Button } from "../../ui/Button";
@@ -55,7 +56,13 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
     useInlineReply.getState().setLiveDraft(null);
     onCloseRef.current(result);
   };
-  const flow = useSendFlow(session, () => finish({ draftId: null, reason: "sent" }));
+  const archiveAfter = useRef(false);
+  const flow = useSendFlow(session, () => finish({ draftId: null, reason: "sent", ...(archiveAfter.current ? { archive: true } : {}) }));
+  const send = (opts: { sendAt?: number; archive?: boolean } = {}) => {
+    archiveAfter.current = opts.archive === true;
+    void flow.attempt(opts.sendAt === undefined ? undefined : { sendAt: opts.sendAt });
+  };
+  const canArchive = useNav((s) => canArchiveIn(s));
   const selfAddresses = useContext(AppContext)?.selfAddresses ?? [];
   const seeded = useRef(false);
 
@@ -92,7 +99,8 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
   if (!fields || !draft) {
     return (
       <section className={clsx(styles.dock, styles.loading)} aria-busy="true" aria-label="Reply">
-        <span className="t-body" style={{ color: "var(--fg-3)" }}>{session.error ?? "Opening reply"}</span>
+        <ReplyHeader title={session.error ? "Couldn't open the reply" : "Opening reply"} onClose={() => finish({ draftId: null, reason: "closed" })} />
+        {session.error ? <p className={`t-body ${styles.err}`} role="alert">{session.error}</p> : null}
       </section>
     );
   }
@@ -103,8 +111,8 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
   const forward = draft.mode === "forward";
 
   const close = async () => {
-    const kept = await session.close();
-    finish({ draftId: kept ? draft.id : null, reason: "closed" });
+    const result = await session.close();
+    if (result !== "failed") finish({ draftId: result === "kept" ? draft.id : null, reason: "closed" });
   };
   const expand = async () => {
     session.keep();
@@ -114,8 +122,7 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
     finish({ draftId: draft.id, reason: "expanded" });
   };
   const discard = async () => {
-    await session.discard();
-    finish({ draftId: null, reason: "discarded" });
+    if (await session.discard()) finish({ draftId: null, reason: "discarded" });
   };
   const applyTemplate = (t: Template) => {
     if (t.subject && fields.subject.trim() === "") patch({ subject: t.subject });
@@ -129,9 +136,12 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey) {
       e.preventDefault();
       setSendLaterOpen(true);
+    } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.altKey && canArchive) {
+      e.preventDefault();
+      send({ archive: true });
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      void flow.attempt();
+      send();
     } else if (e.key === "Escape" && !document.querySelector("[role=menu],[role=listbox]:not([aria-label=Conversations]),[role=dialog]")) {
       e.preventDefault();
       e.stopPropagation();
@@ -194,14 +204,15 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
           onAttach={() => fileInput.current?.click()}
           onTemplate={applyTemplate}
           onRemind={(at) => patch({ remindAt: at })}
-          onSendLater={(at) => void flow.attempt({ sendAt: at })}
+          onSendLater={(at) => send({ sendAt: at })}
           sendLaterOpen={sendLaterOpen}
           onSendLaterOpenChange={setSendLaterOpen}
           onToggleTrack={() => patch({ track: !fields.track })}
           onFrom={(o) => body.current?.setSignature(session.chooseFrom(o))}
           onSignature={applySignature}
           onDiscard={() => setConfirmDiscard(true)}
-          onSend={() => void flow.attempt()}
+          onSend={() => send()}
+          onSendArchive={canArchive ? () => send({ archive: true }) : undefined}
         />
         <Dialog
           open={flow.confirm !== null}

@@ -17,6 +17,9 @@ extension FlintService {
     /// Opens a draft that exists only on the server (started in Gmail on the web or another app) as a local draft.
     public func openServerDraft(messageId: MessageRowID) async throws -> Draft { try await core.openServerDraft(messageId) }
 
+    /// Deletes a draft that exists only on the server for good.
+    public func deleteServerDraft(messageId: MessageRowID) async throws { try await core.deleteServerDraft(messageId) }
+
     /// Copies the file into the draft (at most 25 MB each). Pass a URL the app can read, for example one from a document picker.
     public func addAttachment(draftId: Int, file: URL) async throws -> Draft { try await core.addAttachment(draftId: draftId, file: file) }
     public func removeAttachment(draftId: Int, attachmentId: String) async throws -> Draft {

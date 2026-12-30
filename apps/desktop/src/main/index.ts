@@ -7,13 +7,14 @@ import { PORCHLIGHT_HOST } from "@flint/core/porchlight/config";
 import { initLog, logger } from "@flint/core/log";
 import type { FlintService } from "@flint/core/service/index";
 import type { Settings } from "@flint/core/types";
-import type { BrowserWindow, IpcMainEvent } from "electron";
-import { app, dialog, ipcMain, nativeTheme, Notification, powerMonitor, session } from "electron";
+import type { IpcMainEvent } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, powerMonitor, session } from "electron";
 import electronUpdater from "electron-updater";
 import { CHANNELS } from "../preload/channels";
 import { APP_ORIGIN, APP_URL, registerAppScheme, serveRenderer } from "./app-protocol";
 import { serveAttachments } from "./attachment-protocol";
 import type { AutofillManager } from "./autofill/manager";
+import { createCalendarBar } from "./calendar/bar";
 import { createDesktopAutofill } from "./autofill/wire";
 import { badgeCount, createBadgeUpdater, type BadgeUpdater } from "./badge";
 import { forwardEvents, registerIpc } from "./ipc";
@@ -32,6 +33,7 @@ app.setName("Flint");
 app.setPath("userData", process.env.FLINT_DATA_DIR?.trim() || join(app.getPath("appData"), "Flint"));
 registerAppScheme();
 
+const UPDATE_FAILED_FLAG = "--update-failed";
 const isDev = !app.isPackaged;
 // Packaged builds never honor environment overrides for the renderer URL or the mock service.
 const devUrl = isDev ? process.env.ELECTRON_RENDERER_URL : undefined;
@@ -220,22 +222,48 @@ async function main(): Promise<void> {
   serviceReady.catch(() => undefined);
 
   serveAttachments(() => service, dataDir);
-  registerIpc({ getWindow: () => mainWindow, getService: () => service, serviceReady, appOrigin, pairing: { dataDir, secrets: platform.secrets } });
+  const calendarBar = createCalendarBar({
+    panelUrl: devUrl ? new URL("panel.html", `${appOrigin}/`).href : `${APP_ORIGIN}/panel.html`,
+    appOrigin,
+    getService: () => service,
+    openApp: (action, arg) => {
+      ensureWindow?.();
+      focusWindow(mainWindow);
+      sendMenu(action, arg);
+    },
+  });
+  app.on("will-quit", () => calendarBar.stop());
+  registerIpc({ getWindow: () => mainWindow, getPanels: calendarBar.windows, getService: () => service, getUpdates: () => updates, serviceReady, appOrigin, pairing: { dataDir, secrets: platform.secrets } });
   // Packaged builds update themselves from GitHub Releases (app-update.yml is written by electron-builder).
   // settings.updates.mode is applied below once the service has loaded the settings.
   let updateMode: UpdateMode = "ask";
+  // Set when the last launch ended in a failed install. Restarting by itself again could go round in circles.
+  const installFailed = process.argv.includes(UPDATE_FAILED_FLAG);
+  const showWindow = (): void => {
+    if (!mainWindow) openWindow(dataDir);
+    else focusWindow(mainWindow);
+  };
   updates = app.isPackaged
     ? createUpdateController({
         updater: electronUpdater.autoUpdater,
         currentVersion: app.getVersion(),
-        getMode: () => updateMode,
+        getMode: () => (installFailed && updateMode === "restart" ? "ask" : updateMode),
+        ...(installFailed ? { problem: "The update couldn't be installed. Flint will try again." } : {}),
+        onStatus: (status) => sendToRenderer(CHANNELS.updateEvent, status),
+        // The card in the window says it too, so a notification only when Flint is not in front.
         announce: (version) => {
-          if (!Notification.isSupported()) return;
-          new Notification({ title: `Flint ${version} is ready`, body: "It installs the next time you quit Flint.", silent: true }).show();
+          if (!Notification.isSupported() || BrowserWindow.getFocusedWindow()) return;
+          const note = new Notification({ title: `Flint ${version} is ready`, body: "Restart Flint to update, or it installs the next time you quit.", silent: true });
+          note.on("click", () => showWindow());
+          note.show();
         },
         restarting: (version) => {
           if (!Notification.isSupported()) return;
           new Notification({ title: `Updating to Flint ${version}`, body: "Flint is restarting to install it. Your drafts are saved.", silent: true }).show();
+        },
+        installFailed: () => {
+          app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== UPDATE_FAILED_FLAG), UPDATE_FAILED_FLAG] });
+          app.exit(0);
         },
         // Stop the service first so the before-quit handler doesn't hold up the installer's quit and relaunch.
         beforeInstall: async () => {
@@ -247,24 +275,19 @@ async function main(): Promise<void> {
           await autofill?.stop();
           await service?.stop().catch((err: unknown) => logger("main").error("service stop failed", { message: String(err) }));
         },
-        ask: async (box) => {
-          const opts = { type: "info" as const, ...box, defaultId: 0, cancelId: box.buttons.length - 1 };
-          const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
-          return (await (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts))).response;
-        },
       })
     : null;
-  installMenu({ isMac, isDev, send: sendMenu, ...(updates ? { checkForUpdates: () => updates?.check(true) } : {}) });
+  installMenu({ isMac, isDev, send: sendMenu, ...(updates ? { checkForUpdates: () => {
+    showWindow();
+    updates?.check(true);
+  } } : {}) });
 
   // Open the window immediately so renderer HTML/JS/CSS load in parallel with mail-engine startup.
   const launchLink = process.argv.find(isFlintLink);
   if (launchLink) pendingLinks.push(launchLink);
   ensureWindow = () => { if (!mainWindow) openWindow(dataDir); };
   openWindow(dataDir);
-  app.on("activate", () => {
-    if (!mainWindow) openWindow(dataDir);
-    else focusWindow(mainWindow);
-  });
+  app.on("activate", showWindow);
 
   autofill = createDesktopAutofill();
   const result = await bootstrapService({
@@ -298,8 +321,13 @@ async function main(): Promise<void> {
   };
   applySettings(initialSettings);
 
+  let calendarKey = JSON.stringify(initialSettings.calendar);
   service.subscribe((e) => {
+    if (e.type === "calendar") calendarBar.changed();
     if (e.type === "settings") {
+      const key = JSON.stringify(e.settings.calendar);
+      if (key !== calendarKey) calendarBar.apply(e.settings.calendar);
+      calendarKey = key;
       applySettings(e.settings);
       if (e.settings.notifications.badge !== badgeMode) {
         badgeMode = e.settings.notifications.badge;
@@ -308,7 +336,8 @@ async function main(): Promise<void> {
     }
     if (e.type === "mail_changed") badge?.request();
   });
-  forwardEvents(service, () => mainWindow);
+  forwardEvents(service, () => [mainWindow, ...calendarBar.windows()]);
+  calendarBar.start(initialSettings.calendar);
   resolveServiceReady(service);
   if (rendererReady) {
     for (const url of pendingLinks.splice(0)) openFlintLink(url);

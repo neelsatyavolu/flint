@@ -91,6 +91,10 @@ export function buildSearchWhere(p: ParsedSearch, now: number): SqlFragment & { 
     parts.push(`${f.negated ? "NOT " : ""}m.account_id IN (SELECT id FROM accounts WHERE lower(email) = ? OR id = ?)`);
     params.push(f.value, f.value);
   }
+  for (const f of p.filename) {
+    parts.push(`${f.negated ? "NOT " : ""}EXISTS (SELECT 1 FROM attachments xt WHERE xt.message_id = m.id AND xt.filename LIKE ? ESCAPE '\\')`);
+    params.push(`%${escapeLike(f.value)}%`);
+  }
   if (p.hasAttachment !== null) parts.push(`m.has_attachments = ${p.hasAttachment ? 1 : 0}`);
   if (p.unread !== null) parts.push(`m.seen = ${p.unread ? 0 : 1}`);
   if (p.pinned !== null) parts.push(p.pinned ? "t.pinned = 1" : "t.pinned = 0");
@@ -98,6 +102,9 @@ export function buildSearchWhere(p: ParsedSearch, now: number): SqlFragment & { 
     parts.push(p.snoozed ? "(t.snoozed_until IS NOT NULL AND t.snoozed_until > ?)" : "(t.snoozed_until IS NULL OR t.snoozed_until <= ?)");
     params.push(now);
   }
+  if (p.muted !== null) parts.push(p.muted ? "t.muted = 1" : "t.muted = 0");
+  if (p.larger !== null) { parts.push("m.size > ?"); params.push(p.larger); }
+  if (p.smaller !== null) { parts.push("m.size < ?"); params.push(p.smaller); }
   if (p.before !== null) { parts.push("m.date < ?"); params.push(p.before); }
   if (p.after !== null) { parts.push("m.date >= ?"); params.push(p.after); }
 
@@ -107,6 +114,6 @@ export function buildSearchWhere(p: ParsedSearch, now: number): SqlFragment & { 
 
 /** True when the search has nothing to match on, so the caller can return an empty page. */
 export function isEmptySearch(p: ParsedSearch): boolean {
-  return !p.terms.some((t) => words(t.text).length > 0) && p.from.length + p.to.length + p.cc.length + p.subject.length + p.in.length + p.account.length === 0
-    && p.hasAttachment === null && p.unread === null && p.pinned === null && p.snoozed === null && p.before === null && p.after === null;
+  return !p.terms.some((t) => words(t.text).length > 0) && p.from.length + p.to.length + p.cc.length + p.subject.length + p.in.length + p.account.length + p.filename.length === 0
+    && p.hasAttachment === null && p.unread === null && p.pinned === null && p.snoozed === null && p.muted === null && p.larger === null && p.smaller === null && p.before === null && p.after === null;
 }

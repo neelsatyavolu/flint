@@ -1,4 +1,5 @@
 import { htmlToText } from "../sanitize/htmlToText";
+import { isPaymentMail, scoreCodes } from "./score";
 
 /**
  * Finds a verification code in one message. Pure: no I/O, no clock. Precision over recall: when unsure, no code.
@@ -8,6 +9,8 @@ import { htmlToText } from "../sanitize/htmlToText";
  * ("530331 is your KAYAK verification code"), or alone on the line after a cue line. Years, phone numbers, prices, order
  * numbers and dates never qualify because the token must stand alone and follow a cue. A bare "Passcode" in a meeting or
  * webinar invite is for joining the call, so it is not a cue there.
+ *
+ * Mail that none of these phrasings fit gets a second look in score.ts, which weighs what stands around each number.
  */
 export type DetectInput = {
   subject: string;
@@ -48,11 +51,13 @@ const SOLE_TOKEN = new RegExp(`^${TOKEN_RE}$`, "i");
 /** Lines that talk about the code or an incident rather than hand one over ("code settings", "may be compromised"). */
 const NOT_A_HANDOVER = /\b(?:settings?(?! up)|enabled|disabled|updated|changed|compromised|may be|might be|has been|have been|was used|were used|did not|didn't|unauthori[sz]ed|suspicious|reset|expired)\b/i;
 /** A cue in a booking or order context is a reference number, not a one-time code. */
-const NOT_A_CODE_CONTEXT = /\b(?:order|booking|reservation|itinerary|receipt|invoice|tracking|flight|ticket|promo|coupon|discount|gift)\b/i;
+const NOT_A_CODE_CONTEXT = /\b(?:parcel|locker|order|booking|reservation|itinerary|receipt|invoice|tracking|flight|ticket|promo|coupon|discount|gift)\b/i;
 
 /** A meeting or webinar invite: its bare "Passcode" is for joining the call, not a one-time code. */
 const MEETING_INVITE = /\b(?:meeting|webinar)[ -]?(?:id|number)\b|\bjoin\s+(?:(?:the|this|our|zoom|teams)\s+)*(?:meeting|webinar)\b/i;
 const BARE_PASSCODE_CUE = /^pass ?code$/i;
+/** On a receipt this is the bank's number for the payment. */
+const PAYMENT_CUE = /^authorization code$/i;
 
 const YEAR_OK_CUE = /verification|otp|one[- ]?time/i;
 
@@ -91,21 +96,21 @@ function normalize(raw: string, cue: string): string | null {
   return ALNUM_OK_CUE.test(cue) && /^[A-Z0-9]{6,8}$/.test(t) ? t : null;
 }
 
-function firstValid(matches: IterableIterator<RegExpMatchArray>, cueOf: (m: RegExpMatchArray) => string, tokenIndex: number, meeting = false): Hit | null {
+function firstValid(matches: IterableIterator<RegExpMatchArray>, cueOf: (m: RegExpMatchArray) => string, tokenIndex: number, skip: RegExp | null = null): Hit | null {
   for (const m of matches) {
     const cue = cueOf(m);
-    if (meeting && BARE_PASSCODE_CUE.test(cue)) continue;
+    if (skip?.test(cue)) continue;
     const token = normalize(m[tokenIndex] ?? "", cue);
     if (token) return { token, cue };
   }
   return null;
 }
 
-function findInline(line: string, meeting = false): Hit | null {
+function findInline(line: string, skip: RegExp | null = null): Hit | null {
   if (line.length > MAX_LINE_CHARS * 2) return null;
   if (NOT_A_CODE_CONTEXT.test(line) || NOT_A_HANDOVER.test(line)) return null;
   return (
-    firstValid(line.matchAll(INLINE), (m) => m[1] ?? "", 2, meeting) ??
+    firstValid(line.matchAll(INLINE), (m) => m[1] ?? "", 2, skip) ??
     firstValid(line.matchAll(BARE_INLINE), () => "code", 1)
   );
 }
@@ -131,11 +136,11 @@ function isCueLine(line: string): boolean {
 }
 
 /** The cue line, then (after at most two blank lines) a line holding nothing but the code. */
-function findAfterCueLine(lines: string[], meeting = false): Hit | null {
+function findAfterCueLine(lines: string[], skip: RegExp | null = null): Hit | null {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     if (!isCueLine(line)) continue;
-    if (meeting && BARE_PASSCODE_CUE.test(CUE_ANYWHERE.exec(line)?.[0] ?? "")) continue;
+    if (skip?.test(CUE_ANYWHERE.exec(line)?.[0] ?? "")) continue;
     let j = i + 1;
     // A wrapped cue sentence continues on up to two more non-blank lines.
     for (let k = 0; k < 2 && j < lines.length && lines[j] !== "" && !SOLE_TOKEN.test(lines[j]!) && lines[j]!.length <= MAX_LINE_CHARS; k++) j++;
@@ -178,8 +183,13 @@ function stripDecoration(line: string): string {
   return line.trim().replace(/^[*_"'“”<>[\](){}]+|[*_"'“”<>[\](){}]+$/g, "").trim();
 }
 
+/** "G-482913" and "FB-51234" are entered without the letters. */
+const dropPrefix = (s: string): string => s.replace(/(^|[\s:"'(])[A-Z]{1,2}-(?=\d{5,8}(?!\w|-))/g, "$1");
+
 function bodyLines(text: string): string[] {
-  return text.replace(/\r/g, "").split("\n").map((l) => l.replace(/[ \t ]+/g, " ").trim());
+  const lines = dropPrefix(text.replace(/\r/g, "")).split("\n").map((l) => l.replace(/[ \t ]+/g, " ").trim());
+  // A code drawn as one box per digit arrives with every digit on a line of its own.
+  return lines.join("\n").replace(/(^|\n)(\d(?:\n+\d){3,7})(?=\n|$)/g, (_, lead: string, digits: string) => lead + digits.replace(/\n+/g, "")).split("\n");
 }
 
 // ---------- Service name ----------
@@ -243,7 +253,7 @@ function serviceFromSubject(subject: string): string | null {
 // ---------- Entry point ----------
 
 export function detectCode(input: DetectInput): DetectedCode | null {
-  const subject = input.subject.replace(/\s+/g, " ").trim();
+  const subject = dropPrefix(input.subject.replace(/\s+/g, " ").trim());
   const resolve = (token: string): DetectedCode => ({
     code: token,
     service: serviceFromSubject(subject) ?? serviceFromSender(input.fromName, input.fromAddress),
@@ -257,21 +267,25 @@ export function detectCode(input: DetectInput): DetectedCode | null {
   const scanBody = (body: string): Hit | null => {
     if (body.length > MAX_BODY_CHARS) return null;
     const meeting = MEETING_INVITE.test(body) || MEETING_INVITE.test(subject);
+    /** A cue that means something else in this mail. */
+    const skip = meeting ? BARE_PASSCODE_CUE : isPaymentMail(body) ? PAYMENT_CUE : null;
     const lines = bodyLines(body);
     for (const line of lines) {
-      const hit = findInline(line, meeting);
+      const hit = findInline(line, skip);
       if (hit) return hit;
     }
-    return findAfterCueLine(lines, meeting) ?? (codeSubject && !meeting ? findLoneCode(lines, subject) : null);
+    return findAfterCueLine(lines, skip) ?? (codeSubject && !meeting ? findLoneCode(lines, subject) : null);
   };
 
-  if (input.text?.trim()) {
-    const hit = scanBody(input.text);
+  const bodies = [...(input.text?.trim() ? [input.text] : []), ...(input.html?.trim() ? [htmlToText(input.html.slice(0, 200_000))] : [])];
+  for (const body of bodies) {
+    const hit = scanBody(body);
     if (hit) return resolve(hit.token);
   }
-  if (input.html?.trim()) {
-    const hit = scanBody(htmlToText(input.html.slice(0, 200_000)));
-    if (hit) return resolve(hit.token);
+  if (MEETING_INVITE.test(subject)) return null;
+  for (const body of bodies) {
+    const token = MEETING_INVITE.test(body) ? null : scoreCodes(subject, bodyLines(body));
+    if (token) return resolve(token);
   }
   return null;
 }

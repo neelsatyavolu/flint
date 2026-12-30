@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { AiProvider, AiStatus } from "@flint/core";
+import type { AiAccountProvider, AiStatus } from "@flint/core";
 import { flint } from "../../../lib/api";
 import { openExternal } from "../../../lib/host";
 import { errorText } from "../useAccounts";
@@ -7,7 +7,7 @@ import { connectReducer, POLL_MS, POLL_TIMEOUT_MS, type ConnectState } from "./c
 
 export type AiConnect = {
   state: ConnectState;
-  start: (provider: AiProvider) => Promise<void>;
+  start: (provider: AiAccountProvider) => Promise<void>;
   submit: (pasted: string) => Promise<void>;
   switchToPaste: () => void;
   cancel: () => void;
@@ -47,7 +47,7 @@ export function useAiConnect(onConnected: (status: AiStatus) => void, opts: { po
     };
   }, [waitingSince, waitingProvider, pollMs, timeoutMs]);
 
-  const start = useCallback(async (provider: AiProvider) => {
+  const start = useCallback(async (provider: AiAccountProvider) => {
     dispatch({ type: "start", provider });
     try {
       const { url, needsPaste } = await flint.aiStartConnect(provider);
@@ -79,6 +79,9 @@ export function useAiConnect(onConnected: (status: AiStatus) => void, opts: { po
     start,
     submit,
     switchToPaste: useCallback(() => dispatch({ type: "usePaste" }), []),
-    cancel: useCallback(() => dispatch({ type: "reset" }), []),
+    cancel: useCallback(() => {
+      void flint.aiCancelConnect().catch(() => undefined);
+      dispatch({ type: "reset" });
+    }, []),
   };
 }

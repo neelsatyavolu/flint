@@ -30,7 +30,7 @@ enum ThreadMovesSQL {
 
     /// New folder membership for one message, or nil to leave it alone.
     private static func nextMembership(
-        _ m: ThreadActionsSQL.MsgState, current: [Int], target: MoveTarget, gmail: Bool, roles: [Int: MailboxRole],
+        _ m: ThreadActionsSQL.MsgState, current: [Int], target: MoveTarget, gmail: Bool, roles: [Int: MailboxRole], onlyDrafts: Bool,
         lookup: Lookup, targetFolder: Folder?
     ) throws -> [Int]? {
         let curRoles = Set(current.compactMap { roles[$0] })
@@ -44,7 +44,8 @@ enum ThreadMovesSQL {
             return ids + [all]
         }
         switch target {
-        case .trash: return m.draft ? nil : [try lookup.need(m.accountId, .trash)]
+        // A reply draft stays in Drafts when its conversation is trashed; a conversation of nothing but drafts goes.
+        case .trash: return m.draft && !onlyDrafts ? nil : [try lookup.need(m.accountId, .trash)]
         case .spam: return m.draft ? nil : [try lookup.need(m.accountId, .spam)]
         case .archive:
             guard !keep || curRoles.contains(.inbox) else { return nil }
@@ -64,6 +65,7 @@ enum ThreadMovesSQL {
         try ThreadActionsSQL.apply(db, threadIds) { msgs in
             let members = try ThreadActionsSQL.members(db, msgs.map(\.id))
             let lookup = Lookup(db)
+            let conversations = Set(msgs.filter { !$0.draft }.map(\.threadId))
             var roles: [Int: MailboxRole] = [:]
             for f in try db.all("SELECT id, role FROM folders") {
                 if let role = (f["role"] as String?).flatMap(MailboxRole.init(rawValue:)) { roles[f["id"]] = role }
@@ -75,7 +77,8 @@ enum ThreadMovesSQL {
             for m in msgs {
                 let cur = members[m.id] ?? []
                 guard let next = try nextMembership(
-                    m, current: cur, target: target, gmail: providers[m.accountId] == .gmail, roles: roles, lookup: lookup, targetFolder: targetFolder)
+                    m, current: cur, target: target, gmail: providers[m.accountId] == .gmail, roles: roles,
+                    onlyDrafts: !conversations.contains(m.threadId), lookup: lookup, targetFolder: targetFolder)
                 else { continue }
                 var unique: [Int] = []
                 for f in next where !unique.contains(f) { unique.append(f) }

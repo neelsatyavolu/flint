@@ -25,18 +25,20 @@ struct StoreSearchTests {
         .object([
             "terms": .array(p.terms.map { .object(["text": .string($0.text), "phrase": .bool($0.phrase), "negated": .bool($0.negated)]) }),
             "from": filters(p.from), "to": filters(p.to), "cc": filters(p.cc), "subject": filters(p.subject),
-            "in": filters(p.in), "account": filters(p.account),
-            "hasAttachment": .fxFlag(p.hasAttachment), "unread": .fxFlag(p.unread), "pinned": .fxFlag(p.pinned), "snoozed": .fxFlag(p.snoozed),
+            "in": filters(p.in), "account": filters(p.account), "filename": filters(p.filename),
+            "hasAttachment": .fxFlag(p.hasAttachment), "unread": .fxFlag(p.unread), "pinned": .fxFlag(p.pinned), "snoozed": .fxFlag(p.snoozed), "muted": .fxFlag(p.muted),
+            "larger": p.larger.map(JSONValue.fxNumber) ?? .null, "smaller": p.smaller.map(JSONValue.fxNumber) ?? .null,
             "before": .fxText(StoreFixtures.dayString(p.before)), "after": .fxText(StoreFixtures.dayString(p.after)),
         ])
     }
 
-    @Test(arguments: StoreSearchTests.cases.filter { ["parseSearch", "parseDay", "buildMatch", "isEmptySearch", "escapeLike", "searchWhere"].contains($0.input["fn"]?.fxString ?? "") })
+    @Test(arguments: StoreSearchTests.cases.filter { ["parseSearch", "parseDay", "parseAge", "buildMatch", "isEmptySearch", "escapeLike", "searchWhere"].contains($0.input["fn"]?.fxString ?? "") })
     func localSearchMatchesSharedFixture(_ c: StoreFixtureCase) throws {
         let fn = try #require(c.input["fn"]?.fxString)
         switch fn {
         case "parseSearch": #expect(json(SearchParser.parse(query(c), calendar: StoreFixtures.calendar)) == c.expect)
         case "parseDay": #expect(StoreFixtures.dayString(SearchParser.parseDay(c.input["value"]?.fxString ?? "", calendar: StoreFixtures.calendar)) == c.expect.fxString)
+        case "parseAge": #expect(StoreFixtures.dayString(SearchParser.parseAge(c.input["value"]?.fxString ?? "", now: c.input["now"]?.fxInt ?? 0, calendar: StoreFixtures.calendar)) == c.expect.fxString)
         case "buildMatch":
             let terms = SearchParser.parse(query(c), calendar: StoreFixtures.calendar).terms
             #expect(SearchSQL.buildMatch(terms, prefixLast: c.input["prefixLast"]?.fxBool ?? false) == c.expect.fxString)
@@ -72,6 +74,8 @@ struct StoreSearchTests {
                 if let v = crit.text { o["text"] = .string(v) }
                 if let v = crit.seen { o["seen"] = .bool(v) }
                 if let v = crit.flagged { o["flagged"] = .bool(v) }
+                if let v = crit.larger { o["larger"] = .fxNumber(v) }
+                if let v = crit.smaller { o["smaller"] = .fxNumber(v) }
                 if let v = crit.since { o["since"] = .string(StoreFixtures.dayString(v) ?? "") }
                 if let v = crit.before { o["before"] = .string(StoreFixtures.dayString(v) ?? "") }
                 return .object(o)

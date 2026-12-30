@@ -62,9 +62,9 @@ public struct SentCopy: Sendable {
         }
     }
 
-    func deleteUids(path: String, uids: [Int]) async throws {
+    func deleteUids(path: String, uids: [Int], uidValidity: Int? = nil) async throws {
         guard !uids.isEmpty else { return }
-        try await runner.run { t in try await t.withMailbox(path) { try await t.expunge(.uids(uids)) } }
+        try await runner.run { t in try await t.withMailbox(path, uidValidity: uidValidity) { try await t.expunge(.uids(uids)) } }
     }
 
     /// Gmail: the copies that also carry the Inbox label, i.e. the copy the user received (self or Bcc-self sends).

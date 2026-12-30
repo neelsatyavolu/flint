@@ -95,9 +95,10 @@ export function ComposerTools(p: ToolsProps): JSX.Element {
 }
 
 /** The signature and discard items of the More menu. */
-export function moreMenuItems(p: { fields: Fields; signatures: Signature[]; onSignature: (s: Signature | null) => void; onDiscard: () => void }): MenuItem[] {
+export function moreMenuItems(p: { fields: Fields; signatures: Signature[]; onSignature: (s: Signature | null) => void; onDiscard: () => void; onSendArchive?: () => void }): MenuItem[] {
   const sigs = signaturesForAccount(p.signatures, p.fields.accountId);
   return [
+    ...(p.onSendArchive ? [{ id: "send-archive", label: "Send and archive", shortcut: "mod+alt+Enter", onSelect: p.onSendArchive } as MenuItem, { type: "separator" } as MenuItem] : []),
     { type: "label", label: "Signature" },
     { id: "sig-none", label: "None", checked: p.fields.signatureId === null, onSelect: () => p.onSignature(null) },
     ...sigs.map((s) => ({ id: `sig${s.id}`, label: s.name, checked: p.fields.signatureId === s.id, onSelect: () => p.onSignature(s) })),

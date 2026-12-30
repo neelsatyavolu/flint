@@ -24,13 +24,16 @@ enum DraftsSQL {
     }
 
     static func create(_ db: Database, _ i: NewDraft, now: EpochMs) throws -> Draft {
-        let id = try db.insert(
+        // Ids are never reused: a deleted draft's upload or attachment folder may still be on its way out.
+        let id = try db.insert("INSERT INTO draft_ids DEFAULT VALUES")
+        try db.run("DELETE FROM draft_ids")
+        try db.run(
             """
-            INSERT INTO drafts (account_id, from_address, mode, source_message_id, thread_id, to_json, cc_json, bcc_json, subject, html,
+            INSERT INTO drafts (id, account_id, from_address, mode, source_message_id, thread_id, to_json, cc_json, bcc_json, subject, html,
               quoted_html, attachments_json, signature_id, track, remind_at, in_reply_to, refs, created_by, updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
-            i.accountId, i.from, i.mode.rawValue, i.sourceMessageId, i.threadId, JSONColumn.encode(i.to), JSONColumn.encode(i.cc),
+            id, i.accountId, i.from, i.mode.rawValue, i.sourceMessageId, i.threadId, JSONColumn.encode(i.to), JSONColumn.encode(i.cc),
             JSONColumn.encode(i.bcc), i.subject, i.html, i.quotedHtml, JSONColumn.encode(i.attachments), i.signatureId, i.track, i.remindAt,
             i.inReplyTo, JSONColumn.encode(i.references), i.createdBy, now)
         return try require(db, id)
@@ -84,8 +87,13 @@ extension GRDBStore: DraftsRepository {
         try await write { db in try DraftsSQL.update(db, id, patch, now: now) }
     }
 
-    public func deleteDraft(_ id: Int) async throws {
-        try await write { db in try db.run("DELETE FROM drafts WHERE id = ?", id) }
+    @discardableResult public func deleteDraft(_ id: Int) async throws -> (accountId: AccountID, meta: DraftMeta)? {
+        try await write { db in
+            guard let draft = try DraftsSQL.get(db, id) else { return nil }
+            let meta = try DraftsSQL.meta(db, id)
+            try db.run("DELETE FROM drafts WHERE id = ?", id)
+            return (draft.accountId, meta)
+        }
     }
 
     /// Newest edit first.
@@ -112,6 +120,21 @@ extension GRDBStore: DraftsRepository {
     /// Reply headers and the server Drafts copy, which `Draft` does not carry.
     public func draftMeta(_ id: Int) async throws -> DraftMeta {
         try await read { db in try DraftsSQL.meta(db, id) }
+    }
+
+    public func setServerCopy(_ id: Int, accountId: AccountID, uid: Int?, messageId: String) async throws -> Bool {
+        try await write { db in
+            try db.run("UPDATE drafts SET server_uid = ?, server_message_id = ? WHERE id = ? AND account_id = ?", uid, messageId, id, accountId)
+            return db.changesCount > 0
+        }
+    }
+
+    public func moveDraft(_ id: Int, to accountId: AccountID) async throws -> DraftMeta {
+        try await write { db in
+            let meta = try DraftsSQL.meta(db, id)
+            try db.run("UPDATE drafts SET account_id = ?, server_uid = NULL, server_message_id = NULL WHERE id = ?", accountId, id)
+            return meta
+        }
     }
 
     public func setDraftMeta(_ id: Int, _ meta: DraftMeta) async throws {

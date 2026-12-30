@@ -15,7 +15,7 @@ enum LazyWeb {
         Task.detached(priority: .utility) { _ = loadedClass() }
     }
 
-    nonisolated private static func loadedClass() -> AnyObject? {
+    nonisolated static func loadedClass() -> AnyObject? {
         if let loaded = NSClassFromString(className) { return loaded }
         guard let directory = Bundle.main.privateFrameworksPath, Bundle(path: directory + "/" + frameworkName)?.load() == true else { return nil }
         return NSClassFromString(className)

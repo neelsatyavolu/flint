@@ -54,6 +54,8 @@ enum FlintIcon: String, CaseIterable, Sendable {
     case arrowLeft = "ArrowLeft"
     case link = "Link"
     case list = "List"
+    case sparkles = "Sparkles"
+    case languages = "Languages"
 }
 
 /// A Lucide glyph at a fixed size. 16 in lists and nav, 20 in toolbars. `--fg-2` unless told otherwise.

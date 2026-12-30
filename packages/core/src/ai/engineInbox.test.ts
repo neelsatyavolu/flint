@@ -49,6 +49,17 @@ describe("inbox tasks in the engine", () => {
     expect(f.calls.filter((c) => /responses$/.test(c.url))).toHaveLength(1);
   });
 
+  it("never puts a sign-in code in the brief", async () => {
+    const { f, ctx } = await setup(true);
+    const code: AiThreadBrief = { ...brief, threadId: 6, subject: "Your sign-in code", from: { name: "Kayak", address: "no-reply@kayak.com" }, lastText: "Your verification code is 530331. It expires in 10 minutes." };
+    const engine = createAiEngine({ ...ctx, listThreadsForAi: async () => [brief, code] }, { loopback: null });
+    engines.push(engine);
+    await engine.runToText({ kind: "digest" });
+    const sent = JSON.stringify(f.calls.map((c) => c.init.body));
+    expect(sent).toContain("Can you confirm Monday?");
+    expect(sent).not.toContain("530331");
+  });
+
   it("complete returns raw model text and needs a connection", async () => {
     const { engine } = await setup(true, "[]");
     expect(await engine.complete("sys", "user")).toBe("[]");

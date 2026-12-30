@@ -54,8 +54,9 @@ final class ReadStatusesModel {
         for id in expanded { await loadDetail(id) }
     }
 
-    /// The foreground poll first (throttled), then the list.
+    /// What this device knows first, then the foreground poll (throttled) and what it brought.
     func onAppear() async {
+        await load()
         await poller.pollIfDue(source)
         await load()
     }

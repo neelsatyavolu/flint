@@ -14,7 +14,7 @@ const mockHelperStatus: BrowserHelperStatus = {
   hostName: CODES_HOST_NAME, extensionId: CODES_EXTENSION_ID, firefoxId: CODES_FIREFOX_ID, wrapperPath: "", wrapperInstalled: false,
   cliAvailable: false, extensionDir: null, browsers: [],
 };
-const aiOff = { provider: null, connected: false, model: null, models: [], enabled: true } as const;
+const aiOff = { provider: null, connected: false, model: null, models: [], enabled: true, onDevice: "unsupported", signedIn: null } as const;
 
 /**
  * In-memory FlintService with empty-but-valid data. Used with FLINT_MOCK=1 and
@@ -107,6 +107,20 @@ export function createMockService(dataDir: string): FlintService {
     async addCalDavAccount() { throw new FlintError("invalid", "Calendars are unavailable in mock mode"); },
     async updateCalendarAccount() { throw notFound("Calendar account"); },
     async removeCalendarAccount() {},
+    async listCalendars() { return []; },
+    async updateCalendar() { throw notFound("Calendar"); },
+    async listEvents() { return { events: [], reminders: [], problems: [], syncedAt: null }; },
+    async searchEvents() { return []; },
+    async createEvent() { throw notFound("Calendar"); },
+    async updateEvent() { throw notFound("Event"); },
+    async deleteEvent() { throw notFound("Event"); },
+    async respondToEvent() { throw notFound("Event"); },
+    async refreshCalendars() {},
+    async pendingInvitations() { return []; },
+    async saveReminder() { throw notFound("Reminder"); },
+    async deleteReminder() {},
+    async macCalendarAccess() { return { events: "unsupported", reminders: "unsupported" }; },
+    async requestMacCalendarAccess() { return { events: "unsupported", reminders: "unsupported" }; },
     async listFolders() { return []; },
     async saveAttachment() { throw notFound("Attachment"); },
     async openAttachment() { throw notFound("Attachment"); },
@@ -149,6 +163,9 @@ export function createMockService(dataDir: string): FlintService {
     async updateDraft(id, patch) { return replaceDraft({ ...getDraft(id), ...patch, updatedAt: Date.now() }); },
     async deleteDraft(id) { drafts = drafts.filter((d) => d.id !== id); },
     async listDrafts() { return [...drafts]; },
+    async deleteServerDraft() {},
+    async deleteForever(ids) { return { deleted: ids.length }; },
+    async emptyFolder() {},
     async openServerDraft() { throw notFound("Draft"); },
     async addAttachment(draftId) { return getDraft(draftId); },
     async removeAttachment(draftId) { return getDraft(draftId); },
@@ -181,8 +198,10 @@ export function createMockService(dataDir: string): FlintService {
 
     async aiStatus() { return { ...aiOff, models: [] }; },
     async aiStartConnect() { throw new FlintError("invalid", "AI is unavailable in mock mode"); },
+    async aiCancelConnect() {},
     async aiFinishConnect() { return { ...aiOff, models: [] }; },
     async aiDisconnect() { return { ...aiOff, models: [] }; },
+    async aiUseOnDevice() { return { ...aiOff, models: [] }; },
     async aiSetModel() { return { ...aiOff, models: [] }; },
     async aiRun() { return { runId: "mock" }; },
     async aiRunToText() { return { text: "" }; },

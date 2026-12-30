@@ -12,6 +12,8 @@ struct ImapSearchCriteria: Hashable, Sendable {
     var text: String?
     var seen: Bool?
     var flagged: Bool?
+    var larger: Int?
+    var smaller: Int?
     var since: Int?
     var before: Int?
 
@@ -58,13 +60,16 @@ enum SearchServer {
             if text.isEmpty { continue }
             parts.append("\(t.negated ? "-" : "")\(t.phrase ? "\"\(text)\"" : text)")
         }
-        for (key, list) in [("from", p.from), ("to", p.to), ("cc", p.cc), ("subject", p.subject)] {
+        for (key, list) in [("from", p.from), ("to", p.to), ("cc", p.cc), ("subject", p.subject), ("filename", p.filename)] {
             for f in list { if let part = gmailFilter(key, f) { parts.append(part) } }
         }
         for f in p.in { if let part = gmailIn(f) { parts.append(part) } }
         if let v = p.hasAttachment { parts.append(v ? "has:attachment" : "-has:attachment") }
         if let v = p.unread { parts.append(v ? "is:unread" : "is:read") }
         if p.pinned == true { parts.append("is:starred") }
+        if let v = p.muted { parts.append(v ? "is:muted" : "-is:muted") }
+        if let v = p.larger { parts.append("larger:\(v)") }
+        if let v = p.smaller { parts.append("smaller:\(v)") }
         if let v = p.after { parts.append("after:\(gmailDay(v, calendar))") }
         if let v = p.before { parts.append("before:\(gmailDay(v, calendar))") }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
@@ -86,6 +91,8 @@ enum SearchServer {
             .sorted { $0.utf16.count > $1.utf16.count }.first
         if let v = p.unread { out.seen = !v }
         if p.pinned == true { out.flagged = true }
+        out.larger = p.larger
+        out.smaller = p.smaller
         out.since = p.after
         out.before = p.before
         return out.isEmpty ? nil : out

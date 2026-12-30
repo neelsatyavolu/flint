@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logger } from "../log";
 import { FlintError, NOTIFICATION_SOUNDS, type DeepPartial, type Settings } from "../types";
+import { DEFAULT_CALENDAR_SETTINGS, MENU_BAR_ITEMS } from "../calendar/types";
 import type { Sql } from "./sql";
 
 const log = logger("store.settings");
@@ -16,6 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sync: { initialDays: 90, bodiesForRecentDays: 14 },
   google: { clientId: "", clientSecret: "" },
   updates: { mode: "ask" },
+  calendar: DEFAULT_CALENDAR_SETTINGS,
   codes: { enabled: true, notify: true, autoCopy: false, autofill: true, shortcut: "Control+Option+V" },
 };
 
@@ -40,13 +42,20 @@ const sections = {
     disabledAccounts: z.array(z.string().max(100)).max(200),
   }),
   ai: z.object({
-    enabled: z.boolean(), provider: z.enum(["codex", "grok"]).nullable(), model: z.string().max(200).nullable(), autoSummarize: z.boolean(), autoTranslate: z.boolean(),
+    enabled: z.boolean(), provider: z.enum(["codex", "grok", "apple"]).nullable(), model: z.string().max(200).nullable(), autoSummarize: z.boolean(), autoTranslate: z.boolean(),
     smartReplies: z.boolean(), autoCategorize: z.boolean(), writingStyle: z.string().max(4000), replyLanguage: z.string().max(100),
   }),
   agents: z.object({ enabled: z.boolean(), modify: z.enum(["allow", "deny"]), send: z.enum(["allow", "ask", "deny"]), sendWithoutAsking: z.array(z.string().min(1).max(64)).max(200) }),
   sync: z.object({ initialDays: z.number().int().min(1).max(3650), bodiesForRecentDays: z.number().int().min(0).max(3650) }),
   google: z.object({ clientId: z.string().max(500), clientSecret: z.string().max(500) }),
   updates: z.object({ mode: z.enum(["restart", "auto", "ask", "manual"]) }),
+  calendar: z.object({
+    weekStart: z.enum(["system", "sunday", "monday", "saturday"]), defaultCalendarId: z.string().max(2000).nullable(), defaultMinutes: z.number().int().min(5).max(1440),
+    weekNumbers: z.boolean(), showDeclined: z.boolean(), hideEmptyDays: z.boolean(), macCalendars: z.boolean(),
+    alertStyle: z.enum(["off", "notification", "window"]), alertMinutes: z.number().int().min(0).max(120), alertMeetingsOnly: z.boolean(),
+    menuBar: z.boolean(), menuBarItems: z.array(z.enum(MENU_BAR_ITEMS)).max(MENU_BAR_ITEMS.length), joinShortcut: z.string().max(60), panelShortcut: z.string().max(60),
+    zones: z.array(z.string().max(80)).max(12), markers: z.array(z.object({ date: z.string().regex(/^\d{4}-\d\d-\d\d$/), label: z.string().max(80) })).max(500),
+  }),
   codes: z.object({ enabled: z.boolean(), notify: z.boolean(), autoCopy: z.boolean(), autofill: z.boolean(), shortcut: z.string().max(60) }),
 };
 
@@ -56,7 +65,7 @@ export const settingsPatchSchema = z.object({
   appearance: optionalPartial(sections.appearance), inbox: optionalPartial(sections.inbox), compose: optionalPartial(sections.compose),
   receipts: optionalPartial(sections.receipts), notifications: optionalPartial(sections.notifications), ai: optionalPartial(sections.ai),
   agents: optionalPartial(sections.agents), sync: optionalPartial(sections.sync), google: optionalPartial(sections.google),
-  updates: optionalPartial(sections.updates), codes: optionalPartial(sections.codes),
+  updates: optionalPartial(sections.updates), codes: optionalPartial(sections.codes), calendar: optionalPartial(sections.calendar),
 }).strict();
 
 type Plain = Record<string, unknown>;

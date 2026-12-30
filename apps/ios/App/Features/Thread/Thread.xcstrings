@@ -1,6 +1,21 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Share" : {
+
+    },
+    "Share or save" : {
+
+    },
+    "Share or save all %lld" : {
+
+    },
+    "Couldn't get every file. Try again." : {
+
+    },
+    "Translate" : {
+
+    },
     "Reply to %@" : {
 
     },

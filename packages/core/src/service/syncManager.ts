@@ -19,6 +19,8 @@ export type SyncManagerDeps = {
   emit: (event: FlintEvent) => void;
   fetch?: typeof fetch;
   tuning?: SyncTuning;
+  /** Sends what is still waiting for the server, once connected and before the sync reads its state. */
+  beforeSync?: (accountId: AccountId) => Promise<void>;
 };
 
 /** The Google OAuth client from settings, falling back to the FLINT_GOOGLE_* environment variables. */
@@ -112,7 +114,7 @@ export class SyncManager {
   }
 
   #create(accountId: AccountId): AccountSync {
-    const { store, platform, getSettings, googleClient, emit, fetch: fetchImpl, tuning } = this.#d;
+    const { store, platform, getSettings, googleClient, emit, fetch: fetchImpl, tuning, beforeSync } = this.#d;
     const Sync = store.getAccount(accountId)?.sendOnly ? SendOnlySync : AccountSync;
     const sync = new Sync({
       store,
@@ -127,6 +129,7 @@ export class SyncManager {
         if (event.type === "sync") this.#status.set(event.status.accountId, event.status);
         emit(event);
       },
+      ...(beforeSync ? { beforeSync: () => beforeSync(accountId) } : {}),
       ...tuning,
     });
     this.#syncs.set(accountId, sync);

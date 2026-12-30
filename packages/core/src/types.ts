@@ -105,11 +105,11 @@ export type SyncStatus = {
 // ---------- Lists ----------
 
 export type View =
-  | "home" | "inbox" | "pinned" | "drafts" | "sent" | "trash" | "spam" | "archive"
+  | "home" | "calendar" | "inbox" | "pinned" | "drafts" | "sent" | "trash" | "spam" | "archive"
   | "snoozed" | "scheduled" | "folder" | "project" | "blocked" | "search" | "receipts" | "agent_activity";
 
 export type ThreadQuery = {
-  view: Exclude<View, "home" | "receipts" | "agent_activity" | "scheduled">;
+  view: Exclude<View, "home" | "calendar" | "receipts" | "agent_activity" | "scheduled">;
   accountId?: AccountId;   // undefined = unified across accounts
   folderId?: FolderId;     // view 'folder'
   projectId?: ProjectId;   // view 'project'
@@ -350,13 +350,21 @@ export type TrackedMessage = { trackedId: number; accountId: AccountId; threadId
 
 // ---------- AI ----------
 
-export type AiProvider = "codex" | "grok";
+/** "apple": the model built into macOS, on this Mac. */
+export type AiProvider = "codex" | "grok" | "apple";
+/** Providers reached by signing in to an account. */
+export type AiAccountProvider = Exclude<AiProvider, "apple">;
+/** Whether the model built into macOS can be used. "off": Apple Intelligence is turned off in System Settings. */
+export type OnDeviceAiState = "ready" | "off" | "downloading" | "unsupported";
 export type AiStatus = {
   provider: AiProvider | null;
   connected: boolean;
   model: string | null;
   models: { id: string; label: string }[];
   enabled: boolean;
+  onDevice: OnDeviceAiState;
+  /** The account that is signed in, also while the on-device model is the one in use. */
+  signedIn: AiAccountProvider | null;
 };
 
 export type RewriteStyle = "shorter" | "longer" | "formal" | "friendly" | "fix" | "simplify";
@@ -368,8 +376,10 @@ export type AiTask =
   | { kind: "compose"; prompt: string; draftId?: number }
   | { kind: "rewrite"; text: string; style: RewriteStyle | string }
   | { kind: "translate"; text?: string; threadId?: ThreadId; language: string }
+  /** Translates numbered pieces of a message, so each can go back where it came from. The text is "[[n]] translation" per piece. */
+  | { kind: "translateParts"; parts: string[]; language: string }
   | { kind: "ask"; question: string; history?: { role: "user" | "assistant"; content: string }[] }
-  /** Streamed digest of unread people mail; citations are index-aligned with the [n] markers. */
+  /** Streamed brief of what needs the user now; citations are index-aligned with the [n] markers. */
   | { kind: "digest" }
   /** One-click summary of a Notifications or Newsletters bundle; citations are index-aligned. */
   | { kind: "summarizeBundle"; category: "notifications" | "newsletters" }
@@ -381,7 +391,7 @@ export type AiRun = { runId: string };
 export type AiChunk =
   | { runId: string; type: "text"; text: string }
   | { runId: string; type: "status"; text: string }
-  | { runId: string; type: "citations"; threads: { threadId: ThreadId; subject: string }[] }
+  | { runId: string; type: "citations"; threads: { threadId: ThreadId; subject: string; from?: Address }[] }
   | { runId: string; type: "done"; text: string }
   | { runId: string; type: "error"; message: string };
 
@@ -480,6 +490,8 @@ export type BrowserHelperStatus = {
   extensionDir: string | null;
   browsers: BrowserHelperBrowser[];
 };
+
+export * from "./calendar/types";
 
 // ---------- Calendar invitations ----------
 
@@ -790,6 +802,7 @@ export type Settings = {
   // away, "auto" installs on the next quit without asking, "ask" downloads then offers a restart, "manual" checks only
   // from Flint > Check for Updates.
   updates: { mode: "restart" | "auto" | "ask" | "manual" };
+  calendar: import("./calendar/types").CalendarSettings;
   /** Verification codes found in new mail. Defaults: enabled true, notify true, autoCopy false, autofill true, shortcut Control+Option+V. */
   codes: {
     enabled: boolean;     // detect codes at all (off: nothing is kept, the socket serves nothing)
@@ -807,6 +820,7 @@ export type DeepPartial<T> = { [K in keyof T]?: T[K] extends Record<string, unkn
 export type FlintEvent =
   | { type: "sync"; status: SyncStatus }
   | { type: "mail_changed"; accountId: AccountId; threadIds: ThreadId[] } // list/sidebar should refetch
+  | { type: "calendar" } // events, reminders, calendars or their problems changed (the calendar should refetch)
   | { type: "projects" } // a project was created, renamed, deleted or its sorting changed (sidebar should refetch)
   | { type: "new_mail"; accountId: AccountId; threadId: ThreadId; from: Address; subject: string; category: Category; snippet?: string; forced?: boolean } // snippet: first line of the body when known; forced: a rule asked for an alert
   | { type: "receipt"; trackedId: number; email: string; status: ReceiptStatus; at: number }

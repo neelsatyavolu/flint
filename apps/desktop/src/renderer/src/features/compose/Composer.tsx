@@ -9,7 +9,7 @@ import { AiBar } from "../ai/AiBar";
 import { AttachmentChips } from "./AttachmentChips";
 import { ComposerBar } from "./ComposerBar";
 import { COMPOSER_COMMAND_EVENT, type ComposerCommand } from "../palette/composerBridge";
-import { closeComposer, minimizeComposer, type ComposerEntry } from "./composerStore";
+import { closeComposer, minimizeComposer, openComposer, type ComposerEntry } from "./composerStore";
 import { BodyEditor, type BodyEditorHandle } from "./editor/BodyEditor";
 import { sanitizeSignatureHtml } from "./editor/sanitize";
 import { receiptBlocker } from "./receiptNote";
@@ -87,7 +87,16 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
   }, [hidden]);
 
   if (!fields || !draft) {
-    return <div className={`t-body ${styles.loading}`}>{session.error ?? "Opening draft"}</div>;
+    closeRef.current = finish;
+    return (
+      <div className={styles.panel} hidden={hidden} role="dialog" aria-label="New message">
+        <ComposerBar title="New message" onMinimize={() => minimizeComposer(entry.id)} onClose={finish} />
+        <div className={`t-body ${styles.loading}`} role={session.error ? "alert" : "status"}>
+          {session.error ? `Couldn't open this draft. ${session.error}` : "Opening draft"}
+          {session.error ? <Button size="sm" variant="ghost" onClick={() => { closeComposer(entry.id); openComposer(entry.init); }}>Try again</Button> : null}
+        </div>
+      </div>
+    );
   }
 
   // The live check wins. Core's reason on the draft is a snapshot from when it opened, so it only stands in until settings load.
@@ -97,13 +106,12 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
   const attachStop = flow.confirm?.stop === "no_attachment";
 
   const close = async () => {
-    await session.close();
-    finish();
+    if ((await session.close()) !== "failed") finish();
   };
   closeRef.current = () => void close();
   const discard = async () => {
-    await session.discard();
-    finish();
+    setConfirmDiscard(false);
+    if (await session.discard()) finish();
   };
   const applyTemplate = (t: Template) => {
     if (t.subject && fields.subject.trim() === "") patch({ subject: t.subject });

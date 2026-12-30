@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useFlintQuery, useSettings } from "../lib/hooks";
 import { AppContext, SidebarContext, selfAddressesOf, type AppCore } from "../state/AppContext";
-import { Button, EmptyState } from "../ui";
+import type { DeepPartial, Settings } from "@flint/core";
+import { Button, EmptyState, useToast } from "../ui";
 import styles from "./AppShell.module.css";
 
 /** Below this window width the sidebar becomes an icon rail. */
@@ -23,10 +24,16 @@ export function useNarrow(): boolean {
  * ticks don't re-render every reader of settings and accounts.
  */
 export function AppDataProvider({ children }: { children: ReactNode }) {
-  const { settings, update, error: settingsError, reload: reloadSettings } = useSettings();
+  const toast = useToast();
+  const { settings, update: write, error: settingsError, reload: reloadSettings } = useSettings();
   const accounts = useFlintQuery((api) => api.listAccounts(), [], { refetchOn: ["settings"], mail: false });
   const sidebar = useFlintQuery((api) => api.getSidebar(), [], { refetchOn: ["sync", "projects"] });
   const narrow = useNarrow();
+  /** Says so when a setting could not be saved, and resolves to null. */
+  const update = useCallback((patch: DeepPartial<Settings>) => write(patch).catch(() => {
+    toast.show({ message: "Couldn't save that setting. Try again.", level: "error" });
+    return null;
+  }), [write, toast]);
 
   const selfAddresses = useMemo(() => (accounts.data ? selfAddressesOf(accounts.data) : []), [accounts.data]);
   const core = useMemo<AppCore | null>(() => {

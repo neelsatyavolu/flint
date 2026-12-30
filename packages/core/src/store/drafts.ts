@@ -34,15 +34,18 @@ export class DraftsRepo {
   constructor(protected q: Sql) {}
 
   createDraft(input: NewDraft, now: number = Date.now()): Draft {
-    const id = this.q.run(
-      `INSERT INTO drafts (account_id, from_address, mode, source_message_id, thread_id, to_json, cc_json, bcc_json, subject, html, quoted_html,
+    // Ids are never reused: a deleted draft's upload or attachment folder may still be on its way out.
+    const id = this.q.run("INSERT INTO draft_ids DEFAULT VALUES").lastInsertRowid;
+    this.q.run("DELETE FROM draft_ids");
+    this.q.run(
+      `INSERT INTO drafts (id, account_id, from_address, mode, source_message_id, thread_id, to_json, cc_json, bcc_json, subject, html, quoted_html,
          attachments_json, signature_id, track, remind_at, in_reply_to, refs, created_by, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      input.accountId, input.from, input.mode ?? "new", input.sourceMessageId ?? null, input.threadId ?? null,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      id, input.accountId, input.from, input.mode ?? "new", input.sourceMessageId ?? null, input.threadId ?? null,
       JSON.stringify(input.to ?? []), JSON.stringify(input.cc ?? []), JSON.stringify(input.bcc ?? []), input.subject ?? "", input.html ?? "",
       input.quotedHtml ?? "", JSON.stringify(input.attachments ?? []), input.signatureId ?? null, input.track ?? true, input.remindAt ?? null,
       input.inReplyTo ?? null, JSON.stringify(input.references ?? []), input.createdBy ?? "user", now,
-    ).lastInsertRowid;
+    );
     return this.requireDraft(id);
   }
 

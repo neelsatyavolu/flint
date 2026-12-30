@@ -1,3 +1,4 @@
+import { DEFAULT_CALENDAR_SETTINGS } from "@flint/core/calendar/types";
 import type { Settings } from "@flint/core/types";
 
 export const MOCK_DEFAULT_SETTINGS: Settings = {
@@ -12,6 +13,7 @@ export const MOCK_DEFAULT_SETTINGS: Settings = {
   google: { clientId: "", clientSecret: "" },
   updates: { mode: "ask" },
   codes: { enabled: true, notify: true, autoCopy: false, autofill: true, shortcut: "Control+Option+V" },
+  calendar: DEFAULT_CALENDAR_SETTINGS,
 };
 
 type Plain = Record<string, unknown>;

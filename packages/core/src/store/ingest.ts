@@ -10,6 +10,7 @@ import type { ContactsRepo } from "./contacts";
 import type { FolderMeta, FoldersRepo } from "./folders";
 import { bodyTextFor, snippetFrom, writeFts } from "./fts";
 import { addresses, lowerAddr } from "./mappers";
+import type { PendingGuards, PendingOpsRepo } from "./pendingOps";
 import type { ReceiptsRepo } from "./receipts";
 import { deleteMessages, recomputeThreads } from "./rollup";
 import type { RulesRepo } from "./rulesRepo";
@@ -28,7 +29,7 @@ const EXCLUDED_EXPORT_ROLES: Record<string, true> = { spam: true, trash: true, s
 type Run = {
   account: Account; folder: FolderMeta; own: Set<string>; evaluate: boolean; rules: Rule[]; blocked: Set<string>;
   folders: Map<string, { id: number; role: string | null }>; inboxFolderIds: Set<number>;
-  bodyTexts: Map<number, string> | null; touched: Set<ThreadId>; now: number;
+  bodyTexts: Map<number, string> | null; touched: Set<ThreadId>; now: number; waiting: PendingGuards;
 };
 
 export class IngestRepo {
@@ -47,6 +48,7 @@ export class IngestRepo {
     private contacts: ContactsRepo,
     private rulesRepo: RulesRepo,
     private receipts: ReceiptsRepo,
+    private pending: PendingOpsRepo,
   ) {}
 
   /**
@@ -68,7 +70,7 @@ export class IngestRepo {
         account, folder, own: this.accounts.ownAddresses(), evaluate, now: ctx.now ?? Date.now(),
         rules: evaluate ? this.rulesRepo.listRulesFor(accountId) : [],
         blocked: evaluate ? this.rulesRepo.blockedPatterns() : new Set(),
-        folders, inboxFolderIds, bodyTexts: connectorsActive ? new Map() : null, touched: new Set(),
+        folders, inboxFolderIds, bodyTexts: connectorsActive ? new Map() : null, touched: new Set(), waiting: this.pending.pendingGuards(),
       };
       const outcomes = items.map((item) => this.#ingestOne(run, item));
       recomputeThreads(this.q, run.touched);
@@ -121,13 +123,15 @@ export class IngestRepo {
     return tx(this.q.db, () => {
       const changed = new Set<ThreadId>();
       const pinChanged = new Set<ThreadId>();
+      const waiting = this.pending.pendingGuards();
       for (const u of updates) {
         const r = this.q.get<{ id: number; thread_id: number; seen: number; flagged: number; answered: number; draft: number }>(
           "SELECT id, thread_id, seen, flagged, answered, draft FROM messages WHERE folder_id = ? AND uid = ?", folderId, u.uid,
         );
         if (!r) continue;
         const next = {
-          seen: u.seen ?? r.seen === 1, flagged: u.flagged ?? r.flagged === 1,
+          seen: waiting.seen.has(r.id) ? r.seen === 1 : u.seen ?? r.seen === 1,
+          flagged: waiting.flagged.has(r.id) ? r.flagged === 1 : u.flagged ?? r.flagged === 1,
           answered: u.answered ?? r.answered === 1, draft: u.draft ?? r.draft === 1,
         };
         if (next.seen === (r.seen === 1) && next.flagged === (r.flagged === 1) && next.answered === (r.answered === 1) && next.draft === (r.draft === 1)) continue;
@@ -145,10 +149,11 @@ export class IngestRepo {
     return tx(this.q.db, () => {
       const folder = this.folders.requireFolderMeta(folderId);
       const map = this.#folderMap(folder.accountId);
+      const waiting = this.pending.pendingGuards();
       const changed = new Set<ThreadId>();
       for (const u of updates) {
         const r = this.q.get<{ id: number; thread_id: number }>("SELECT id, thread_id FROM messages WHERE folder_id = ? AND uid = ?", folderId, u.uid);
-        if (!r) continue;
+        if (!r || waiting.moved.has(r.id)) continue;
         const next = this.#membership(folder.accountId, map, folderId, u.labels);
         const cur = this.q.all<{ folder_id: number }>("SELECT folder_id FROM message_folders WHERE message_id = ?", r.id).map((x) => x.folder_id);
         if (cur.length === next.length && next.every((id) => cur.includes(id))) continue;
@@ -240,11 +245,13 @@ export class IngestRepo {
       const clash = this.q.get<{ id: number }>("SELECT id FROM messages WHERE folder_id = ? AND uid = ? AND id <> ?", run.folder.id, msg.uid, row.id);
       if (clash) for (const t of deleteMessages(this.q, [clash.id])) run.touched.add(t);
     }
+    const local = this.q.get<{ seen: number; flagged: number }>("SELECT seen, flagged FROM messages WHERE id = ?", row.id)!;
     this.q.run(
       `UPDATE messages SET folder_id = ?, uid = ?, gm_msgid = COALESCE(?, gm_msgid), gm_thrid = COALESCE(?, gm_thrid),
          seen = ?, flagged = ?, answered = ?, draft = ?, has_attachments = ?, size = ? WHERE id = ?`,
       run.folder.id, msg.uid, msg.gmMsgid ?? null, msg.gmThrid ?? null,
-      msg.flags.seen, msg.flags.flagged, msg.flags.answered, msg.flags.draft, msg.hasAttachments, msg.size, row.id,
+      run.waiting.seen.has(row.id) ? local.seen : msg.flags.seen, run.waiting.flagged.has(row.id) ? local.flagged : msg.flags.flagged,
+      msg.flags.answered, msg.flags.draft, msg.hasAttachments, msg.size, row.id,
     );
     if (Object.keys(msg.headers).length) this.q.run("UPDATE messages SET headers_json = ? WHERE id = ?", JSON.stringify(msg.headers), row.id);
     if (msg.textBody != null || msg.htmlBody != null) {
@@ -254,7 +261,9 @@ export class IngestRepo {
     if (msg.attachments && this.q.get<{ n: number }>("SELECT COUNT(*) AS n FROM attachments WHERE message_id = ?", row.id)!.n === 0) this.#replaceAttachments(row.id, msg.attachments);
 
     const labels = gmail ? msg.gmLabels : undefined;
-    if (labels || moved) {
+    if (!moved && run.waiting.moved.has(row.id)) {
+      // A move of this message is still on its way to the server, which reports the old place until then.
+    } else if (labels || moved) {
       this.#setMembership(row.id, this.#membership(run.account.id, run.folders, run.folder.id, labels));
     } else {
       this.q.run("INSERT OR IGNORE INTO message_folders (message_id, folder_id) VALUES (?,?)", row.id, run.folder.id);
@@ -276,10 +285,10 @@ export class IngestRepo {
     const snippet = msg.snippet ?? snippetFrom(bodyText);
 
     const id = this.q.run(
-      `INSERT INTO messages (account_id, thread_id, folder_id, uid, gm_msgid, gm_thrid, message_id, in_reply_to, refs, subject,
+      `INSERT INTO messages (id, account_id, thread_id, folder_id, uid, gm_msgid, gm_thrid, message_id, in_reply_to, refs, subject,
          from_json, to_json, cc_json, bcc_json, reply_to_json, date, snippet, seen, flagged, answered, draft,
          has_attachments, size, headers_json, body_state, text_body, html_body, category)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES ((SELECT MAX(id, COALESCE((SELECT MAX(id) FROM messages), 0)) + 1 FROM last_message_id),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       run.account.id, threadId, run.folder.id, msg.uid, msg.gmMsgid ?? null, msg.gmThrid ?? null, msg.messageId, msg.inReplyTo,
       JSON.stringify(msg.references), msg.subject, JSON.stringify(msg.from), JSON.stringify(msg.to), JSON.stringify(msg.cc),
       JSON.stringify(msg.bcc), JSON.stringify(msg.replyTo), msg.date, snippet, msg.flags.seen, msg.flags.flagged, msg.flags.answered,

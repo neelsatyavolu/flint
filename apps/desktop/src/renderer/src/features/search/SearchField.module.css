@@ -10,5 +10,6 @@
 /* Hover is the tint alone; the keyboard-active option gets the pressed tint and a hairline (DESIGN §5 Menus). */
 .hint:hover { background: var(--hover); }
 .hintOn, .hintOn:hover { background: var(--active); outline: 1px solid var(--line-strong); outline-offset: -1px; }
-.token { color: var(--fg); font-weight: 500; }
-.desc { color: var(--fg-3); }
+.recent { flex: none; margin-right: -4px; color: var(--fg-3); }
+.token { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 500; }
+.desc { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--fg-3); }

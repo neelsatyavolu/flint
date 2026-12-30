@@ -190,6 +190,7 @@ export async function retrieve(ctx: AiContext, queries: string[]): Promise<Hit[]
 
 /** Numbered excerpts: the first few threads with message text, the rest with snippets. */
 export async function buildAskContext(ctx: AiContext, hits: Hit[]): Promise<string> {
+  const budget = Math.min(MAX_ASK_CONTEXT_CHARS, ctx.maxChars ?? Infinity);
   const details = await Promise.all(
     hits.map((h, i) => (i < FULL_THREADS ? ctx.getThreadForAi(h.threadId).catch(() => null) : Promise.resolve(null))),
   );
@@ -197,14 +198,14 @@ export async function buildAskContext(ctx: AiContext, hits: Hit[]): Promise<stri
     const head = `[${i + 1}] Subject: ${h.subject || "(no subject)"} | Latest: ${formatDate(h.date, ctx.timeZone)} | From: ${formatAddress(h.from)}`;
     const detail = details[i];
     const body = detail
-      ? buildThreadContext(detail.messages, FULL_THREAD_CHARS, ctx.timeZone).text
+      ? buildThreadContext(detail.messages, FULL_THREAD_CHARS, ctx.timeZone, Math.min(FULL_THREAD_CHARS, budget / 4)).text
       : h.snippet;
     return `${head}\n${body}`;
   });
   let out = "";
   for (const p of parts) {
-    if (out.length + p.length > MAX_ASK_CONTEXT_CHARS && out) break;
-    out += (out ? "\n\n" : "") + p.slice(0, MAX_ASK_CONTEXT_CHARS);
+    if (out.length + p.length > budget && out) break;
+    out += (out ? "\n\n" : "") + p.slice(0, budget);
   }
   return neutralizeTags(out);
 }

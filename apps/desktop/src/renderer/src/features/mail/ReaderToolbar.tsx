@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { Archive, ArrowLeft, Clock, FolderInput, Inbox, MoreHorizontal, Reply, ShieldCheck, Trash2 } from "lucide-react";
-import type { ThreadDetail } from "@flint/core";
+import type { ThreadDetail, ThreadId } from "@flint/core";
 import { flint } from "../../lib/api";
 import { IconButton, Menu, Tooltip, useToast } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { useAppCore } from "../../state/AppContext";
+import { askDeleteForever } from "../../state/deleteForever";
 import { navStore, useNav } from "../../state/nav";
 import { useThreadActions } from "../../state/useActions";
 import { replyTarget } from "../../state/compose";
@@ -13,6 +14,8 @@ import type { InlineReplyMode } from "../compose/inlineReplyTypes";
 import { openMovePicker, openSnooze } from "./mailCommands";
 import { categoryMenuItems } from "./rowMenu";
 import { blockSender } from "./blockSender";
+import { addToCalendar } from "../calendar/fromMail";
+import { moveInThread } from "./threadMoves";
 import { PRINT_EVENT } from "./printThread";
 import styles from "./Reader.module.css";
 
@@ -33,21 +36,21 @@ function Tool({ icon, text, label = text, shortcut, onClick, ...rest }: ToolProp
   );
 }
 
-export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) {
+/** `openId`: the thread being opened. While it loads, `thread` is still the one before, so the bar and its focus stay; its actions already go to the new one. */
+export function ReaderToolbar({ thread, openId = thread?.id ?? null }: { thread: ThreadDetail | undefined; openId?: ThreadId | null }) {
   const { settings } = useAppCore();
   const view = useNav((s) => s.view);
   const { run } = useThreadActions();
   const toast = useToast();
   const full = settings.appearance.layout === "full";
-  const id = thread?.id;
-  const ids = id === undefined ? [] : [id];
-  const target = thread ? replyTarget(thread.messages) : undefined;
+  const ids = thread && openId !== null ? [openId] : [];
+  const target = thread && thread.id === openId ? replyTarget(thread.messages) : undefined;
   const reply = (mode: InlineReplyMode) => target && useInlineReply.getState().open({ threadId: target.threadId, messageId: target.id, mode });
   const leaveInbox = OUT_OF_INBOX.has(view);
   const inSpam = view === "spam";
   const sender = thread?.messages.findLast((m) => !m.isFromMe)?.from[0];
 
-  const moreItems: MenuItem[] = thread
+  const moreItems: MenuItem[] = thread && thread.id === openId
     ? [
         ...(target
           ? [
@@ -63,6 +66,13 @@ export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) 
         inSpam
           ? { id: "spam", label: "Not spam", shortcut: "!", onSelect: () => void run({ type: "spam", spam: false }, ids) }
           : { id: "spam", label: "Mark as spam", shortcut: "!", onSelect: () => void run({ type: "spam", spam: true }, ids) },
+        ...(thread.messages.length > 1
+          ? [
+              { id: "expand", label: "Expand all messages", shortcut: ";", onSelect: () => moveInThread("expand") } as MenuItem,
+              { id: "collapse", label: "Collapse all messages", shortcut: ":", onSelect: () => moveInThread("collapse") } as MenuItem,
+            ]
+          : []),
+        { id: "event", label: "Add to calendar\u2026", onSelect: () => void addToCalendar(thread, settings.calendar) },
         { id: "print", label: "Print\u2026", shortcut: "mod+p", onSelect: () => window.dispatchEvent(new Event(PRINT_EVENT)) },
         ...(sender
           ? [
@@ -100,7 +110,7 @@ export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) 
         )}
         <Tool icon={<Clock {...ICON} />} text="Snooze" shortcut="h" data-snooze-anchor onClick={() => openSnooze(ids)} />
         <Tool icon={<FolderInput {...ICON} />} text="Move" label="Move to folder or project" shortcut="v" onClick={() => openMovePicker(ids)} />
-        <Tool icon={<Trash2 {...ICON} />} text="Trash" shortcut="#" onClick={() => void run({ type: "trash" }, ids)} />
+        <Tool icon={<Trash2 {...ICON} />} text={view === "trash" ? "Delete" : "Trash"} label={view === "trash" ? "Delete forever" : "Trash"} shortcut="#" onClick={() => (view === "trash" ? askDeleteForever(ids) : void run({ type: "trash" }, ids))} />
       </div>
       <span className={styles.grow} />
       <div className={`${styles.cluster} no-drag`}>

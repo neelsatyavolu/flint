@@ -58,6 +58,8 @@ public enum FolderSync {
     }
 
     private static func initialSync(_ c: FolderSyncContext, folder: Folder, mailbox: SelectedMailbox, state: FolderSyncState) async throws {
+        // Known from the first batch on, so actions taken while history loads can tell whether their UIDs still hold.
+        try await c.store.setFolderSyncState(folder.id, FolderSyncPatch(uidValidity: .some(mailbox.uidValidity)))
         let criteria: SearchCriteria = c.initialDays > 0
             ? .since(EnvelopeMapping.date(fromEpochMs: c.now() - c.initialDays * millisecondsPerDay)) : .all
         let found = try await c.transport.search(criteria)

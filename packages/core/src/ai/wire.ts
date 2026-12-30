@@ -27,7 +27,7 @@ export function createStoreCategorizer(w: CategorizerWiring): AutoCategorizer {
     apply: (verdicts) => applyCategoryVerdicts(w.store, verdicts),
     cacheGet: (key) => w.store.kvGet(key, w.now()),
     cacheSet: (key, value, ttlMs) => w.store.kvSet(key, value, ttlMs, w.now()),
-    complete: (system, user) => w.engine.complete(system, user),
+    complete: (system, user, small) => w.engine.complete(system, user, small),
     onChanged: (threadIds: ThreadId[]) => {
       const accounts = new Map<string, ThreadId[]>();
       for (const id of threadIds) {

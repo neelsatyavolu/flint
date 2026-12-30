@@ -17,7 +17,7 @@ export function Hero({ title, now, lead, scene }: { title: string; now: number; 
         <time dateTime={format(now, "HH:mm")}>{format(now, "h:mm a")}</time>
       </p>
       {lead ? <p className={clsx("t-message", styles.lead)}>{lead}</p> : null}
-      {scene ? <p className={clsx("t-label", styles.credit)}>Photo: {scene.credit} · {scene.place}</p> : null}
+      {scene ? <p className={clsx("t-label", styles.credit)}>{scene.place}. Photo by {scene.credit} on Unsplash</p> : null}
     </div>
   );
 }

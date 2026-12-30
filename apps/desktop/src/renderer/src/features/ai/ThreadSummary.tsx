@@ -11,6 +11,7 @@ import { RunAnnouncer, runAnnouncement } from "./RunAnnouncer";
 import { ThreadTranslate } from "./ThreadTranslate";
 import { useAiAvailability, useAiRun } from "./useAiRun";
 import { isBusy } from "./aiRun";
+import { readStored, writeStored } from "../../lib/storage";
 import styles from "./ThreadSummary.module.css";
 
 type Props = { threadId: number; messageCount: number; wordCount: number; thread?: ThreadDetail; staged?: boolean };
@@ -25,7 +26,8 @@ function cacheSummary(key: string, value: string): void {
   if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as string);
 }
 /** Whether summaries were on the last time we knew. A new thread reserves the summary's space from this while availability reloads. */
-let lastWanted = false;
+const WANTED_KEY = "flint.summaries";
+let lastWanted = readStored(WANTED_KEY) === "1";
 /** A summary is worth showing on long threads only. */
 export const needsSummary = (messageCount: number, wordCount: number): boolean => messageCount >= 3 || wordCount >= 300;
 
@@ -47,7 +49,9 @@ export function ThreadSummary({ threadId, messageCount, wordCount, thread, stage
   const enabled = resolved ? ai.ready && settings?.ai.autoSummarize !== false : lastWanted;
   const wanted = needsSummary(messageCount, wordCount) && enabled;
   useEffect(() => {
-    if (resolved) lastWanted = ai.ready && settings?.ai.autoSummarize !== false;
+    if (!resolved) return;
+    lastWanted = ai.ready && settings?.ai.autoSummarize !== false;
+    writeStored(WANTED_KEY, lastWanted ? "1" : "0");
   }, [resolved, ai.ready, settings?.ai.autoSummarize]);
 
   useEffect(() => {

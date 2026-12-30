@@ -19,6 +19,8 @@ export type InlineReplyCloseResult = {
   /** The draft left behind, if any. When set the thread shows it as a draft card. */
   draftId: number | null;
   reason: "closed" | "sent" | "discarded" | "expanded";
+  /** Sent with "Send and archive". */
+  archive?: boolean;
 };
 
 export type InlineReplyDockProps = {

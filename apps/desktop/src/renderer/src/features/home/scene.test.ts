@@ -6,13 +6,13 @@ import {
 
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
-function scene(id: string, slot: Scene["slot"], tone: Scene["tone"] = "dark"): Scene {
-  return { id, slot, tone, file: `${id}.avif`, url: `/${id}.avif`, focal: "50% 50%", scrim: 0, credit: "NPS", place: "Somewhere", sourceUrl: "https://commons.wikimedia.org/", license: "Public domain" };
+function scene(id: string, slot: Scene["slot"]): Scene {
+  return { id, slot, ink: "white", footInk: "white", file: `${id}.avif`, url: `/${id}.avif`, focal: "50% 50%", scrim: 0, credit: "NPS", place: "Somewhere", sourceUrl: "https://unsplash.com/photos/x" };
 }
 
 const SCENES = [
   scene("dawn-a", "dawn"), scene("dawn-b", "dawn"), scene("dawn-c", "dawn"),
-  scene("day-a", "day", "light"), scene("day-b", "day"), scene("day-c", "day", "light"),
+  scene("day-a", "day"), scene("day-b", "day"), scene("day-c", "day"),
   scene("dusk-a", "dusk"), scene("dusk-b", "dusk"), scene("dusk-c", "dusk"),
   scene("night-a", "night"), scene("night-b", "night"), scene("night-c", "night"),
 ];
@@ -58,11 +58,6 @@ describe("pickScene", () => {
     expect(pickScene(at(2026, 10, 25, 12), SCENES, 3)).toBe(base);
   });
 
-  it("prefers the requested tone when the slot has one", () => {
-    for (let off = 0; off < 4; off++) expect(pickScene(at(2026, 10, 25, 12), SCENES, off, "light")!.tone).toBe("light");
-    expect(pickScene(at(2026, 10, 25, 22), SCENES, 0, "light")!.slot).toBe("night");
-  });
-
   it("returns null without scenes for the slot", () => {
     expect(pickScene(at(2026, 10, 25, 12), SCENES.filter((s) => s.slot !== "day"))).toBeNull();
   });
@@ -104,8 +99,8 @@ describe("scene preferences", () => {
     expect(parseSceneOffset(bumpSceneOffset(yesterday, at(2026, 10, 25, 12)), at(2026, 10, 25, 12))).toBe(1);
   });
 
-  it("defaults to a plain background", () => {
-    expect(readSceneMode()).toBe("plain");
+  it("has no choice until one is made", () => {
+    expect(readSceneMode()).toBeNull();
     writeSceneMode("photo");
     expect(localStorage.getItem(SCENE_MODE_KEY)).toBe("photo");
     expect(readSceneMode()).toBe("photo");

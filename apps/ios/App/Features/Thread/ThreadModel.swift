@@ -46,6 +46,8 @@ final class ThreadModel {
     private(set) var overrides: [MessageRowID: MessageView] = [:]
     private(set) var queued: [QueuedReply] = []
     private(set) var splits: [MessageRowID: HTMLSplit] = [:]
+    /// Messages whose page has its final height.
+    private(set) var measured: Set<MessageRowID> = []
     var linkPrompt: LinkPrompt?
     var safariURL: URL?
 
@@ -75,6 +77,7 @@ final class ThreadModel {
         overrides = [:]
         queued = []
         splits = [:]
+        measured = []
         knownMessages = []
         draftThreads = [:]
         linkPrompt = nil
@@ -93,6 +96,19 @@ final class ThreadModel {
     func cachedSplit(for message: MessageView) -> QuotedText.HTMLParts? {
         guard let html = message.html, let hit = splits[message.id], hit.source == html else { return nil }
         return hit.parts
+    }
+
+    /// What to show meanwhile: the split of the HTML before this one (loading images changes it), so the message never goes blank.
+    func shownSplit(for message: MessageView) -> QuotedText.HTMLParts? {
+        guard message.html != nil else { return nil }
+        return cachedSplit(for: message) ?? splits[message.id]?.parts
+    }
+
+    func recordHeight(of id: MessageRowID) { measured.insert(id) }
+
+    /// True once every open message has its height, so scrolling to one of them lands where it will stay.
+    var isLaidOut: Bool {
+        messages.allSatisfy { !expanded.contains($0.id) || measured.contains($0.id) || $0.html == nil }
     }
 
     /// Splits the message's HTML off the main actor and keeps the result, so a re-render or a fold and unfold costs nothing.

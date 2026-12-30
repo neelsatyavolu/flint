@@ -28,6 +28,7 @@ import { CatchMeUp } from "../home/CatchMeUp";
 import { catchUp } from "../home/catchUpStore";
 import { NeedsReply } from "../home/NeedsReply";
 import { BundleSummary } from "./BundleSummary";
+import { translationStore } from "./translation";
 import { TRANSLATE_PROBE_DELAY_MS, ThreadTranslate } from "./ThreadTranslate";
 
 const connected = { connected: true, enabled: true, provider: "codex", model: null, models: [] };
@@ -50,72 +51,56 @@ beforeEach(() => {
 });
 
 describe("ThreadTranslate", () => {
-  it("translates by itself when the language is clear, once", async () => {
+  const settled = { timeout: TRANSLATE_PROBE_DELAY_MS + 2000 };
+  const state = () => translationStore.getState();
+
+  it("starts by itself when the language is clear, says where it is, and switches back to the original", async () => {
     getThread.mockResolvedValue(thread(33, spanish));
     render(<ThreadTranslate threadId={33} />);
-    await waitFor(() => expect(aiRun).toHaveBeenCalledWith({ kind: "translate", threadId: 33, language: "English" }), { timeout: TRANSLATE_PROBE_DELAY_MS + 2000 });
-    expect(screen.getByText("Translating from Spanish")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /translate to english/i })).toBeNull();
-    emit({ type: "ai", chunk: { runId: "r1", type: "text", text: "Hi Sam." } });
-    emit({ type: "ai", chunk: { runId: "r1", type: "done", text: "Hi Sam." } });
-    expect(await screen.findByText("Hi Sam.")).toBeTruthy();
-    expect(aiRun).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Translating from Spanish…", {}, settled)).toBeTruthy();
+    expect(state()).toMatchObject({ threadId: 33, language: "English", shown: true });
+    act(() => translationStore.setState({ asked: true, pending: 0 }));
+    expect(screen.getByText("Translated from Spanish")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show in Spanish" }));
+    expect(state().shown).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Show in English" }));
+    expect(state().shown).toBe(true);
   });
 
   it("only offers when it is not sure of the language", async () => {
     getThread.mockResolvedValue(thread(34, sparseSpanish));
     render(<ThreadTranslate threadId={34} />);
-    expect(await screen.findByRole("button", { name: /translate to english/i }, { timeout: TRANSLATE_PROBE_DELAY_MS + 2000 })).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(aiRun).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: /translate to english/i }, settled));
+    expect(state().threadId).toBe(34);
   });
 
-  it("does not retry by itself after a failure", async () => {
-    aiRun.mockRejectedValue(new Error("offline"));
-    getThread.mockResolvedValue(thread(35, spanish));
-    render(<ThreadTranslate threadId={35} />);
-    expect(await screen.findByText(/couldn't translate\. try again/i, {}, { timeout: TRANSLATE_PROBE_DELAY_MS + 2000 })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /translate to english/i })).toBeTruthy();
-    expect(aiRun).toHaveBeenCalledTimes(1);
-  });
-
-  it("translates again when a new message arrives, rather than reusing the old translation", async () => {
-    getThread.mockResolvedValue(thread(38, spanish));
-    render(<ThreadTranslate threadId={38} />);
-    await waitFor(() => expect(aiRun).toHaveBeenCalledTimes(1), { timeout: 3000 });
-    emit({ type: "ai", chunk: { runId: "r1", type: "done", text: "Hi Sam." } });
-    await screen.findByText("Hi Sam.");
-    const first = thread(38, spanish);
-    getThread.mockResolvedValue({ ...first, messages: [...first.messages, { ...first.messages[0], id: 2 }] });
-    emit({ type: "mail_changed", threadIds: [38] } as unknown as FlintEvent);
-    await waitFor(() => expect(aiRun).toHaveBeenCalledTimes(2), { timeout: 3000 });
-    expect(await screen.findByText("Translating from Spanish")).toBeTruthy();
-    expect(screen.queryByText("Hi Sam.")).toBeNull();
-  });
-
-  it("waits again before translating the next thread", async () => {
-    getThread.mockImplementation((id: number) => Promise.resolve(thread(id, id === 36 ? english : spanish)));
-    const { rerender } = render(<ThreadTranslate threadId={36} />);
-    await waitFor(() => expect(getThread).toHaveBeenCalledWith(36), { timeout: 3000 });
-    rerender(<ThreadTranslate threadId={37} />);
-    await new Promise((r) => setTimeout(r, TRANSLATE_PROBE_DELAY_MS / 2));
-    expect(getThread).not.toHaveBeenCalledWith(37);
-    await waitFor(() => expect(aiRun).toHaveBeenCalledWith({ kind: "translate", threadId: 37, language: "English" }), { timeout: 3000 });
-    expect(aiRun).toHaveBeenCalledTimes(1);
-  });
-
-  it("with automatic translation off, offers a translation and streams it in", async () => {
+  it("with automatic translation off, only offers", async () => {
     getSettings.mockResolvedValue({ appearance: { avatars: "off" }, ai: { autoTranslate: false } });
     getThread.mockResolvedValue(thread(31, spanish));
     render(<ThreadTranslate threadId={31} />);
-    const button = await screen.findByRole("button", { name: /translate to english/i }, { timeout: TRANSLATE_PROBE_DELAY_MS + 2000 });
+    expect(await screen.findByRole("button", { name: /translate to english/i }, settled)).toBeTruthy();
     expect(screen.getByText(/looks like spanish/i)).toBeTruthy();
-    expect(aiRun).not.toHaveBeenCalled();
-    fireEvent.click(button);
-    await waitFor(() => expect(aiRun).toHaveBeenCalledWith({ kind: "translate", threadId: 31, language: "English" }));
-    emit({ type: "ai", chunk: { runId: "r1", type: "text", text: "Hi Sam, thanks for sending this." } });
-    expect(await screen.findByText("Hi Sam, thanks for sending this.")).toBeTruthy();
-    expect(screen.getByRole("region", { name: /translation to english/i })).toBeTruthy();
+    expect(state().threadId).toBeNull();
+  });
+
+  it("offers to try again when some of it failed", async () => {
+    getThread.mockResolvedValue(thread(35, spanish));
+    render(<ThreadTranslate threadId={35} />);
+    await screen.findByText("Translating from Spanish…", {}, settled);
+    act(() => translationStore.setState({ asked: true, failed: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state()).toMatchObject({ failed: false, attempt: 1 });
+  });
+
+  it("stops with its thread and waits again before the next one", async () => {
+    getThread.mockImplementation((id: number) => Promise.resolve(thread(id, spanish)));
+    const { rerender } = render(<ThreadTranslate threadId={36} />);
+    await waitFor(() => expect(state().threadId).toBe(36), settled);
+    rerender(<ThreadTranslate threadId={37} />);
+    expect(state().threadId).toBeNull();
+    await new Promise((r) => setTimeout(r, TRANSLATE_PROBE_DELAY_MS / 2));
+    expect(getThread).not.toHaveBeenCalledWith(37);
+    await waitFor(() => expect(state().threadId).toBe(37), settled);
   });
 
   it("stays out of the way for a thread already in the user's language", async () => {
@@ -124,14 +109,14 @@ describe("ThreadTranslate", () => {
     await waitFor(() => expect(getThread).toHaveBeenCalled(), { timeout: 3000 });
     await new Promise((r) => setTimeout(r, 50));
     expect(container.firstChild).toBeNull();
-    expect(aiRun).not.toHaveBeenCalled();
+    expect(state().threadId).toBeNull();
   });
 });
 
 describe("CatchMeUp", () => {
   it("runs from the store when it starts, then lists items that open their threads", async () => {
     render(<CatchMeUp />);
-    await screen.findByRole("heading", { name: /catch me up/i });
+    await screen.findByRole("heading", { name: /right now/i });
     expect(aiRun).not.toHaveBeenCalled();
     const stop = catchUp.start();
     await waitFor(() => expect(aiRun).toHaveBeenCalledWith({ kind: "digest" }));
@@ -147,7 +132,7 @@ describe("CatchMeUp", () => {
     aiStatus.mockResolvedValue({ ...connected, enabled: false });
     render(<CatchMeUp />);
     expect(await screen.findByText(/nothing new\./)).toBeTruthy();
-    expect(screen.getByText("Turn on +AI to get a written catch-up")).toBeTruthy();
+    expect(screen.getByText("Turn on +AI to get a written brief")).toBeTruthy();
     expect(screen.queryByText("+AI")).toBeNull();
     expect(aiRun).not.toHaveBeenCalled();
   });

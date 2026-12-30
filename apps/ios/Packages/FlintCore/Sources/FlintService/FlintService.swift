@@ -99,11 +99,12 @@ public final class FlintService: Sendable {
                     return nil
                 }
             }
-            var first: Error?
-            for await error in group { first = first ?? error }
-            return first
+            var failures: [Error] = []
+            for await error in group { if let error { failures.append(error) } }
+            // One account of several being down shows in the sidebar; nothing reaching any server is worth saying.
+            return failures.count == accounts.count ? failures.first : nil
         }
-        if let firstError, accounts.count == 1 { throw firstError }
+        if let firstError { throw firstError }
     }
 
     /// A push or foreground hint: sync soon, without waiting.

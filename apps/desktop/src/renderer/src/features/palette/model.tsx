@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, Archive, Bell, BellOff, Briefcase, Ban, CalendarClock, Clock, Eye, FileText, Folder, FolderInput, Forward, Home, Inbox, Keyboard, LayoutPanelLeft, Mail, Monitor, Moon,
+  Activity, Archive, Bell, BellOff, Briefcase, Ban, CalendarClock, CalendarDays, Clock, Eye, FileText, Folder, FolderInput, Forward, Home, Inbox, Keyboard, LayoutPanelLeft, Mail, Monitor, Moon,
   Newspaper, PanelLeft, PenSquare, Pin, RefreshCw, Reply, ReplyAll, Search, Send, Settings as SettingsIcon, ShieldAlert, Sparkles, Sun, Trash2, Undo2, UserRound, Users,
 } from "lucide-react";
 import type { Account, Category, DeepPartial, Folder as FolderRow, Settings, SidebarData, Template } from "@flint/core";
@@ -10,6 +10,7 @@ import type { AppCommands } from "../../shell/useAppCommands";
 import type { ThreadAction } from "../../state/actions";
 import { navStore, type NavTarget } from "../../state/nav";
 import { moreFolders } from "../../state/sidebarModel";
+import { askEmpty } from "../../state/deleteForever";
 import { CATEGORY_TITLES } from "../../state/viewMeta";
 import { openAsk } from "../ai/events";
 import { sendComposerCommand } from "./composerBridge";
@@ -68,14 +69,15 @@ export const PAGE_TITLES: Record<PageId, string> = {
 const VIEWS: { label: string; target: NavTarget; icon: ReactNode; shortcut?: string; keywords?: string }[] = [
   { label: "Home", target: { view: "home" }, icon: <Home {...I} />, shortcut: "g h" },
   { label: "Inbox", target: { view: "inbox" }, icon: <Inbox {...I} />, shortcut: "g i", keywords: "all mail unified" },
+  { label: "Calendar", target: { view: "calendar" }, icon: <CalendarDays {...I} />, shortcut: "g c", keywords: "events meetings schedule agenda" },
   { label: "Agent activity", target: { view: "agent_activity" }, icon: <Activity {...I} />, keywords: "ai log" },
   { label: "Pins", target: { view: "pinned" }, icon: <Pin {...I} />, shortcut: "g p", keywords: "pinned starred" },
   { label: "Drafts", target: { view: "drafts" }, icon: <FileText {...I} />, shortcut: "g d" },
   { label: "Sent", target: { view: "sent" }, icon: <Send {...I} />, shortcut: "g s" },
   { label: "Scheduled", target: { view: "scheduled" }, icon: <CalendarClock {...I} />, keywords: "send later" },
-  { label: "Snoozed", target: { view: "snoozed" }, icon: <Clock {...I} /> },
-  { label: "Trash", target: { view: "trash" }, icon: <Trash2 {...I} />, keywords: "deleted bin" },
-  { label: "Archive", target: { view: "archive" }, icon: <Archive {...I} />, keywords: "done" },
+  { label: "Snoozed", target: { view: "snoozed" }, icon: <Clock {...I} />, shortcut: "g z" },
+  { label: "Trash", target: { view: "trash" }, icon: <Trash2 {...I} />, shortcut: "g t", keywords: "deleted bin" },
+  { label: "Archive", target: { view: "archive" }, icon: <Archive {...I} />, shortcut: "g a", keywords: "done" },
   { label: "Blocked", target: { view: "blocked" }, icon: <Ban {...I} /> },
   { label: "Read receipts", target: { view: "receipts" }, icon: <Eye {...I} />, keywords: "receipts opened tracking" },
 ];
@@ -84,7 +86,7 @@ const SETTINGS_SECTIONS: { id: string; label: string; keywords?: string }[] = [
   { id: "general", label: "General" }, { id: "accounts", label: "Accounts", keywords: "email add" }, { id: "appearance", label: "Appearance", keywords: "theme layout density avatars" },
   { id: "inbox", label: "Inbox", keywords: "focused sort archive" }, { id: "signatures", label: "Signatures" }, { id: "templates", label: "Templates", keywords: "snippets" },
   { id: "rules", label: "Rules", keywords: "filters" }, { id: "receipts", label: "Read receipts", keywords: "tracking" }, { id: "notifications", label: "Notifications", keywords: "alerts sound badge" },
-  { id: "ai", label: "+AI", keywords: "assistant model chatgpt grok" }, { id: "agents", label: "Agents", keywords: "cli claude codex" }, { id: "shortcuts", label: "Shortcuts", keywords: "keys" },
+  { id: "calendars", label: "Calendars", keywords: "menu bar meeting alerts events google icloud" }, { id: "ai", label: "+AI", keywords: "assistant model chatgpt grok" }, { id: "agents", label: "Agents", keywords: "cli claude codex" }, { id: "shortcuts", label: "Shortcuts", keywords: "keys" },
   { id: "blocked", label: "Blocked", keywords: "senders" }, { id: "about", label: "About", keywords: "version update" },
 ];
 export const AI_SETTINGS_PAGES = ["personalization", "writing", "automation", "translation", "assistant"] as const;
@@ -133,7 +135,9 @@ function appEntries(env: PaletteEnv): Entry[] {
     app("compose", "New message", <PenSquare {...I} />, cmds.compose, "c", "write email"),
     app("search", "Search mail", <Search {...I} />, () => n().openSearch(), "/", "find"),
     app("ask", "Ask AI", <Sparkles {...I} />, () => openAsk(), undefined, "question assistant chat"),
-    app("sync", "Sync now", <RefreshCw {...I} />, () => void flint.syncNow(), undefined, "refresh fetch"),
+    app("sync", "Sync now", <RefreshCw {...I} />, () => void flint.syncNow().catch(() => undefined), undefined, "refresh fetch"),
+    app("empty-trash", "Empty Trash", <Trash2 {...I} />, () => askEmpty("trash"), undefined, "delete forever permanently"),
+    app("empty-spam", "Empty Spam", <Trash2 {...I} />, () => askEmpty("spam"), undefined, "delete forever junk"),
     app("undo", "Undo last action", <Undo2 {...I} />, cmds.undo, "mod+shift+z"),
     app("sidebar", "Show or hide sidebar", <PanelLeft {...I} />, cmds.toggleSidebar, "mod+\\"),
     app("settings", "Settings", <SettingsIcon {...I} />, () => n().openSettings(), "mod+,", "preferences options"),

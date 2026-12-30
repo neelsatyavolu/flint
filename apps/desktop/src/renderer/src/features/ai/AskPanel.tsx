@@ -56,6 +56,16 @@ export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Ele
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
+  // Toasts and the update card rise above the panel instead of covering its field.
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>("[data-ask-panel]");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
+    const watch = new ResizeObserver(() => root.setProperty("--ask-lift", `${bottom + el.offsetHeight + 8}px`));
+    watch.observe(el);
+    return () => { watch.disconnect(); root.removeProperty("--ask-lift"); };
+  }, [bottom]);
+
   const submit = () => {
     if (!text.trim() || busy) return;
     void ask(text);
@@ -65,7 +75,7 @@ export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Ele
   const ref = useMergeRefs([panelRef, leaveRef("ask")]);
 
   return (
-    <aside ref={ref} className={styles.panel} style={{ bottom }} aria-label="Ask">
+    <aside ref={ref} className={styles.panel} style={{ bottom }} data-ask-panel="" aria-label="Ask">
       <RunAnnouncer message={last ? runAnnouncement(last.run, { busy: "Answering", done: "Answer ready" }) : ""} />
       <header className={styles.head}>
         <span className={`t-title ${styles.title}`}><Sparkles size={16} strokeWidth={1.6} aria-hidden />Ask Flint</span>

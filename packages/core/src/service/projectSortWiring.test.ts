@@ -20,7 +20,7 @@ function setup() {
   store.setProjectSort(trip.id, "custom", "Dining, by city");
   const { sorter, stop } = startProjectSorter({
     store, bus, now: () => Date.now(),
-    engine: { complete, status: async () => ({ connected: true }) as never },
+    engine: { complete, usesOnDevice: async () => false, status: async () => ({ connected: true }) as never },
     getSettings: () => ({ ai: { enabled: true } }) as never,
     thread: async (id) => ({ subject: `Mail ${id}`, messages: [{ fromMe: false, from: person("Shop"), to: [], date: 1, text: "A table for two" }] }),
   });

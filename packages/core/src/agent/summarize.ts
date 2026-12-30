@@ -98,6 +98,8 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "deleteProject": return "Deleted a project";
     case "setProjectSort": return "Changed how a project is sorted";
     case "undo": return "Undid an action";
+    case "deleteForever": return `Deleted ${threads(n)} for good`;
+    case "emptyFolder": return `Emptied ${String(p0)}`;
     case "unsubscribe": return `Unsubscribed from a sender${isObj(result) && str(result.method) ? ` (${String(result.method)})` : ""}`;
     case "blockSender": return `Blocked sender ${clip(String(p0))}`;
     case "unblockSender": return `Unblocked sender ${clip(String(p0))}`;
@@ -112,6 +114,7 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "getDraft": return `Read draft ${String(p0)}`;
     case "updateDraft": return `Updated draft ${String(p0)}`;
     case "deleteDraft": return `Deleted draft ${String(p0)}`;
+    case "deleteServerDraft": return "Deleted a draft";
     case "listDrafts": return "Listed drafts";
     case "addAttachment": return `Attached a file to draft ${String(p0)}`;
     case "removeAttachment": return `Removed an attachment from draft ${String(p0)}`;

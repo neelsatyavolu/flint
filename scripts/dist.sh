@@ -64,6 +64,8 @@ cd "$ROOT"
 pnpm --filter @flint/cli build
 pnpm --filter @flint/browser-extension build
 "$ROOT/scripts/build-autofill-helper.sh"
+"$ROOT/scripts/build-ai-helper.sh"
+"$ROOT/scripts/build-calendar-helper.sh"
 cd "$ROOT/apps/desktop"
 rm -rf release
 pnpm exec electron-vite build

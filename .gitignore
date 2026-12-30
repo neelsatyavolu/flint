@@ -12,3 +12,7 @@ release
 .playwright-mcp
 .claude/worktrees
 apps/autofill-helper/dist/
+apps/ai-helper/dist/
+apps/ai-helper/.build/
+apps/calendar-helper/dist/
+apps/calendar-helper/.build/

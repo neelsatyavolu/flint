@@ -1,42 +1,43 @@
 import { createStore, useStore, type StoreApi } from "zustand";
+import { isSameDay } from "date-fns";
 import { z } from "zod";
 import { FlintError } from "@flint/core/types";
-import type { FlintApi, ThreadListItem } from "@flint/core";
+import type { FlintApi } from "@flint/core";
 import { flint } from "../../lib/api";
+import { navStore } from "../../state/nav";
 import { readStored, writeStored } from "../../lib/storage";
 import { idleRun, isBusy, runReducer, type Citation, type RunAction, type RunState } from "../ai/aiRun";
 
 /**
- * "Catch me up" outside React: one digest run at a time that keeps streaming when Home unmounts,
- * the last good result kept in localStorage, and an automatic run every 3 hours while +AI is on.
- * Manual and automatic runs share the same result.
+ * The Home brief outside React: one digest run at a time that keeps going when Home unmounts and the last good result
+ * kept in localStorage. While +AI is on it keeps itself current: soon after mail changes, at the start of a day, and
+ * every 3 hours in between, because what is "coming up" moves even when no mail arrives.
  */
 
-export const STORED_KEY = "flint.catchUp.v1";
+export const STORED_KEY = "flint.catchUp.v2";
 export const AUTO_KEY = "flint.catchUp.auto";
 export const EVERY_MS = 3 * 60 * 60 * 1000;
 export const RETRY_MS = 15 * 60 * 1000;
 /** The timer never waits longer than this, so sleep and clock changes can't push a run far past its slot. */
 export const MAX_WAIT_MS = 60 * 60 * 1000;
-/** How many unread people threads a digest reads (core's DIGEST_THREADS). */
-const DIGEST_THREADS = 12;
+/** Mail comes in bursts, and people archive several in a row: wait for the last one. */
+export const SETTLE_MS = 30 * 1000;
+/** The least time between two automatic runs, while Home is on screen and otherwise. */
+export const MIN_GAP_MS = 5 * 60 * 1000;
+export const HIDDEN_GAP_MS = 30 * 60 * 1000;
 
-export type CatchUpResult = {
-  text: string;
-  citations: Citation[];
-  at: number;
-  /** The unread people threads (`id.unreadCount`) on hand when this digest started. */
-  covered?: string[];
-};
+export type CatchUpResult = { text: string; citations: Citation[]; at: number };
 export type CatchUpStatus = "idle" | "running" | "ready" | "error" | "not_connected";
 
 export type CatchUpState = {
   status: CatchUpStatus;
   /** The last good digest. Stays on screen while a new run streams into `run`. */
   result: CatchUpResult | null;
-  /** When an automatic check last found no new mail and skipped the run. */
-  checkedAt: number;
   run: RunState;
+  /** The run was asked for by hand, so it shows as it is written. An automatic one replaces the brief when it is done. */
+  manual: boolean;
+  /** When mail last changed since the brief was started. 0 when it hasn't. */
+  changedAt: number;
   error: string | null;
   auto: boolean;
   /** Automatic runs that failed in a row, and when the last one did. */
@@ -46,36 +47,32 @@ export type CatchUpState = {
 
 const storedSchema = z.object({
   text: z.string().min(1),
-  citations: z.array(z.object({ threadId: z.number(), subject: z.string() })),
+  citations: z.array(z.object({ threadId: z.number(), subject: z.string(), from: z.object({ name: z.string(), address: z.string() }).optional() })),
   at: z.number(),
-  covered: z.array(z.string()).optional(),
-  checkedAt: z.number().optional(),
 });
 
 /** The persisted result, or null when it is missing or malformed. */
-export function parseStored(raw: string | null): { result: CatchUpResult; checkedAt: number } | null {
+export function parseStored(raw: string | null): CatchUpResult | null {
   if (!raw) return null;
   try {
     const parsed = storedSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return null;
-    const { text, citations, at, covered, checkedAt = 0 } = parsed.data;
-    return { result: { text, citations, at, ...(covered ? { covered } : {}) }, checkedAt };
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
 }
 
-/** When the next automatic run is due: 15 minutes after a first failure, otherwise 3 hours after the last result, skip or failure. */
-export function dueAt(s: Pick<CatchUpState, "result" | "checkedAt" | "failures" | "failedAt">): number {
-  if (s.failures === 1) return s.failedAt + RETRY_MS;
-  return Math.max(s.result?.at ?? 0, s.checkedAt, s.failures > 1 ? s.failedAt : 0) + EVERY_MS;
+/** When the next automatic run is due. In the past: now. */
+export function dueAt(s: Pick<CatchUpState, "result" | "changedAt" | "failures" | "failedAt">, now: number, onHome: boolean): number {
+  if (s.failures > 0) return s.failedAt + (s.failures === 1 ? RETRY_MS : EVERY_MS);
+  if (!s.result || !isSameDay(s.result.at, now)) return 0;
+  const usual = s.result.at + EVERY_MS;
+  return s.changedAt ? Math.min(usual, Math.max(s.changedAt + SETTLE_MS, s.result.at + (onHome ? MIN_GAP_MS : HIDDEN_GAP_MS))) : usual;
 }
 
 export function waitMs(due: number, now: number): number {
   return Math.max(0, Math.min(due - now, MAX_WAIT_MS));
 }
-
-const threadKey = (t: ThreadListItem): string => `${t.id}.${t.unreadCount}`;
 
 const messageOf = (err: unknown): string =>
   err instanceof Error && err.message ? err.message : "The AI request failed.";
@@ -91,13 +88,15 @@ export type CatchUp = {
   start: () => () => void;
 };
 
-export function createCatchUp({ api, now = Date.now }: { api: FlintApi; now?: () => number }): CatchUp {
+export function createCatchUp({ api, now = Date.now, onHome = () => false }: { api: FlintApi; now?: () => number; onHome?: () => boolean }): CatchUp {
   const saved = parseStored(readStored(STORED_KEY));
   const store = createStore<CatchUpState>(() => ({
     status: saved ? "ready" : "idle",
-    result: saved?.result ?? null,
-    checkedAt: saved?.checkedAt ?? 0,
+    result: saved,
     run: idleRun,
+    manual: false,
+    // Whatever arrived while Flint was closed is news to the brief.
+    changedAt: saved ? now() : 0,
     error: null,
     auto: readStored(AUTO_KEY) !== "0",
     failures: 0,
@@ -107,25 +106,24 @@ export function createCatchUp({ api, now = Date.now }: { api: FlintApi; now?: ()
   let checking = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let seq = 0;
-  let current: { startedAt: number; auto: boolean; covered?: string[] } = { startedAt: 0, auto: false };
+  let current: { startedAt: number; auto: boolean } = { startedAt: 0, auto: false };
 
   const persist = () => {
-    const { result, checkedAt } = store.getState();
-    if (result) writeStored(STORED_KEY, JSON.stringify({ ...result, checkedAt }));
+    const { result } = store.getState();
+    if (result) writeStored(STORED_KEY, JSON.stringify(result));
   };
 
   const arm = (ms?: number) => {
     clearTimeout(timer);
     const s = store.getState();
     if (!started || !s.auto) return;
-    timer = setTimeout(() => void tick(), ms ?? waitMs(dueAt(s), now()));
+    timer = setTimeout(() => void tick(), ms ?? waitMs(dueAt(s, now(), onHome()), now()));
   };
 
   const settle = (run: RunState) => {
     const s = store.getState();
     if (run.status === "done" && run.text.trim()) {
-      const { startedAt: at, covered } = current;
-      store.setState({ status: "ready", result: { text: run.text, citations: run.citations, at, ...(covered ? { covered } : {}) }, error: null, failures: 0, failedAt: 0 });
+      store.setState({ status: "ready", result: { text: run.text, citations: run.citations, at: current.startedAt }, error: null, failures: 0, failedAt: 0 });
       persist();
     } else if (run.notConnected) {
       store.setState({ status: "not_connected", error: run.error });
@@ -144,21 +142,12 @@ export function createCatchUp({ api, now = Date.now }: { api: FlintApi; now?: ()
     if (isBusy(prev) && !isBusy(run) && (run.status === "done" || run.status === "error")) settle(run);
   };
 
-  async function unreadPeople(): Promise<ThreadListItem[]> {
-    return (await api.listThreads({ view: "inbox", focused: true, unreadOnly: true, limit: DIGEST_THREADS })).items;
-  }
-
   async function refresh(auto = false): Promise<void> {
     if (isBusy(store.getState().run)) return;
     const mine = ++seq;
     current = { startedAt: now(), auto };
-    // What the digest is about to read, so a later check can tell new mail by thread, not by its Date header.
-    unreadPeople().then(
-      (items) => { if (mine === seq) current = { ...current, covered: items.map(threadKey) }; },
-      () => {},
-    );
     clearTimeout(timer);
-    store.setState({ status: "running", error: null });
+    store.setState({ status: "running", error: null, manual: !auto, changedAt: 0 });
     dispatch({ type: "start" });
     try {
       const { runId } = await api.aiRun({ kind: "digest" });
@@ -168,34 +157,14 @@ export function createCatchUp({ api, now = Date.now }: { api: FlintApi; now?: ()
     }
   }
 
-  /** Whether there is unread people mail the digest didn't cover. Errs toward running. */
-  async function arrivedSince(result: CatchUpResult): Promise<boolean> {
-    try {
-      const items = await unreadPeople();
-      if (!result.covered) return (items[0]?.lastDate ?? 0) > result.at;
-      // New when a thread wasn't covered or has more unread than it did; reading part of one isn't new mail.
-      const covered = new Map(result.covered.map((k) => [k.split(".")[0], Number(k.split(".")[1])]));
-      return items.some((t) => t.unreadCount > (covered.get(String(t.id)) ?? 0));
-    } catch {
-      return true;
-    }
-  }
-
   async function tick(): Promise<void> {
     const s = store.getState();
     if (checking || isBusy(s.run) || !s.auto) return;
-    if (now() < dueAt(s)) return arm();
+    if (now() < dueAt(s, now(), onHome())) return arm();
     checking = true;
     try {
       const ai = await api.aiStatus().catch(() => null);
       if (!ai?.connected || !ai.enabled) return arm(MAX_WAIT_MS);
-      const { result } = store.getState();
-      if (result && !(await arrivedSince(result))) {
-        // Nothing to retry either, so a failed run's 15-minute slot can't keep the check due.
-        store.setState({ checkedAt: now(), failures: 0, failedAt: 0 });
-        persist();
-        return arm();
-      }
     } finally {
       checking = false;
     }
@@ -216,6 +185,10 @@ export function createCatchUp({ api, now = Date.now }: { api: FlintApi; now?: ()
     const off = api.subscribe((e) => {
       if (e.type === "ai") dispatch({ type: "chunk", chunk: e.chunk });
       else if (e.type === "settings") void tick();
+      else if (e.type === "mail_changed" || e.type === "new_mail" || e.type === "send") {
+        store.setState({ changedAt: now() });
+        arm();
+      }
     });
     const wake = () => {
       if (document.visibilityState === "visible") void tick();
@@ -235,7 +208,10 @@ export function createCatchUp({ api, now = Date.now }: { api: FlintApi; now?: ()
   return { store, refresh, tick, setAuto, start };
 }
 
-export const catchUp = createCatchUp({ api: flint });
+export const catchUp = createCatchUp({
+  api: flint,
+  onHome: () => navStore.getState().view === "home" && document.visibilityState === "visible",
+});
 // HomeView is imported by AppShell, so this runs at app start. Tests drive their own instance.
 if (typeof window !== "undefined" && import.meta.env.MODE !== "test") catchUp.start();
 

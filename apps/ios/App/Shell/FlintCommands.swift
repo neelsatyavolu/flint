@@ -26,6 +26,12 @@ struct FlintCommands: Commands {
             Button(String(localized: "Archive", table: "Shell")) { Task { await model.archiveOpenThread() } }
                 .keyboardShortcut("e", modifiers: [])
                 .disabled(!hasThread || !singleKeys)
+            Button(String(localized: "Move to Trash", table: "Shell")) { if let id = model.openThread { Task { await model.trash([id]) } } }
+                .keyboardShortcut(.delete)
+                .disabled(!hasThread || !singleKeys)
+            Button(String(localized: "Mark as unread", table: "Shell")) { if let id = model.openThread { Task { await model.markRead([id], read: false) } } }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+                .disabled(!hasThread)
             Divider()
             Button(String(localized: "Next conversation", table: "Shell")) { Task { await model.stepThread(by: 1) } }
                 .keyboardShortcut("j", modifiers: [])

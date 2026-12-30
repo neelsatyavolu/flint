@@ -321,8 +321,15 @@ extension AppModel {
             navigate(to: .thread(threadId))
         case .openApp:
             break
-        case .archive, .markRead:
-            await withBackgroundTask { await notifications.perform(request) }
+        case .reply(let threadId):
+            navigate(to: .thread(threadId))
+            await replyToOpenThread(all: false)
+        case .archive, .markRead, .trash, .snooze:
+            await withBackgroundTask {
+                await notifications.perform(request)
+                // Even if the snooze failed: being reminded is what was asked for.
+                if case .snooze(let threadId) = request { await scheduling.snoozed([threadId], until: NotificationRequest.snoozeEnd()) }
+            }
             if !isAppActive { await service?.pause() }
         case .copyCode:
             // "Copy code" opens the app. It may still read as inactive while a cold launch finishes: never stop sync for it.

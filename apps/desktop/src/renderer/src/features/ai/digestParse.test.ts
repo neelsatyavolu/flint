@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDigest } from "./digestParse";
+import { parseDigest, splitLead } from "./digestParse";
 
 const threads = [1, 2, 3].map((n) => ({ threadId: n * 10, subject: `Subject ${n}` }));
 
@@ -30,6 +30,20 @@ describe("parseDigest", () => {
     expect(parseDigest("- Rodney wrote back. [", threads).groups[0]!.items[0]!.text).toBe("Rodney wrote back.");
     expect(parseDigest("- Rodney wrote back. [1", threads).groups[0]!.items[0]!.text).toBe("Rodney wrote back.");
     expect(parseDigest("Needs a rep", threads).groups).toEqual([{ title: "Needs a rep", items: [] }]);
+  });
+
+  it("reads a numbered line as a bullet when its dash is missing", () => {
+    const out = parseDigest("Needs you\nRodney asks you to confirm Monday. [1]\nAna wants the file. [3]", threads);
+    expect(out.groups).toHaveLength(1);
+    expect(out.groups[0]!.items.map((i) => [i.text, i.threadId])).toEqual([["Rodney asks you to confirm Monday.", 10], ["Ana wants the file.", 30]]);
+    expect(out.notes).toEqual([]);
+  });
+
+  it("takes the opening sentence apart from the list", () => {
+    expect(splitLead("Two people are waiting on you.\nNeeds you\n- A. [1]")).toEqual({ lead: "Two people are waiting on you.", rest: "Needs you\n- A. [1]" });
+    expect(splitLead("Needs you\n- A. [1]").lead).toBeNull();
+    expect(splitLead("- A. [1]").lead).toBeNull();
+    expect(splitLead("Nothing needs you right now.")).toEqual({ lead: "Nothing needs you right now.", rest: "" });
   });
 
   it("handles empty text", () => {

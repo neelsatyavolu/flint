@@ -53,7 +53,7 @@ export async function openDraftRow(item: ThreadListItem, notify: Notify): Promis
 /** How long the toast offering Undo for a deleted draft stays up (longer while hovered or focused). */
 export const DRAFT_UNDO_MS = 5000;
 
-type DraftBatch = { draftIds: number[]; rowIds: ThreadId[]; notify: Notify };
+type DraftBatch = { rows: ThreadListItem[]; notify: Notify };
 /** Deletes asked for in the current tick, shown as one toast. */
 let gathering: DraftBatch | null = null;
 /** Deletes whose Undo toast is still up. */
@@ -61,22 +61,21 @@ const pending = new Set<DraftBatch>();
 let flushHooked = false;
 
 /**
- * Deletes the local draft behind a Drafts-view row (and its server copy). The row leaves at once, but the delete
- * runs only once the "Undo" toast goes away, so a slip of the # key loses nothing. Calls in the same tick
- * (several selected drafts) share one toast.
+ * Deletes the draft behind a Drafts-view row: the local one with its server copy, or a server draft that has no local one.
+ * The row leaves at once, but the delete runs only once the "Undo" toast goes away, so a slip of the # key loses nothing.
+ * Calls in the same tick (several selected drafts) share one toast.
  */
-export async function deleteDraftRow(draftId: number, notify: Notify): Promise<void> {
-  const row = listStore.getState().raw.find((i) => i.draft?.draftId === draftId);
-  if (row) listStore.getState().hide([row.id]);
+export function deleteDraftRow(row: ThreadListItem, notify: Notify): void {
+  listStore.getState().hide([row.id]);
   if (gathering === null) {
-    gathering = { draftIds: [], rowIds: [], notify };
+    gathering = { rows: [], notify };
     queueMicrotask(() => {
       const batch = gathering;
       gathering = null;
       if (batch) scheduleDraftDelete(batch);
     });
   }
-  gathering = { ...gathering, draftIds: [...gathering.draftIds, draftId], rowIds: row ? [...gathering.rowIds, row.id] : gathering.rowIds };
+  gathering = { ...gathering, rows: [...gathering.rows, row] };
 }
 
 /** Runs every delete still waiting on its Undo toast. */
@@ -103,7 +102,7 @@ function scheduleDraftDelete(batch: DraftBatch): void {
   pending.add(batch);
   // Cmd+Z replays the last thread action; a draft delete is not one, so it must not undo something older instead.
   navStore.getState().setLastUndo(null);
-  const count = batch.draftIds.length;
+  const count = batch.rows.length;
   batch.notify({
     message: count === 1 ? "Draft deleted" : `Deleted ${count} drafts`,
     timeout: DRAFT_UNDO_MS,
@@ -115,7 +114,7 @@ function scheduleDraftDelete(batch: DraftBatch): void {
           batch.notify({ message: count === 1 ? "Too late to undo. The draft is already deleted." : "Too late to undo. The drafts are already deleted.", level: "error" });
           return;
         }
-        listStore.getState().unhide(batch.rowIds);
+        listStore.getState().unhide(batch.rows.map((row) => row.id));
       },
     },
   });
@@ -123,17 +122,16 @@ function scheduleDraftDelete(batch: DraftBatch): void {
 
 async function commitDraftDelete(batch: DraftBatch): Promise<void> {
   if (!pending.delete(batch)) return;
-  const results = await Promise.allSettled(batch.draftIds.map((id) => flint.deleteDraft(id)));
-  const failed = batch.draftIds.filter((_, i) => results[i]?.status === "rejected");
-  const back = new Set(failed);
-  const failedRows = listStore.getState().raw.filter((i) => i.draft?.draftId != null && back.has(i.draft.draftId)).map((i) => i.id);
+  const results = await Promise.allSettled(batch.rows.map(({ draft }) =>
+    draft?.draftId != null ? flint.deleteDraft(draft.draftId) : flint.deleteServerDraft(draft!.messageId!)));
+  const failed = batch.rows.filter((_, i) => results[i]?.status === "rejected").map((row) => row.id);
   if (failed.length) {
-    listStore.getState().unhide(failedRows);
+    listStore.getState().unhide(failed);
     batch.notify({ message: failed.length === 1 ? "Couldn't delete the draft. Try again." : `Couldn't delete ${failed.length} drafts. Try again.`, level: "error" });
   }
-  if (failed.length === batch.draftIds.length) return;
+  if (failed.length === batch.rows.length) return;
   await listStore.getState().refresh();
-  listStore.getState().unhide(batch.rowIds);
+  listStore.getState().unhide(batch.rows.map((row) => row.id));
 }
 
 /** Selects every conversation loaded in the list. Bundle rows are not conversations and stay out. */

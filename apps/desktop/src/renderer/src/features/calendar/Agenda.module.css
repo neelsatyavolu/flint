@@ -1,0 +1,39 @@
+.agenda { display: flex; flex-direction: column; gap: 22px; }
+/* With room, days run down the left and what is on them beside. */
+@container (min-width: 620px) {
+  .agenda:not(.compact) .dayGroup { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .agenda:not(.compact) .dayGroup:first-child { border-top: 0; padding-top: 0; }
+  .agenda:not(.compact) .dayGroup > * { grid-column: 2; }
+  .agenda:not(.compact) .dayName { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 0; align-self: start; padding-top: 13px; }
+  .agenda:not(.compact) .none { padding-top: 13px; padding-bottom: 13px; }
+}
+.agenda:not(.compact) { gap: 14px; }
+.compact { gap: 14px; }
+.dayName { margin: 0 0 4px; padding: 0 10px; font: 600 13px / 20px var(--font-ui); color: var(--fg); }
+.row { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 10px 0 0; border-radius: 10px; transition: background-color var(--dur-fast) var(--ease); }
+.row:hover { background: var(--hover); }
+.row.open { background: var(--active); }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 5px 0 5px 12px; border: 0; background: transparent; text-align: left; color: var(--fg); border-radius: 10px; }
+.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.ask .dot { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+.maybe .dot { background: linear-gradient(90deg, var(--c) 50%, color-mix(in srgb, var(--c) 30%, transparent) 50%); }
+.text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.title { font: 500 var(--text-body) / 20px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { font: 400 12px / 17px var(--font-ui); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.past .title { color: var(--fg-3); }
+.no .title, .done .title { color: var(--fg-3); text-decoration: line-through; }
+.now { flex: none; font: 500 12px / 18px var(--font-ui); color: var(--danger); }
+.soon { flex: none; font: 400 12px / 18px var(--font-ui); color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.join { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: var(--primary); color: var(--primary-fg); font: 500 12.5px / 1 var(--font-ui); }
+.join:hover { background: var(--primary-hover); }
+.fold { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: transparent; font: 400 12.5px / 18px var(--font-ui); color: var(--fg-3); }
+.fold:hover { background: var(--hover); color: var(--fg); }
+.fold svg { transition: rotate var(--dur-spring) var(--spring); }
+.fold[aria-expanded="true"] svg { rotate: 90deg; }
+.todo { gap: 10px; padding-left: 9px; }
+.todo input { flex: none; appearance: none; width: 15px; height: 15px; margin: 0; border: 1.5px solid var(--c); border-radius: 50%; transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+.todo input:checked { background: var(--c); box-shadow: inset 0 0 0 2.5px var(--plane-2); }
+.late { color: var(--danger); }
+.none { margin: 0; padding: 4px 10px 6px; font: 400 var(--text-body) / 20px var(--font-ui); color: var(--fg-3); }
+.compact .row { min-height: 42px; }
+.compact .title { line-height: 18px; font-size: 13px; }

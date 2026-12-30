@@ -6,14 +6,14 @@ import { PROVIDER_LABEL } from "./connectMachine";
 import type { AiConnect } from "./useAiConnect";
 
 /** Everything between "not connected" and "connected": buttons, waiting, paste, errors. */
-export function AiConnectPanel({ connect }: { connect: AiConnect }) {
+export function AiConnectPanel({ connect, quiet = false }: { connect: AiConnect; /** Another way to answer is on offer, so this is not the main button. */ quiet?: boolean }) {
   const { state } = connect;
   const [pasted, setPasted] = useState("");
 
   if (state.kind === "idle") {
     return (
       <div className={styles.inline} style={{ paddingTop: "var(--s-3)" }}>
-        <Button variant="primary" onClick={() => void connect.start("codex")}>Connect ChatGPT</Button>
+        <Button variant={quiet ? "ghost" : "primary"} onClick={() => void connect.start("codex")}>Connect ChatGPT</Button>
         <Button variant="ghost" onClick={() => void connect.start("grok")}>Connect Grok</Button>
       </div>
     );

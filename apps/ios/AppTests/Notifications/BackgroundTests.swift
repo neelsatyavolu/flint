@@ -209,8 +209,9 @@ struct BackgroundCompletionTests {
     func buttonsNeedUnlock() throws {
         let categories = NotificationCategories.all()
         let mail = try #require(categories.first { $0.identifier == NotificationIDs.mailCategory })
-        #expect(mail.actions.count == 2)
-        for action in mail.actions { #expect(action.options.contains(.authenticationRequired), "\(action.identifier)") }
+        #expect(mail.actions.count == 5)
+        // Reply opens the app, which asks to unlock by itself. The others change mail behind the lock screen.
+        for action in mail.actions where !action.options.contains(.foreground) { #expect(action.options.contains(.authenticationRequired), "\(action.identifier)") }
         let code = try #require(categories.first { $0.identifier == NotificationIDs.codeCategory })
         #expect(code.actions.allSatisfy { $0.options.contains(.foreground) })
     }
@@ -219,6 +220,8 @@ struct BackgroundCompletionTests {
     func runsInBackground() {
         #expect(NotificationRequest.archive(threadId: 1).runsInBackground)
         #expect(NotificationRequest.markRead(threadId: 1).runsInBackground)
+        #expect(NotificationRequest.snooze(threadId: 1).runsInBackground)
+        #expect(NotificationRequest.parse(action: NotificationIDs.snoozeAction, userInfo: ["threadId": "7"]) == .snooze(threadId: 7))
         #expect(!NotificationRequest.copyCode(code: "1", codeId: nil).runsInBackground)
         #expect(!NotificationRequest.open(threadId: 1).runsInBackground)
         #expect(!NotificationRequest.openApp.runsInBackground)

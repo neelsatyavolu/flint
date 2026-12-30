@@ -39,6 +39,12 @@ enum ThreadLogic {
         }
     }
 
+    /// A suggested reply goes to the same people as the wide reply button.
+    static func quickReply(_ text: String, to message: MessageView, selfAddresses: [String]) -> DraftInit {
+        let html = AssistText.replyHTML(text)
+        return hasSingleRecipient(message, selfAddresses: selfAddresses) ? .reply(messageId: message.id, html: html) : .replyAll(messageId: message.id, html: html)
+    }
+
     /// A shown message: the stream's copy, unless the person loaded its images and the stream has not caught up.
     static func merged(_ message: MessageView, override: MessageView?) -> MessageView {
         guard let override, message.remoteImages == .blocked, override.remoteImages == .allowed else { return message }

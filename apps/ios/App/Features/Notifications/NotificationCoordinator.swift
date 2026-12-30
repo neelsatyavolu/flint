@@ -196,15 +196,31 @@ final class NotificationCoordinator {
     func perform(_ request: NotificationRequest) async {
         switch request {
         case .archive(let threadId):
-            _ = try? await service?.archive([threadId])
-            await center.removeDelivered(threadId: threadId)
+            await change(threadId, failure: String(localized: "Couldn't archive that", table: "Notifications")) { try await $0.archive([threadId]) }
         case .markRead(let threadId):
-            _ = try? await service?.markRead([threadId], read: true)
-            await center.removeDelivered(threadId: threadId)
+            await change(threadId, failure: String(localized: "Couldn't mark that as read", table: "Notifications")) { try await $0.markRead([threadId], read: true) }
+        case .snooze(let threadId):
+            await change(threadId, failure: String(localized: "Couldn't snooze that", table: "Notifications")) { try await $0.snooze([threadId], until: NotificationRequest.snoozeEnd()) }
+        case .trash(let threadId):
+            await change(threadId, failure: String(localized: "Couldn't move that to Trash", table: "Notifications")) { try await $0.trash([threadId]) }
         case .copyCode(let code, let codeId):
             await copy(code: code, codeId: codeId)
-        case .open, .openApp:
+        case .open, .openApp, .reply:
             break
+        }
+    }
+
+    /// Runs a button's action. The alert is gone from the lock screen by then, so a failure gets one of its own.
+    private func change(_ threadId: ThreadID, failure: String, _ run: (FlintService) async throws -> String) async {
+        do {
+            guard let service else { throw FlintError(.internal, "Flint is still starting.") }
+            _ = try await run(service)
+            await center.removeDelivered(threadId: threadId)
+        } catch {
+            await center.post(NotificationContent(
+                identifier: "failed.\(threadId)", title: failure, body: String(localized: "Open Flint to try again.", table: "Notifications"),
+                categoryId: NotificationIDs.reminderCategory, threadIdentifier: nil, sound: false,
+                userInfo: [NotificationIDs.Key.threadId: String(threadId)], fireAt: nil))
         }
     }
 

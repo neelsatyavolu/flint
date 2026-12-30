@@ -66,5 +66,7 @@
 .row:hover .actions::before { background-color: var(--hover); }
 .row.cursor .actions::before, .row.selected .actions::before { background-color: var(--active); }
 .compact .actions { top: 13px; }
+/* Without avatars there is no slot for the checkbox, so it sits with the other hover actions. */
+.pick { display: grid; place-items: center; width: 24px; height: 24px; }
 .row:hover .actions, .row:focus-within .actions { opacity: 1; pointer-events: auto; }
 .row:hover .time, .row:hover .receipt, .row:hover .pin { visibility: hidden; }

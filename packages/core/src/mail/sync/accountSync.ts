@@ -25,6 +25,8 @@ export type AccountSyncOptions = {
   emit: (event: FlintEvent) => void;
   dataDir: string;
   now?: () => number;
+  /** Runs once connected, before each sync cycle reads the server. */
+  beforeSync?: () => Promise<void>;
   createClient?: (account: Account, auth: MailAuth, opts?: { idle?: boolean }) => ImapFlow;
   /** Poll interval when IDLE is not available. */
   pollMs?: number;
@@ -744,6 +746,7 @@ export class AccountSync implements ImapRunner {
   async #syncCycle(opts: { inboxOnly: boolean; forceList: boolean } = { inboxOnly: false, forceList: false }): Promise<void> {
     const client = await this.#ensureClient();
     this.#setStatus({ state: "syncing", error: undefined });
+    await this.#o.beforeSync?.().catch((e: Error) => log.warn("sending waiting changes failed", { reason: e.message }));
     const folders = await this.#listFolders(client, opts.forceList);
     // Gmail sync reads All Mail. When the user hides it from IMAP there is nothing to read the inbox from, so fall
     // back to the generic folder set (INBOX, Sent, ...) instead of syncing an empty mailbox without any error.

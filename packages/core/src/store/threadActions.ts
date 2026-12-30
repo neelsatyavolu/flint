@@ -174,6 +174,8 @@ export class ThreadActionsRepo {
       if (target.kind === "inbox" && !target.keepProject) this.#assignProject(threadIds, null);
       if (targetFolder?.role === "inbox") this.#assignProject(msgs.filter((m) => m.account_id === targetFolder.accountId).map((m) => m.thread_id), null);
       const changed: MessageRowId[] = [];
+      // A reply draft stays in Drafts when its conversation is trashed; a conversation of nothing but drafts goes.
+      const withMail = new Set(msgs.filter((m) => m.draft === 0).map((m) => m.thread_id));
       for (const m of msgs) {
         const cur = members.get(m.id) ?? [];
         const curRoles = new Set(cur.map((f) => roles.get(f)).filter((r): r is MailboxRole => !!r));
@@ -183,7 +185,7 @@ export class ThreadActionsRepo {
         const drop = (...rs: MailboxRole[]) => cur.filter((f) => !rs.includes(roles.get(f) as MailboxRole));
         const withAll = (ids: number[]) => { const all = lookup(m.account_id, "all"); return all !== null && gmail ? [...ids, all] : ids; };
         switch (target.kind) {
-          case "trash": next = m.draft === 1 ? null : [need(m.account_id, "trash")]; break;
+          case "trash": next = m.draft === 1 && withMail.has(m.thread_id) ? null : [need(m.account_id, "trash")]; break;
           case "spam": next = m.draft === 1 ? null : [need(m.account_id, "spam")]; break;
           case "archive":
             if (!keep || curRoles.has("inbox")) next = gmail ? withAll(drop("inbox", "trash", "spam")) : [lookup(m.account_id, "archive", true)!];

@@ -64,6 +64,19 @@ describe("connect flow", () => {
     expect(await ctx.secrets.get(TOKENS_KEY)).toBeNull();
   });
 
+  it("ignores a sign-in that finishes after the user chose something else", async () => {
+    let answer = (_: Response): void => undefined;
+    const f = fakeFetch({ token: () => new Promise<Response>((r) => { answer = r; }) as never });
+    const { ctx, auth } = setup({ fetch: f });
+    await auth.startConnect("grok");
+    const late = auth.finishConnect("grok", "code");
+    await vi.waitFor(() => expect(f.calls).toHaveLength(1));
+    auth.cancelPending();
+    answer(tokenResponse());
+    await expect(late).rejects.toMatchObject({ code: "auth" });
+    expect(await ctx.secrets.get(TOKENS_KEY)).toBeNull();
+  });
+
   it("disconnect clears tokens", async () => {
     const { ctx, auth } = setup({ fetch: fakeFetch({}) });
     await auth.startConnect("grok");

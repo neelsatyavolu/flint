@@ -38,6 +38,14 @@ final class AppModel {
     /// iPad: the composer panel stays on screen while a thread, search or settings opens. It is held here while another
     /// sheet is `presented`; `composerPanelRequest` is what the panel shows.
     internal(set) var parkedCompose: ComposeRequest?
+    /// The composer on screen, kept while it moves between the sheet and the iPad panel.
+    @ObservationIgnored private var composer: (request: ComposeRequest, viewModel: ComposerViewModel)?
+    /// Rows an action is taking off the list, hidden before the store confirms it. An action that fails or is undone brings them back.
+    var leaving: Set<ThreadID> = []
+    /// Rows an undo brought back, for lists that keep pages of their own.
+    var undone: Set<ThreadID> = []
+    /// The last search, kept so Back from a result finds the same rows in the same place.
+    @ObservationIgnored var searchSession: SearchViewModel?
     /// True when the window is wide enough for the composer panel (set by the root view from the size class).
     internal(set) var isWide = false
     /// The Face ID lock cover is up: no shortcut may act on mail that is not on screen (set by the app from `AppLock`).
@@ -107,6 +115,15 @@ final class AppModel {
     }
 
     var isDemo: Bool { mode.isDemo }
+
+    func composerViewModel(for request: ComposeRequest) -> ComposerViewModel {
+        if let composer, composer.request == request, !composer.viewModel.finished { return composer.viewModel }
+        let made = ComposerViewModel(model: self, dismiss: { [weak self] in self?.closeComposer() })
+        composer = (request, made)
+        return made
+    }
+
+    func forgetComposer(_ request: ComposeRequest) { if composer?.request == request { composer = nil } }
 
     // MARK: Lifecycle
 

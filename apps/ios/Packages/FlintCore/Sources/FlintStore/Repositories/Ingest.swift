@@ -29,10 +29,11 @@ enum IngestSQL {
         var folders: [String: (id: Int, role: String?)]
         var touched = Set<ThreadID>()
         let now: EpochMs
+        let waiting: PendingGuards
 
-        init(account: Account, folder: Folder, own: Set<String>, evaluate: Bool, rules: [Rule], blocked: Set<String>, folders: [String: (id: Int, role: String?)], now: EpochMs) {
+        init(account: Account, folder: Folder, own: Set<String>, evaluate: Bool, rules: [Rule], blocked: Set<String>, folders: [String: (id: Int, role: String?)], now: EpochMs, waiting: PendingGuards) {
             self.account = account; self.folder = folder; self.own = own; self.evaluate = evaluate
-            self.rules = rules; self.blocked = blocked; self.folders = folders; self.now = now
+            self.rules = rules; self.blocked = blocked; self.folders = folders; self.now = now; self.waiting = waiting
         }
     }
 
@@ -91,10 +92,10 @@ enum IngestSQL {
         let folder = try FoldersSQL.require(db, folderId)
         if folder.accountId != accountId { throw FlintError(.invalid, "That folder belongs to a different account.") }
         let evaluate = context.evaluate
-        let run = Run(
+        let run = try Run(
             account: account, folder: folder, own: try AccountsSQL.ownAddresses(db), evaluate: evaluate,
             rules: evaluate ? try RulesSQL.list(db, accountId: accountId) : [],
-            blocked: evaluate ? try RulesSQL.blockedPatterns(db) : [], folders: try folderMap(db, accountId), now: context.now ?? clock)
+            blocked: evaluate ? try RulesSQL.blockedPatterns(db) : [], folders: try folderMap(db, accountId), now: context.now ?? clock, waiting: PendingGuards(db))
         var outcomes = try items.map { try ingestOne(db, classifier, run, $0) }
         try Rollup.recomputeThreads(db, run.touched)
         try attachReceiptChanges(db, run, &outcomes)
@@ -146,12 +147,15 @@ enum IngestSQL {
            let clash = try Int.fetchOne(db, sql: "SELECT id FROM messages WHERE folder_id = ? AND uid = ? AND id <> ?", arguments: [run.folder.id, msg.uid, row.id]) {
             for t in try Rollup.deleteMessages(db, [clash]) { run.touched.insert(t) }
         }
+        let local = try db.first("SELECT seen, flagged FROM messages WHERE id = ?", row.id)
+        let seen = run.waiting.seen.contains(row.id) ? local?.bool("seen") ?? msg.flags.seen : msg.flags.seen
+        let flagged = run.waiting.flagged.contains(row.id) ? local?.bool("flagged") ?? msg.flags.flagged : msg.flags.flagged
         try db.run(
             """
             UPDATE messages SET folder_id = ?, uid = ?, gm_msgid = COALESCE(?, gm_msgid), gm_thrid = COALESCE(?, gm_thrid),
               seen = ?, flagged = ?, answered = ?, draft = ?, has_attachments = ?, size = ? WHERE id = ?
             """,
-            run.folder.id, msg.uid, msg.gmMsgid, msg.gmThrid, msg.flags.seen, msg.flags.flagged, msg.flags.answered, msg.flags.draft,
+            run.folder.id, msg.uid, msg.gmMsgid, msg.gmThrid, seen, flagged, msg.flags.answered, msg.flags.draft,
             msg.hasAttachments, msg.size, row.id)
         if !msg.headers.isEmpty { try db.run("UPDATE messages SET headers_json = ? WHERE id = ?", JSONColumn.encode(msg.headers), row.id) }
         if msg.textBody != nil || msg.htmlBody != nil { try writeBody(db, row, text: msg.textBody, html: msg.htmlBody) }
@@ -160,7 +164,9 @@ enum IngestSQL {
         }
         let labels = gmail ? msg.gmLabels : nil
         var folders = run.folders
-        if labels != nil || moved {
+        if !moved, run.waiting.moved.contains(row.id) {
+            // A move of this message is still on its way to the server, which reports the old place until then.
+        } else if labels != nil || moved {
             try setMembership(db, row.id, try membership(db, run.account.id, &folders, seenIn: run.folder.id, labels: labels))
             run.folders = folders
         } else {
@@ -182,10 +188,10 @@ enum IngestSQL {
 
         let id = try db.insert(
             """
-            INSERT INTO messages (account_id, thread_id, folder_id, uid, gm_msgid, gm_thrid, message_id, in_reply_to, refs, subject,
+            INSERT INTO messages (id, account_id, thread_id, folder_id, uid, gm_msgid, gm_thrid, message_id, in_reply_to, refs, subject,
               from_json, to_json, cc_json, bcc_json, reply_to_json, date, snippet, seen, flagged, answered, draft,
               has_attachments, size, headers_json, body_state, text_body, html_body, category)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            VALUES ((SELECT MAX(id, COALESCE((SELECT MAX(id) FROM messages), 0)) + 1 FROM last_message_id),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             run.account.id, resolved.threadId, run.folder.id, msg.uid, msg.gmMsgid, msg.gmThrid, msg.messageId, msg.inReplyTo,
             JSONColumn.encode(msg.references), msg.subject, JSONColumn.encode(msg.from), JSONColumn.encode(msg.to), JSONColumn.encode(msg.cc),
@@ -243,10 +249,12 @@ enum IngestSQL {
     static func applyFlags(_ db: Database, folderId: FolderID, updates: [FlagUpdate]) throws -> [ThreadID] {
         var changed: [ThreadID] = []
         var pinChanged = Set<ThreadID>()
+        let waiting = try PendingGuards(db)
         for u in updates {
             guard let r = try db.first("SELECT id, thread_id, seen, flagged, answered, draft FROM messages WHERE folder_id = ? AND uid = ?", folderId, u.uid) else { continue }
             let cur = (seen: r.bool("seen"), flagged: r.bool("flagged"), answered: r.bool("answered"), draft: r.bool("draft"))
-            let next = (seen: u.seen ?? cur.seen, flagged: u.flagged ?? cur.flagged, answered: u.answered ?? cur.answered, draft: u.draft ?? cur.draft)
+            let id: Int = r["id"]
+            let next = (seen: waiting.seen.contains(id) ? cur.seen : u.seen ?? cur.seen, flagged: waiting.flagged.contains(id) ? cur.flagged : u.flagged ?? cur.flagged, answered: u.answered ?? cur.answered, draft: u.draft ?? cur.draft)
             if next == cur { continue }
             let threadId: Int = r["thread_id"]
             try db.run("UPDATE messages SET seen = ?, flagged = ?, answered = ?, draft = ? WHERE id = ?", next.seen, next.flagged, next.answered, next.draft, r["id"] as Int)
@@ -260,11 +268,13 @@ enum IngestSQL {
     static func applyGmailLabels(_ db: Database, folderId: FolderID, updates: [(uid: Int, labels: [String])]) throws -> [ThreadID] {
         let folder = try FoldersSQL.require(db, folderId)
         var map = try folderMap(db, folder.accountId)
+        let waiting = try PendingGuards(db)
         var changed: [ThreadID] = []
         for u in updates {
             guard let r = try db.first("SELECT id, thread_id FROM messages WHERE folder_id = ? AND uid = ?", folderId, u.uid) else { continue }
-            let next = try membership(db, folder.accountId, &map, seenIn: folderId, labels: u.labels)
             let id: Int = r["id"]
+            if waiting.moved.contains(id) { continue }
+            let next = try membership(db, folder.accountId, &map, seenIn: folderId, labels: u.labels)
             let cur = try db.all("SELECT folder_id FROM message_folders WHERE message_id = ?", id).map { $0["folder_id"] as Int }
             if cur.count == next.count && next.allSatisfy(cur.contains) { continue }
             try setMembership(db, id, next)

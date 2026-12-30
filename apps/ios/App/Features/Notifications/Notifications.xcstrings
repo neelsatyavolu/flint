@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Couldn't snooze that": {},
+    "Snooze for %lld hours": {},
     "%@ and %@": {
       "extractionState": "manual",
       "localizations": {

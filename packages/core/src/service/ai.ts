@@ -3,7 +3,7 @@ import { FlintError, type AiStatus, type AiTask } from "../types";
 import type { ServiceContext } from "./context";
 
 export type AiApi = Pick<FlintApi,
-  "aiStatus" | "aiStartConnect" | "aiFinishConnect" | "aiDisconnect" | "aiSetModel" | "aiRun" | "aiRunToText" | "aiCancel">;
+  "aiStatus" | "aiStartConnect" | "aiFinishConnect" | "aiCancelConnect" | "aiDisconnect" | "aiUseOnDevice" | "aiSetModel" | "aiRun" | "aiRunToText" | "aiCancel">;
 
 export const AI_OFF_MESSAGE = "Turn on +AI in Settings to use this.";
 
@@ -41,8 +41,16 @@ export function aiApi(ctx: ServiceContext): AiApi {
       return mirror(ctx, await ctx.ai.finishConnect(provider, pasted));
     },
 
+    async aiCancelConnect() {
+      ctx.ai.cancelConnect();
+    },
+
     async aiDisconnect() {
       return mirror(ctx, await ctx.ai.disconnect());
+    },
+
+    async aiUseOnDevice(on) {
+      return mirror(ctx, await ctx.ai.useOnDevice(on));
     },
 
     async aiSetModel(model) {

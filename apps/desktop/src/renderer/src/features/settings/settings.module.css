@@ -130,3 +130,5 @@
 .note:not(:empty) { padding-top: var(--s-2); }
 summary.disclosure::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid var(--fg-3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate var(--dur-spring) var(--spring); }
 details[open] > summary.disclosure::after { margin-top: 3px; rotate: -135deg; }
+
+.inUse { display: inline-flex; align-items: center; gap: var(--s-1); height: 32px; color: var(--ok); white-space: nowrap; }

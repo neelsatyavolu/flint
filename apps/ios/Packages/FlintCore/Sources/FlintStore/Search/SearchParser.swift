@@ -54,14 +54,43 @@ enum SearchParser {
         return Int((date.timeIntervalSince1970 * 1000).rounded())
     }
 
-    static func parse(_ input: String, calendar: Calendar = .current) -> ParsedSearch {
+    /// Local midnight this long before `now`, for 7d, 2w, 3m or 1y. Nil when the string is not such a span.
+    static func parseAge(_ value: String, now: Int, calendar: Calendar = .current) -> Int? {
+        guard let unit = value.lowercased().last, "dwmy".contains(unit), let n = number(value.dropLast(), max: 4) else { return nil }
+        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(now) / 1000))
+        let step: (Calendar.Component, Int) = switch unit {
+        case "d": (.day, n)
+        case "w": (.day, n * 7)
+        case "m": (.month, n)
+        default: (.year, n)
+        }
+        return calendar.date(byAdding: step.0, value: -step.1, to: today).map { Int(($0.timeIntervalSince1970 * 1000).rounded()) }
+    }
+
+    /// Bytes for 500k, 10m or 2000000. Nil when the string is not a size.
+    static func parseSize(_ value: String) -> Int? {
+        var digits = value.lowercased()[...]
+        var unit = 1
+        for (suffix, size) in [("kb", 1024), ("mb", 1024 * 1024), ("k", 1024), ("m", 1024 * 1024)] where digits.hasSuffix(suffix) {
+            digits = digits.dropLast(suffix.count)
+            unit = size
+            break
+        }
+        return number(digits, max: 9).map { $0 * unit }
+    }
+
+    private static func number(_ s: Substring, max: Int) -> Int? {
+        (1...max).contains(s.count) && s.allSatisfy { ("0"..."9").contains($0) } ? Int(s) : nil
+    }
+
+    static func parse(_ input: String, calendar: Calendar = .current, now: Int = Int(Date().timeIntervalSince1970 * 1000)) -> ParsedSearch {
         var out = ParsedSearch()
         var terms: [SearchTerm] = []
         for raw in tokenize(Array(input.prefix(maxInput))) {
             let negated = raw.minus && !raw.text.isEmpty
             let body = raw.minus && !negated ? "-" : raw.text
             if body.isEmpty { continue }
-            if !applyOperator(&out, body, negated, calendar) {
+            if !applyOperator(&out, body, negated, calendar, now) {
                 terms.append(SearchTerm(text: body, phrase: raw.quoted && body.contains(where: \.isWhitespace), negated: negated))
             }
         }
@@ -69,7 +98,7 @@ enum SearchParser {
         return out
     }
 
-    private static func applyOperator(_ out: inout ParsedSearch, _ body: String, _ negated: Bool, _ calendar: Calendar) -> Bool {
+    private static func applyOperator(_ out: inout ParsedSearch, _ body: String, _ negated: Bool, _ calendar: Calendar, _ now: Int) -> Bool {
         guard let colon = body.firstIndex(of: ":"), colon != body.startIndex else { return false }
         let key = body[..<colon].lowercased()
         let value = body[body.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,6 +112,7 @@ enum SearchParser {
         case "subject": out.subject.append(SearchFilter(value: value, negated: negated))
         case "in": out.in.append(SearchFilter(value: lower, negated: negated))
         case "account": out.account.append(SearchFilter(value: lower, negated: negated))
+        case "filename": out.filename.append(SearchFilter(value: value, negated: negated))
         case "has":
             guard lower == "attachment" || lower == "attachments" else { return false }
             out.hasAttachment = !negated
@@ -91,11 +121,18 @@ enum SearchParser {
             case "unread", "read": out.unread = (lower == "unread") != negated
             case "pinned": out.pinned = !negated
             case "snoozed": out.snoozed = !negated
+            case "muted": out.muted = !negated
             default: return false
             }
         case "before", "after":
             guard !negated, let day = parseDay(value, calendar: calendar) else { return false }
             if key == "before" { out.before = day } else { out.after = day }
+        case "newer_than", "older_than":
+            guard !negated, let day = parseAge(value, now: now, calendar: calendar) else { return false }
+            if key == "older_than" { out.before = day } else { out.after = day }
+        case "larger", "smaller":
+            guard !negated, let bytes = parseSize(value) else { return false }
+            if key == "larger" { out.larger = bytes } else { out.smaller = bytes }
         default: return false
         }
         return true

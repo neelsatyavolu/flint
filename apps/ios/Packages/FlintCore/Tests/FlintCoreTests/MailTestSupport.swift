@@ -18,6 +18,8 @@ actor MailTestStore: AccountsRepository, FoldersRepository, IngestRepository, Se
     var members: [MessageRowID: Set<FolderID>] = [:]
     var providers: [AccountID: MailProvider] = [:]
     var pendingOps: [PendingOp] = []
+    var draftDeletes: [PendingDraftDelete] = []
+    var settled: [MessageRowID] = []
     var settingsValue = Settings()
 
     private var nextFolderID = 1
@@ -350,13 +352,26 @@ actor MailTestStore: AccountsRepository, FoldersRepository, IngestRepository, Se
         pendingOps.append(PendingOp(id: id, accountId: accountId, spec: op, messageIds: messageIds, createdAt: now))
         return id
     }
-    func removePendingOp(_ id: Int) async throws { pendingOps.removeAll { $0.id == id } }
+    func removePendingOp(_ id: Int) async throws { pendingOps.removeAll { $0.id == id }; draftDeletes.removeAll { $0.id == id } }
     func bumpPendingOp(_ id: Int, error: String) async throws -> Int {
         guard let index = pendingOps.firstIndex(where: { $0.id == id }) else { return 0 }
         pendingOps[index].attempts += 1
         return pendingOps[index].attempts
     }
     func listPendingOps() async throws -> [PendingOp] { pendingOps }
+    func narrowPendingOp(_ id: Int, messageIds: [MessageRowID]) async throws {
+        if let index = pendingOps.firstIndex(where: { $0.id == id }) { pendingOps[index].messageIds = messageIds }
+    }
+    func pendingOp(_ id: Int) async throws -> PendingOp? { pendingOps.first { $0.id == id } }
+    func supersede(_ newer: PendingOp) async throws -> [SupersededOp] { [] }
+    func settle(_ kind: PendingKind, _ messageIds: [MessageRowID]) async throws -> [ThreadID] { settled += messageIds; return messageIds.compactMap { messages[$0]?.threadId } }
+    func addDraftDelete(accountId: AccountID, _ copy: DraftCopy, now: EpochMs) async throws -> Int {
+        let id = nextOpID
+        nextOpID += 1
+        draftDeletes.append(PendingDraftDelete(id: id, copy: copy))
+        return id
+    }
+    func listDraftDeletes(accountId: AccountID) async throws -> [PendingDraftDelete] { draftDeletes }
 }
 
 // MARK: Drafts, scheduled sends, reminders, receipts
@@ -385,12 +400,29 @@ extension MailTestStore {
         drafts[id] = d
         return d
     }
-    func deleteDraft(_ id: Int) async throws { drafts[id] = nil; draftMetas[id] = nil }
+    @discardableResult func deleteDraft(_ id: Int) async throws -> (accountId: AccountID, meta: DraftMeta)? {
+        guard let draft = drafts.removeValue(forKey: id) else { return nil }
+        return (draft.accountId, draftMetas.removeValue(forKey: id) ?? DraftMeta())
+    }
     func listDrafts() async throws -> [Draft] { drafts.values.sorted { $0.id < $1.id } }
     func findDraft(accountId: AccountID, serverMessageId: String?, folderId: FolderID, uid: Int) async throws -> Draft? { nil }
     func listDrafts(threadId: ThreadID) async throws -> [Draft] { drafts.values.filter { $0.threadId == threadId } }
     func draftMeta(_ id: Int) async throws -> DraftMeta { draftMetas[id] ?? DraftMeta() }
     func setDraftMeta(_ id: Int, _ meta: DraftMeta) async throws { draftMetas[id] = meta }
+    func setServerCopy(_ id: Int, accountId: AccountID, uid: Int?, messageId: String) async throws -> Bool {
+        guard drafts[id]?.accountId == accountId else { return false }
+        var meta = draftMetas[id] ?? DraftMeta()
+        meta.serverUid = uid
+        meta.serverMessageId = messageId
+        draftMetas[id] = meta
+        return true
+    }
+    func moveDraft(_ id: Int, to accountId: AccountID) async throws -> DraftMeta {
+        let meta = draftMetas[id] ?? DraftMeta()
+        drafts[id]?.accountId = accountId
+        draftMetas[id] = DraftMeta(inReplyTo: meta.inReplyTo, references: meta.references)
+        return meta
+    }
 
     func createScheduledSend(_ input: NewScheduledSend, now: EpochMs) async throws -> ScheduledSend {
         let draft = drafts[input.draftId]

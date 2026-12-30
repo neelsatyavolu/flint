@@ -64,6 +64,10 @@ final class ComposerViewModel {
     /// A soft stop waiting for "Send anyway" or "Go back".
     var confirm: SoftStop?
     var confirmDiscard = false
+    /// What is still being typed in To, Cc and Bcc ("to", "cc", "bcc"), before it turns into a chip.
+    var typed: [String: String] = [:]
+    /// Files being read or copied into the draft. Send waits for them.
+    private(set) var attaching = 0
 
     @ObservationIgnored let model: AppModel
     @ObservationIgnored private let dismiss: @MainActor () -> Void
@@ -72,7 +76,8 @@ final class ComposerViewModel {
     /// The body of a draft the editor cannot represent, kept byte for byte while `isBodyLocked`.
     @ObservationIgnored private var keptBodyHTML: String?
     @ObservationIgnored private var started = false
-    @ObservationIgnored private var finished = false
+    @ObservationIgnored private(set) var finished = false
+    @ObservationIgnored private var bodyTimer: Task<Void, Never>?
     @ObservationIgnored private var pendingSend: (sendAt: EpochMs?, skip: Set<SoftStop>)?
 
     init(model: AppModel, dismiss: @escaping @MainActor () -> Void) {
@@ -114,7 +119,7 @@ final class ComposerViewModel {
 
     var isBlank: Bool {
         allRecipients.isEmpty && fields.subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && RichTextHTML.isEmpty(body) && !isBodyLocked && fields.attachments.isEmpty
+            && RichTextHTML.isEmpty(body) && !isBodyLocked && fields.attachments.isEmpty && attaching == 0
     }
 
     private var composedHTML: String {
@@ -175,8 +180,32 @@ final class ComposerViewModel {
         if !allRecipients.isEmpty, problem == FlintNoRecipients.text { problem = nil }
     }
 
-    /// Call when `body` changes.
+    /// Call as the person types. Turning a long body into HTML takes a while, so it waits for a pause.
+    func bodyEdited() {
+        bodyTimer?.cancel()
+        bodyTimer = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            self?.bodyChanged()
+        }
+    }
+
+    /// Turns typed text in To, Cc and Bcc into recipients. Returns the first piece that isn't an address, which stays in its field.
+    private func commitTyped() -> String? {
+        var wrong: String?
+        for (key, path) in [("to", \ComposerFields.to), ("cc", \ComposerFields.cc), ("bcc", \ComposerFields.bcc)] {
+            guard let text = typed[key], !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            let parsed = RecipientParsing.parseList(text)
+            if !parsed.addresses.isEmpty { edit { $0[keyPath: path] = RecipientParsing.merged($0[keyPath: path], with: parsed.addresses) } }
+            typed[key] = parsed.invalid.joined(separator: ", ")
+            wrong = wrong ?? parsed.invalid.first
+        }
+        return wrong
+    }
+
+    /// Saves what the last keystrokes changed.
     func bodyChanged() {
+        bodyTimer?.cancel()
         guard draft != nil else { return }
         let html = composedHTML
         guard html != lastHTML else { return }
@@ -235,10 +264,23 @@ final class ComposerViewModel {
     // MARK: Attachments
 
     func attach(files: [URL]) async {
+        attaching += files.count
         for url in files {
+            defer { attaching -= 1 }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             await attach(file: url)
+        }
+    }
+
+    /// Reads picked photos, which can take a while when they are in iCloud, and attaches them.
+    func attach(photos: [(filename: String, load: @Sendable () async -> Data?)]) async {
+        attaching += photos.count
+        for photo in photos {
+            defer { attaching -= 1 }
+            if let data = await photo.load() { await attach(data: data, filename: photo.filename) } else {
+                problem = String(localized: "Couldn't add that photo.", table: "Composer")
+            }
         }
     }
 
@@ -277,7 +319,11 @@ final class ComposerViewModel {
 
     /// Checks the draft, then sends it or asks first. `sendAt` schedules it.
     func requestSend(sendAt: EpochMs? = nil, skip: Set<SoftStop> = []) async {
-        guard draft != nil, !isSending else { return }
+        guard draft != nil, !isSending, attaching == 0 else { return }
+        if let wrong = commitTyped() {
+            problem = String(localized: "\(wrong) isn't an email address.", table: "Composer")
+            return
+        }
         let check = SendChecks.check(
             to: fields.to, cc: fields.cc, bcc: fields.bcc, subject: fields.subject, body: plainBody,
             attachmentCount: fields.attachments.count, skip: skip)
@@ -305,6 +351,7 @@ final class ComposerViewModel {
     private func deliver(sendAt: EpochMs?) async {
         guard let id = draft?.id else { return }
         problem = nil
+        bodyChanged()
         isSending = true
         defer { isSending = false }
         do {
@@ -338,6 +385,8 @@ final class ComposerViewModel {
     @discardableResult
     func finish() async -> Bool {
         guard !finished, let id = draft?.id else { return true }
+        _ = commitTyped()
+        bodyChanged()
         if isBlank {
             finished = true
             autosaver?.cancel()
@@ -361,9 +410,10 @@ final class ComposerViewModel {
     func discard() async {
         confirmDiscard = false
         if let id = draft?.id, !finished {
-            finished = true
             autosaver?.cancel()
-            await model.deleteDraft(id: id)
+            bodyTimer?.cancel()
+            guard await model.deleteDraft(id: id) else { return }
+            finished = true
         }
         dismiss()
     }

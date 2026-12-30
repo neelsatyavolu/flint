@@ -88,6 +88,61 @@ describe("pickAdvance", () => {
 });
 
 describe("performAction", () => {
+  it("keeps an archived row away while a second archive is still being refreshed", async () => {
+    const gone = new Set<number>();
+    const waiting: (() => void)[] = [];
+    let slow = false;
+    const s = setup();
+    const list = createListStore({
+      listThreads: async () => {
+        const items = ITEMS.filter((i) => !gone.has(i.id)); // what the server knows when asked
+        if (slow) await new Promise<void>((r) => waiting.push(r));
+        return { items, bundles: [], nextCursor: null };
+      },
+    });
+    const deps = { ...s.deps, list };
+    list.getState().setQuery({ view: "inbox" });
+    await vi.waitFor(() => expect(list.getState().status).toBe("ready"));
+    s.api.archive.mockImplementation((async (ids: number[]) => { ids.forEach((id) => gone.add(id)); return { undoToken: "u" }; }) as never);
+    slow = true;
+    const seen: number[][] = [];
+    list.subscribe((l) => seen.push(l.items.map((i) => i.id)));
+    const first = performAction(deps, { type: "archive" }, [1]);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const second = performAction(deps, { type: "archive" }, [2]);
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[0]!();
+    await new Promise((r) => setTimeout(r, 5));
+    waiting[1]!();
+    await Promise.all([first, second]);
+    expect(seen.every((ids) => !ids.includes(1))).toBe(true);
+    expect(list.getState().items.map((i) => i.id)).toEqual([3]);
+  });
+
+  it("comes back to the open thread when the archive failed or was undone, unless the user moved on", async () => {
+    const failed = setup({ failWith: new Error("offline") });
+    await loaded(failed);
+    failed.nav.getState().openThread(2);
+    await performAction(failed.deps, { type: "archive" }, [2]);
+    expect(failed.nav.getState().openId).toBe(2);
+
+    const undone = setup();
+    await loaded(undone);
+    undone.nav.getState().openThread(2);
+    await performAction(undone.deps, { type: "archive" }, [2]);
+    undone.notes[0]?.action?.onClick();
+    await vi.waitFor(() => expect(undone.nav.getState().openId).toBe(2));
+
+    const moved = setup();
+    await loaded(moved);
+    moved.nav.getState().openThread(2);
+    await performAction(moved.deps, { type: "archive" }, [2]);
+    moved.nav.getState().openThread(1);
+    moved.notes[0]?.action?.onClick();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(moved.nav.getState().openId).toBe(1);
+  });
+
   it("removes the row at once, advances, calls the API and offers undo", async () => {
     const s = setup();
     await loaded(s);

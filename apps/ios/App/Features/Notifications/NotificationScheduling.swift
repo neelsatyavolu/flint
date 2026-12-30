@@ -109,9 +109,12 @@ enum NotificationCategories {
     static func all() -> Set<UNNotificationCategory> {
         let archive = UNNotificationAction(identifier: NotificationIDs.archiveAction, title: String(localized: "Archive", table: "Notifications"), options: [.authenticationRequired])
         let markRead = UNNotificationAction(identifier: NotificationIDs.markReadAction, title: String(localized: "Mark read", table: "Notifications"), options: [.authenticationRequired])
+        let trash = UNNotificationAction(identifier: NotificationIDs.trashAction, title: String(localized: "Trash", table: "Notifications"), options: [.authenticationRequired, .destructive])
+        let snooze = UNNotificationAction(identifier: NotificationIDs.snoozeAction, title: String(localized: "Snooze for \(NotificationRequest.snoozeHours) hours", table: "Notifications"), options: [.authenticationRequired])
+        let reply = UNNotificationAction(identifier: NotificationIDs.replyAction, title: String(localized: "Reply", table: "Notifications"), options: [.foreground])
         let copy = UNNotificationAction(identifier: NotificationIDs.copyCodeAction, title: String(localized: "Copy code", table: "Notifications"), options: [.foreground])
         return [
-            UNNotificationCategory(identifier: NotificationIDs.mailCategory, actions: [archive, markRead], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: NotificationIDs.mailCategory, actions: [archive, reply, snooze, markRead, trash], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: NotificationIDs.codeCategory, actions: [copy], intentIdentifiers: [], options: []),
             UNNotificationCategory(identifier: NotificationIDs.reminderCategory, actions: [], intentIdentifiers: [], options: []),
         ]

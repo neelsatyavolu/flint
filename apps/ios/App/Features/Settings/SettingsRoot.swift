@@ -71,6 +71,7 @@ private struct SettingsIndex: View {
                         link(.rules, icon: .tag, title: sl("Rules and blocked senders"))
                         link(.notifications, icon: .bell, title: sl("Notifications"))
                         link(.privacy, icon: .shield, title: sl("Privacy"))
+                        link(.assist, icon: .sparkles, title: sl("AI"))
                         link(.receipts, icon: .eye, title: sl("Read receipts"))
                         link(.devices, icon: .smartphone, title: PairingText.pl("Devices"))
                     }
@@ -127,6 +128,7 @@ private struct SettingsSectionView: View {
         case .notifications: NotificationsPage()
         case .privacy: PrivacyPage()
         case .receipts: ReceiptsPage()
+        case .assist: AssistPage()
         case .devices: DevicesPage()
         case .about: AboutPage()
         }

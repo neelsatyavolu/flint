@@ -6,20 +6,30 @@ import { flint } from "../../lib/api";
 import { MailFrame, Skeleton, useToast } from "../../ui";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFrameGate } from "./frameGate";
+import { useMessageTranslation, useTranslatedTexts } from "../ai/translation";
+import type { FrameTranslation } from "../../lib/frameTranslate";
 import { useMailAppearance } from "./mailAppearance";
 import { splitQuoted, splitQuotedHtml } from "./quotedText";
 import styles from "./Message.module.css";
 
-function PlainBody({ text }: { text: string }) {
+/** Paragraphs of plain text with the blank lines between them, so each is translated on its own. */
+function PlainText({ text, translation }: { text: string; translation: FrameTranslation | null }) {
+  const pieces = useMemo(() => text.split(/(\n[ \t]*\n\s*)/), [text]);
+  const translated = useTranslatedTexts(pieces, translation);
+  if (!translation) return text;
+  return pieces.map((piece, i) => (translated[i] ? <span key={`${i}t`} className={styles.translated}>{translated[i]}</span> : <span key={i}>{piece}</span>));
+}
+
+function PlainBody({ text, translation }: { text: string; translation: FrameTranslation | null }) {
   const [showQuoted, setShowQuoted] = useState(false);
   const { body, quoted } = useMemo(() => splitQuoted(text), [text]);
   return (
     <div className={clsx("selectable", styles.messageText, styles.prose)}>
-      <div className={styles.pre}>{body}</div>
+      <div className={styles.pre}><PlainText text={body} translation={translation} /></div>
       {quoted ? (
         <>
           <QuotePill open={showQuoted} onClick={() => setShowQuoted((s) => !s)} />
-          {showQuoted ? <div className={clsx(styles.pre, styles.quoted)}>{quoted}</div> : null}
+          {showQuoted ? <div className={clsx(styles.pre, styles.quoted)}><PlainText text={quoted} translation={translation} /></div> : null}
         </>
       ) : null}
     </div>
@@ -37,7 +47,7 @@ function QuotePill({ open, onClick }: { open: boolean; onClick: () => void }) {
 type Part = { html: string; clean: boolean };
 
 /** HTML mail: the newest text in one frame, quoted history in a second frame behind the pill. */
-function HtmlBody({ body, quoted, allowed, title, sheet }: { body: Part; quoted: Part | null; allowed: boolean; title: string; sheet: "theme" | "light-sheet" }) {
+function HtmlBody({ body, quoted, allowed, title, sheet, translation }: { translation: FrameTranslation | null; body: Part; quoted: Part | null; allowed: boolean; title: string; sheet: "theme" | "light-sheet" }) {
   const [showQuoted, setShowQuoted] = useState(false);
   const ready = useFrameGate();
   const cls = styles.sheet;
@@ -47,7 +57,7 @@ function HtmlBody({ body, quoted, allowed, title, sheet }: { body: Part; quoted:
     // Themed mail sits flush with the avatar and header. The light sheet keeps its inset only on a dark card; on the
     // light theme the card is already white, so an inset would just indent the text.
     const flush = own === "theme" || theme === "light" ? 0 : undefined;
-    return <MailFrame html={part.html} clean={part.clean} allowRemoteImages={allowed} sheet={own} padding={flush} title={name} {...(onReady ? { onReady } : {})} />;
+    return <MailFrame html={part.html} clean={part.clean} allowRemoteImages={allowed} sheet={own} padding={flush} translation={translation} title={name} {...(onReady ? { onReady } : {})} />;
   };
   return (
     <>
@@ -63,7 +73,7 @@ function HtmlBody({ body, quoted, allowed, title, sheet }: { body: Part; quoted:
 }
 
 /** Splits the original into its newest text and the history behind it. */
-function OriginalBody({ html, subject, ...rest }: { html: string; subject: string; allowed: boolean; title: string; sheet: "theme" | "light-sheet" }) {
+function OriginalBody({ html, subject, ...rest }: { html: string; subject: string; allowed: boolean; title: string; sheet: "theme" | "light-sheet"; translation: FrameTranslation | null }) {
   const { body, quoted } = useMemo(() => splitQuotedHtml(html, subject), [html, subject]);
   return <HtmlBody body={{ html: body, clean: false }} quoted={quoted === null ? null : { html: quoted, clean: false }} {...rest} />;
 }
@@ -76,6 +86,7 @@ function blockedText(message: MessageView): string {
 export function MessageBody({ message, onUpdated }: { message: MessageView; onUpdated: () => void }) {
   const toast = useToast();
   const appearance = useMailAppearance(message);
+  const translation = useMessageTranslation(message);
   const [loaded, setLoaded] = useState(false);
   // Under "safe", core already replaced every image it held back, so the frame may load the ones left.
   const allowed = message.remoteImages === "allowed" || message.safeImages === true || loaded;
@@ -111,11 +122,11 @@ export function MessageBody({ message, onUpdated }: { message: MessageView; onUp
       ) : null}
       {message.hasTrackers && !blockedNotice ? <p className={clsx("t-label", styles.trackers)}>Flint removed tracking pixels from this message.</p> : null}
       {appearance.clean ? (
-        <HtmlBody body={{ html: appearance.clean.body, clean: true }} quoted={appearance.clean.quoted} allowed={allowed} sheet={appearance.sheet} title={title} />
+        <HtmlBody body={{ html: appearance.clean.body, clean: true }} quoted={appearance.clean.quoted} translation={translation} allowed={allowed} sheet={appearance.sheet} title={title} />
       ) : message.html !== null && appearance.html !== null ? (
-        <OriginalBody html={appearance.html} subject={message.subject} allowed={allowed} sheet={appearance.sheet} title={title} />
+        <OriginalBody html={appearance.html} subject={message.subject} translation={translation} allowed={allowed} sheet={appearance.sheet} title={title} />
       ) : (
-        <PlainBody text={message.text ?? ""} />
+        <PlainBody text={message.text ?? ""} translation={translation} />
       )}
       {appearance.canClean && appearance.designed ? (
         <button type="button" className={clsx("t-label", styles.layoutToggle)} onClick={appearance.toggleClean}>{appearance.clean ? "Show original" : "Show clean view"}</button>

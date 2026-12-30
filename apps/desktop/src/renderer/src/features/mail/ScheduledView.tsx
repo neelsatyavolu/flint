@@ -1,3 +1,4 @@
+import { useState } from "react";
 import clsx from "clsx";
 import type { ScheduledSend } from "@flint/core";
 import { flint } from "../../lib/api";
@@ -25,30 +26,40 @@ export function ScheduledView() {
   const toast = useToast();
   const { data, error, loading, refetch } = useFlintQuery((api) => api.listScheduled(), [], { refetchOn: ["send"], mail: false });
 
+  /** Sends being decided. Their buttons stay off until the refreshed list is in, so a second click can't undo or repeat the first. */
+  const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
+  const act = (s: ScheduledSend, work: Promise<unknown>) => {
+    setBusy((b) => new Set(b).add(s.id));
+    void work.finally(() => {
+      refetch();
+      setBusy((b) => new Set([...b].filter((id) => id !== s.id)));
+    });
+  };
+
   // cancelSend clears the failed row and hands back its draft, which then reopens or goes out again.
   const editAndResend = (s: ScheduledSend) =>
-    void flint.cancelSend(s.id).then(
+    act(s, flint.cancelSend(s.id).then(
       () => openComposer({ draftId: s.draftId }),
       (err: unknown) => toast.show({ message: `Couldn't open that draft. ${messageOf(err)}`, level: "error" }),
-    ).finally(refetch);
+    ));
   const retry = (s: ScheduledSend) =>
-    void flint.cancelSend(s.id)
+    act(s, flint.cancelSend(s.id)
       .then(() => flint.sendDraft(s.draftId, { sendAt: Date.now() }))
       .then(
         () => toast.show({ message: "Sending again." }),
         (err: unknown) => toast.show({ message: `Couldn't send it again. ${messageOf(err)}`, level: "error" }),
-      ).finally(refetch);
+      ));
 
   const cancel = (s: ScheduledSend) =>
-    void flint.cancelSend(s.id).then(
+    act(s, flint.cancelSend(s.id).then(
       () => toast.show({ message: "Send cancelled. The draft is back in Drafts." }),
       () => toast.show({ message: "Couldn't cancel that send. It may already be on its way.", level: "error" }),
-    ).finally(refetch);
+    ));
   const decide = (s: ScheduledSend, approve: boolean) =>
-    void flint.approveSend(s.id, approve).then(
+    act(s, flint.approveSend(s.id, approve).then(
       () => toast.show({ message: approve ? "Approved. The mail will send." : "Denied. Nothing was sent." }),
       () => toast.show({ message: "Couldn't update that send. Try again.", level: "error" }),
-    ).finally(refetch);
+    ));
 
   return (
     <div className={styles.view}>
@@ -77,17 +88,17 @@ export function ScheduledView() {
                 <div className={styles.side}>
                   {s.status === "awaiting_approval" ? (
                     <>
-                      <Button size="sm" variant="secondary" onClick={() => decide(s, true)}>Approve</Button>
-                      <Button size="sm" variant="ghost" onClick={() => decide(s, false)}>Deny</Button>
+                      <Button size="sm" variant="secondary" disabled={busy.has(s.id)} onClick={() => decide(s, true)}>Approve</Button>
+                      <Button size="sm" variant="ghost" disabled={busy.has(s.id)} onClick={() => decide(s, false)}>Deny</Button>
                     </>
                   ) : s.status === "failed" ? (
                     <>
                       <Badge tone="danger">Failed</Badge>
-                      <Button size="sm" variant="ghost" onClick={() => editAndResend(s)}>Edit and resend</Button>
-                      <Button size="sm" variant="secondary" onClick={() => retry(s)}>Retry</Button>
+                      <Button size="sm" variant="ghost" disabled={busy.has(s.id)} onClick={() => editAndResend(s)}>Edit and resend</Button>
+                      <Button size="sm" variant="secondary" disabled={busy.has(s.id)} onClick={() => retry(s)}>Retry</Button>
                     </>
                   ) : (
-                    <Button size="sm" variant="ghost" onClick={() => cancel(s)}>Cancel</Button>
+                    <Button size="sm" variant="ghost" disabled={busy.has(s.id)} onClick={() => cancel(s)}>Cancel</Button>
                   )}
                 </div>
               </li>

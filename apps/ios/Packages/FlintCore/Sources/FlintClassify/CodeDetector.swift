@@ -64,10 +64,16 @@ public struct CodeDetector: Sendable {
     private static let weakCueLine = JSRegex(literal: #"\b(?:enter|use|type|input|copy|paste|submit)\b[^.\n]{0,60}\b(?:code|passcode|otp|pin)\b[^.\n]{0,60}:\s*\z"#, ignoreCase: true)
     private static let soleToken = JSRegex(literal: "^" + tokenRe + #"\z"#, ignoreCase: true)
     private static let notAHandover = JSRegex(literal: #"\b(?:settings?(?! up)|enabled|disabled|updated|changed|compromised|may be|might be|has been|have been|was used|were used|did not|didn't|unauthori[sz]ed|suspicious|reset|expired)\b"#, ignoreCase: true)
-    private static let notACodeContext = JSRegex(literal: #"\b(?:order|booking|reservation|itinerary|receipt|invoice|tracking|flight|ticket|promo|coupon|discount|gift)\b"#, ignoreCase: true)
+    private static let notACodeContext = JSRegex(literal: #"\b(?:parcel|locker|order|booking|reservation|itinerary|receipt|invoice|tracking|flight|ticket|promo|coupon|discount|gift)\b"#, ignoreCase: true)
     /// A meeting or webinar invite: its bare "Passcode" is for joining the call, not a one-time code.
     private static let meetingInvite = JSRegex(literal: #"\b(?:meeting|webinar)[ -]?(?:id|number)\b|\bjoin\s+(?:(?:the|this|our|zoom|teams)\s+)*(?:meeting|webinar)\b"#, ignoreCase: true)
     private static let barePasscodeCue = JSRegex(literal: #"^pass ?code\z"#, ignoreCase: true)
+    /// On a receipt this is the bank's number for the payment.
+    private static let paymentCue = JSRegex(literal: #"^authorization code\z"#, ignoreCase: true)
+    /// "G-482913" and "FB-51234" are entered without the letters.
+    private static let letterPrefix = JSRegex(literal: ##"(^|[\s:"'(])[A-Z]{1,2}-(?=\d{5,8}(?!\w|-))"##)
+    /// A code drawn as one box per digit: every digit on a line of its own.
+    private static let digitLines = JSRegex(literal: #"(?:^|(?<=\n))\d(?:\n+\d){3,7}(?=\n|\z)"#)
     private static let yearOKCue = JSRegex(literal: #"verification|otp|one[- ]?time"#, ignoreCase: true)
     /// A paragraph that introduces a code ("Here's your code!").
     private static let paragraphCue = JSRegex(literal: #"\b(?:code|passcode|otp|pin)\b"#, ignoreCase: true)
@@ -128,10 +134,10 @@ public struct CodeDetector: Sendable {
         return alnumOKCue.test(cue) && plainAlnum.test(t) ? t : nil
     }
 
-    private static func firstValid(_ matches: [JSRegex.Match], cue: (JSRegex.Match) -> String, tokenIndex: Int, meeting: Bool = false) -> Hit? {
+    private static func firstValid(_ matches: [JSRegex.Match], cue: (JSRegex.Match) -> String, tokenIndex: Int, skip: JSRegex? = nil) -> Hit? {
         for m in matches {
             let c = cue(m)
-            if meeting && barePasscodeCue.test(c) { continue }
+            if let skip, skip.test(c) { continue }
             if let token = normalize(m[tokenIndex] ?? "", cue: c) { return Hit(token: token, cue: c) }
         }
         return nil
@@ -139,10 +145,10 @@ public struct CodeDetector: Sendable {
 
     // MARK: Finders
 
-    private static func findInline(_ line: String, meeting: Bool = false) -> Hit? {
+    private static func findInline(_ line: String, skip: JSRegex? = nil) -> Hit? {
         if line.utf16.count > maxLineChars * 2 { return nil }
         if notACodeContext.test(line) || notAHandover.test(line) { return nil }
-        return firstValid(inline.all(in: line), cue: { $0[1] ?? "" }, tokenIndex: 2, meeting: meeting)
+        return firstValid(inline.all(in: line), cue: { $0[1] ?? "" }, tokenIndex: 2, skip: skip)
             ?? firstValid(bareInline.all(in: line), cue: { _ in "code" }, tokenIndex: 1)
     }
 
@@ -174,11 +180,11 @@ public struct CodeDetector: Sendable {
     }
 
     /// The cue line, then (after at most two blank lines) a line holding nothing but the code.
-    private static func findAfterCueLine(_ lines: [String], meeting: Bool = false) -> Hit? {
+    private static func findAfterCueLine(_ lines: [String], skip: JSRegex? = nil) -> Hit? {
         for i in lines.indices {
             let line = lines[i]
             if !isCueLine(line) { continue }
-            if meeting && barePasscodeCue.test(cueAnywhere.first(in: line)?[0] ?? "") { continue }
+            if let skip, skip.test(cueAnywhere.first(in: line)?[0] ?? "") { continue }
             var j = i + 1
             // A wrapped cue sentence continues on up to two more non-blank lines.
             var k = 0
@@ -217,10 +223,17 @@ public struct CodeDetector: Sendable {
         return nil
     }
 
+    private static func dropPrefix(_ s: String) -> String { letterPrefix.replacing(in: s, with: "$1") }
+
     private static func bodyLines(_ text: String) -> [String] {
-        text.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n").map {
+        let lines = dropPrefix(text.replacingOccurrences(of: "\r", with: "")).components(separatedBy: "\n").map {
             lineSpaces.replacing(in: $0, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        let joined = lines.joined(separator: "\n") as NSString
+        let runs = digitLines.all(in: joined as String).reversed()
+        guard !runs.isEmpty else { return lines }
+        let merged = runs.reduce(joined) { $0.replacingCharacters(in: $1.result.range, with: ($1[0] ?? "").filter { !$0.isNewline }) as NSString }
+        return merged.components(separatedBy: "\n")
     }
 
     // MARK: Service name
@@ -290,7 +303,7 @@ public struct CodeDetector: Sendable {
     // MARK: Entry point
 
     public func detect(_ input: DetectInput) -> DetectedCode? {
-        let subject = Self.spaces.replacing(in: input.subject, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let subject = Self.dropPrefix(Self.spaces.replacing(in: input.subject, with: " ").trimmingCharacters(in: .whitespacesAndNewlines))
         func resolve(_ token: String) -> DetectedCode {
             DetectedCode(code: token, service: Self.serviceFromSubject(subject) ?? Self.serviceFromSender(input.fromName, input.fromAddress))
         }
@@ -305,11 +318,17 @@ public struct CodeDetector: Sendable {
         for body in bodies {
             if body.utf16.count > Self.maxBodyChars { continue }
             let meeting = Self.meetingInvite.test(body) || Self.meetingInvite.test(subject)
+            /// A cue that means something else in this mail.
+            let skip = meeting ? Self.barePasscodeCue : CodeScore.isPaymentMail(body) ? Self.paymentCue : nil
             let lines = Self.bodyLines(body)
-            for line in lines { if let hit = Self.findInline(line, meeting: meeting) { return resolve(hit.token) } }
-            if let hit = Self.findAfterCueLine(lines, meeting: meeting) ?? (codeSubject && !meeting ? Self.findLoneCode(lines, subject: subject) : nil) {
+            for line in lines { if let hit = Self.findInline(line, skip: skip) { return resolve(hit.token) } }
+            if let hit = Self.findAfterCueLine(lines, skip: skip) ?? (codeSubject && !meeting ? Self.findLoneCode(lines, subject: subject) : nil) {
                 return resolve(hit.token)
             }
+        }
+        if Self.meetingInvite.test(subject) { return nil }
+        for body in bodies where !Self.meetingInvite.test(body) {
+            if let token = CodeScore.best(subject: subject, lines: Self.bodyLines(body)) { return resolve(token) }
         }
         return nil
     }

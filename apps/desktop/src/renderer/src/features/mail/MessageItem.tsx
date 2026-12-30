@@ -18,6 +18,7 @@ import { CodeBanner } from "../codes/CodeBanner";
 import { InviteCard, OriginalToggle } from "./invite/InviteCard";
 import { RecipientsLine } from "./RecipientsPopover";
 import { PersonCard } from "./PersonCard";
+import { sendAgain } from "./sendAgain";
 import { blockSender, unsubscribedMessage } from "./blockSender";
 import styles from "./Message.module.css";
 
@@ -87,6 +88,7 @@ function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Pro
     { id: "reply", label: "Reply", shortcut: "r", onSelect: () => reply("reply") },
     { id: "replyAll", label: "Reply all", shortcut: "a", onSelect: () => reply("replyAll") },
     { id: "forward", label: "Forward", shortcut: "f", onSelect: () => reply("forward") },
+    ...(m.isFromMe ? [{ id: "again", label: "Send again…", onSelect: () => void sendAgain(m, toast) } as MenuItem] : []),
     { type: "separator", id: "s1" },
     ...(appearance.canClean
       ? [{ id: "clean", label: appearance.clean ? "Show original" : "Show clean view", onSelect: appearance.toggleClean } as MenuItem]

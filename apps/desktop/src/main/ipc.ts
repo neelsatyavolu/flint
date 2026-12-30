@@ -5,13 +5,18 @@ import { CHANNELS } from "../preload/channels";
 import { createEventCoalescer, createOriginMatcher, dispatchCall, extensionFolder, isSafeExternalUrl, serializeError, type CallResult } from "./ipc-core";
 import { shell } from "electron";
 import { registerPairingIpc } from "./pairing-ipc";
+import type { UpdateController } from "./updater";
 import type { SecretStore } from "@flint/core/platform";
 
 const log = logger("ipc");
 
 export type IpcDeps = {
   getWindow: () => BrowserWindow | null;
+  /** Flint's other windows that may call: the menu bar panel and the meeting alert. */
+  getPanels: () => BrowserWindow[];
   getService: () => FlintService | null;
+  /** Null in builds that do not update themselves. */
+  getUpdates: () => UpdateController | null;
   /** Optional startup promise; IPC calls wait for it instead of failing while the service boots. */
   serviceReady?: Promise<FlintService>;
   appOrigin: string;
@@ -19,13 +24,14 @@ export type IpcDeps = {
   pairing: { dataDir: string; secrets: SecretStore };
 };
 
-/** Registers the IPC handlers. Only the main window's top frame may call. */
+/** Registers the IPC handlers. Only the top frame of Flint's own windows may call. */
 export function registerIpc(deps: IpcDeps): void {
   const matchesOrigin = createOriginMatcher(deps.appOrigin);
   const trusted = (e: IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
-    if (!win || win.isDestroyed() || e.sender !== win.webContents) return false;
-    return matchesOrigin(e.senderFrame?.url);
+    if (![win, ...deps.getPanels()].some((w) => w && !w.isDestroyed() && e.sender === w.webContents)) return false;
+    // A frame inside a page (mail) never calls, even from Flint's own origin.
+    return e.senderFrame?.parent === null && matchesOrigin(e.senderFrame?.url);
   };
 
   const resolveService = async (): Promise<FlintService | null> => {
@@ -49,6 +55,15 @@ export function registerIpc(deps: IpcDeps): void {
     if (!service) return { ok: false, error: { code: "internal", message: "Flint is still starting" } };
     return dispatchCall(service as unknown as Record<string, (...a: unknown[]) => unknown>, method, args);
   });
+
+  const updates = <T>(run: (u: UpdateController) => T) => (e: IpcMainInvokeEvent): T | null => {
+    if (!trusted(e)) throw new Error("Not allowed");
+    const controller = deps.getUpdates();
+    return controller ? run(controller) : null;
+  };
+  ipcMain.handle(CHANNELS.updateStatus, updates((u) => u.status()));
+  ipcMain.handle(CHANNELS.updateCheck, updates((u) => u.check(true)));
+  ipcMain.handle(CHANNELS.updateInstall, updates((u) => u.install()));
 
   registerPairingIpc({
     ipc: ipcMain,
@@ -79,10 +94,9 @@ export function registerIpc(deps: IpcDeps): void {
 }
 
 /** Forwards service events to the renderer, coalescing high-frequency sync and mail_changed bursts. Returns the unsubscribe function. */
-export function forwardEvents(service: FlintService, getWindow: () => BrowserWindow | null): () => void {
+export function forwardEvents(service: FlintService, getWindows: () => (BrowserWindow | null)[]): () => void {
   const coalescer = createEventCoalescer((event) => {
-    const win = getWindow();
-    if (win && !win.isDestroyed()) win.webContents.send(CHANNELS.event, event);
+    for (const win of getWindows()) if (win && !win.isDestroyed()) win.webContents.send(CHANNELS.event, event);
   });
   const unsub = service.subscribe((event) => coalescer.push(event));
   return () => {

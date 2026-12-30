@@ -6,8 +6,8 @@ export const CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/pr
 type Res = { ok: boolean; status: number; json(): Promise<unknown> };
 export type CalendarFetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<Res>;
 
-type Attendee = { email?: string; self?: boolean; responseStatus?: string; comment?: string; [k: string]: unknown };
-type ApiEvent = {
+export type Attendee = { displayName?: string; optional?: boolean; organizer?: boolean; resource?: boolean; email?: string; self?: boolean; responseStatus?: string; comment?: string; [k: string]: unknown };
+export type ApiEvent = {
   id?: string; iCalUID?: string; summary?: string; status?: string; etag?: string; htmlLink?: string; transparency?: string;
   recurrence?: string[]; recurringEventId?: string;
   start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string };
@@ -44,12 +44,12 @@ async function failure(res: Res): Promise<FlintError> {
   return new FlintError("network", `Google Calendar returned an error (${s}).`);
 }
 
-function client(f: CalendarFetch, accessToken: string) {
+export function client(f: CalendarFetch, accessToken: string, base = CALENDAR_API) {
   async function call(method: string, path: string, params?: Record<string, string>, body?: unknown, extra?: Record<string, string>): Promise<{ status: number; data: unknown }> {
     const qs = params ? `?${new URLSearchParams(params).toString()}` : "";
     let res: Res;
     try {
-      res = await f(`${CALENDAR_API}${path}${qs}`, {
+      res = await f(`${base}${path}${qs}`, {
         method,
         headers: { authorization: `Bearer ${accessToken}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}), ...extra },
         ...(body ? { body: JSON.stringify(body) } : {}),

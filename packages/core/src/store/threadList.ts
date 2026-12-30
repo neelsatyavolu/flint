@@ -134,7 +134,7 @@ export class ThreadListRepo {
     const params: Param[] = [...base.params];
     let excludedTrashSpam = false;
     if (query.view === "search") {
-      const parsed = parseSearch(query.search ?? "");
+      const parsed = parseSearch(query.search ?? "", now);
       if (isEmptySearch(parsed)) return null;
       const s = buildStoreSearchWhere(parsed, now);
       parts.push(s.sql);

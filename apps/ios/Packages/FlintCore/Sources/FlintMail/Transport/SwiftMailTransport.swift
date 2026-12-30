@@ -203,13 +203,17 @@ public actor SwiftMailTransport: MailTransport {
         case .all: return []
         case .since(let date): return [.since(date)]
         case .before(let date): return [.before(date)]
+        case .larger(let bytes): return [.larger(bytes)]
+        case .smaller(let bytes): return [.smaller(bytes)]
         case .uid(let set):
             restrict = uidSet(set)
             return []
         case .seen: return [.seen]
         case .unseen: return [.unseen]
         case .flagged: return [.flagged]
-        case .header(let name, let value): return [.header(name, value)]
+        case .header(let name, let value):
+            // The server looks for a part of the header: without the brackets, 1@x would also find 11@x.
+            return [.header(name, name.lowercased() == "message-id" ? "<\(MailHeaders.unbracketed(value))>" : value)]
         case .text(let text): return [.text(text)]
         case .gmailRaw: throw FlintError(.invalid, "Gmail search syntax isn't available on this connection.")
         case .and(let list): return try list.flatMap { try mapCriteria($0, restrict: &restrict) }

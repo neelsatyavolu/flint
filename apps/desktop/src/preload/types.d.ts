@@ -1,6 +1,7 @@
 import type { FlintApi } from "@flint/core/api";
 import type { PairingUiEvent } from "@flint/core/pairing/controller";
 import type { PairedDevice } from "@flint/core/pairing/devices";
+import type { UpdateSnapshot } from "./update-status";
 
 /** Action strings sent by the native menu and by mailto links. */
 export type MenuAction = string;
@@ -13,6 +14,15 @@ export interface FlintHost {
   onOpenThread(cb: (threadId: number) => void): () => void;
   /** Fires on native menu clicks and mailto links ("compose" with the address as arg). */
   onMenu(cb: (action: MenuAction, arg?: string) => void): () => void;
+  /** The menu bar panel and the meeting alert. Main ignores these from the main window. */
+  panel: {
+    hide(): Promise<void>;
+    /** Opens the main window and runs a menu action there. */
+    open(action: string, arg?: string): Promise<void>;
+    /** Closes the alert and shows it again in some minutes. */
+    later(eventId: string, minutes: number): Promise<void>;
+    onShown(cb: () => void): () => void;
+  };
   /** Scales the whole window (Settings, Appearance, Text size). Values outside 0.5 to 2 are ignored. */
   setZoomFactor(factor: number): void;
   /** Opens the bundled browser extension folder ("chromium" or "firefox") in Finder. Rejects when this build does not ship it. */
@@ -25,6 +35,14 @@ export interface FlintHost {
     devices(): Promise<PairedDevice[]>;
     forget(pairedAt: number): Promise<PairedDevice[]>;
     onEvent(cb: (event: PairingUiEvent) => void): () => void;
+  };
+  /** App updates. The status is null in builds that do not update themselves. */
+  updates: {
+    status(): Promise<UpdateSnapshot | null>;
+    check(): Promise<void>;
+    /** Restarts into the downloaded update. */
+    install(): Promise<void>;
+    onChange(cb: (status: UpdateSnapshot) => void): () => void;
   };
   /** Registers a handler to run when the app quits, before the mail engine closes; quitting waits for it (with a cap). Returns an unsubscribe function. */
   onFlushDrafts(cb: () => Promise<unknown>): () => void;

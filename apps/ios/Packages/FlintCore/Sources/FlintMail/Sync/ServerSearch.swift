@@ -20,10 +20,13 @@ public struct ServerSearchQuery: Hashable, Sendable {
     public var since: Date?
     /// Messages before this day (local midnight).
     public var before: Date?
+    /// Sizes in bytes.
+    public var larger: Int?
+    public var smaller: Int?
 
     public init(
         from: String? = nil, to: String? = nil, cc: String? = nil, subject: String? = nil, text: String? = nil, seen: Bool? = nil, flagged: Bool? = nil,
-        since: Date? = nil, before: Date? = nil
+        since: Date? = nil, before: Date? = nil, larger: Int? = nil, smaller: Int? = nil
     ) {
         self.from = from
         self.to = to
@@ -34,6 +37,8 @@ public struct ServerSearchQuery: Hashable, Sendable {
         self.flagged = flagged
         self.since = since
         self.before = before
+        self.larger = larger
+        self.smaller = smaller
     }
 
     /// The IMAP criteria for this query, or nil when there is nothing to ask the server.
@@ -47,6 +52,8 @@ public struct ServerSearchQuery: Hashable, Sendable {
         if flagged == true { parts.append(.flagged) }
         if let since { parts.append(.since(since)) }
         if let before { parts.append(.before(before)) }
+        if let larger { parts.append(.larger(larger)) }
+        if let smaller { parts.append(.smaller(smaller)) }
         switch parts.count {
         case 0: return nil
         case 1: return parts[0]

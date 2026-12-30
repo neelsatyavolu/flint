@@ -26,6 +26,8 @@ final class InboxViewModel {
     let model: AppModel
 
     private(set) var items: [ThreadListItem] = []
+    /// The rows on screen: `items` without those an action is taking away.
+    var shown: [ThreadListItem] { model.leaving.isEmpty ? items : items.filter { !model.leaving.contains($0.id) } }
     private(set) var bundles: [InboxBundle] = []
     private(set) var needsYou: Set<ThreadID> = []
     private(set) var scheduled: [ScheduledSend] = []
@@ -48,6 +50,8 @@ final class InboxViewModel {
 
     @ObservationIgnored private var scope: Scope?
     @ObservationIgnored private var extra: [ThreadListItem] = []
+    /// Rows past the live query that were archived or moved, in case that is undone.
+    @ObservationIgnored private var dropped: [ThreadListItem] = []
     @ObservationIgnored private var tailCursor: String?
     @ObservationIgnored private var loadingMore = false
     @ObservationIgnored private(set) var query: ThreadQuery?
@@ -76,7 +80,7 @@ final class InboxViewModel {
         let newestFirst = settings.inbox.sort == .newest
         let lifts = model.mailbox.isInbox && filter == .all && category == nil && newestFirst
         return InboxGrouping.sections(
-            items, bundles: visibleBundles, needsYou: lifts ? needsYou : [], newestFirst: newestFirst)
+            shown, bundles: visibleBundles, needsYou: lifts ? needsYou : [], newestFirst: newestFirst)
     }
 
     /// The key a view uses for `.task(id:)`: it changes when the live query has to restart.
@@ -129,6 +133,7 @@ final class InboxViewModel {
         scheduled = []
         model.visibleThreadIds = []
         extra = []
+        dropped = []
         tailCursor = nil
         hasMore = false
         olderOnServer = false
@@ -139,6 +144,16 @@ final class InboxViewModel {
 
     private func apply(_ page: ThreadPage) {
         let known = Set(page.items.map(\.id))
+        // The live query covers only the first rows; what left further down has to be taken out here, and put back on undo.
+        dropped += extra.filter { model.leaving.contains($0.id) }
+        extra.removeAll { model.leaving.contains($0.id) }
+        let back = dropped.filter { model.undone.contains($0.id) }
+        if !back.isEmpty {
+            let ids = Set(back.map(\.id))
+            dropped.removeAll { ids.contains($0.id) }
+            let newestFirst = settings.inbox.sort == .newest
+            extra = (extra + back).sorted { newestFirst ? $0.lastDate > $1.lastDate : $0.lastDate < $1.lastDate }
+        }
         let tail = extra.filter { !known.contains($0.id) }
         items = page.items + tail
         needsYou = InboxNeedsYou.pick(items)

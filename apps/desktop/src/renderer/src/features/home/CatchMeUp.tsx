@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type JSX } from "react";
-import { format } from "date-fns";
 import { Sparkles } from "lucide-react";
 import clsx from "clsx";
 import { useFlintQuery } from "../../lib/hooks";
@@ -7,11 +6,11 @@ import { pluralize } from "../../lib/format";
 import { readStoredNumber, writeStored } from "../../lib/storage";
 import { Button, Skeleton, Toggle } from "../../ui";
 import { navStore } from "../../state/nav";
-import { parseDigest } from "../ai/digestParse";
+import { parseDigest, splitLead } from "../ai/digestParse";
 import { DigestList } from "../ai/DigestList";
 import { openSettings } from "../ai/events";
 import { useAiAvailability } from "../ai/useAiRun";
-import { catchUp, dueAt, useCatchUp, type CatchUpState } from "./catchUpStore";
+import { catchUp, useCatchUp, type CatchUpState } from "./catchUpStore";
 import { HOME_SEEN_KEY, sinceLabel, sinceParts, sinceStart } from "./sinceSummary";
 import hs from "./HomeView.module.css";
 import styles from "./CatchMeUp.module.css";
@@ -39,24 +38,21 @@ function useAnnouncement(): string {
     prev.current = status;
     if (was === status || !homeVisible()) return;
     const s = catchUp.store.getState();
-    if (status === "running") setSaid("Writing your catch-up…");
-    else if (status === "ready" && was === "running") setSaid(`Catch-up ready, ${pluralize(itemCount(s), "item")}`);
-    else if (status === "error") setSaid(s.error ?? "Couldn't catch you up.");
+    if (status === "running") setSaid("Writing your brief…");
+    else if (status === "ready" && was === "running") setSaid(`Brief ready, ${pluralize(itemCount(s), "item")}`);
+    else if (status === "error") setSaid(s.error ?? "Couldn't write your brief.");
   }, [status]);
   return said;
 }
 
 function Footer({ s }: { s: CatchUpState }): JSX.Element {
-  const now = Date.now();
-  const due = dueAt(s);
   const running = s.status === "running";
   return (
     <div className={styles.foot}>
       <p className={clsx("t-data", styles.meta)}>
-        {running ? <span>Refreshing…</span> : null}
+        {running ? <span>Updating…</span> : null}
         {!running && s.status === "error" ? <span className={styles.error}>{s.error}</span> : null}
-        {!running && s.status !== "error" && s.result ? <span>Updated {sinceLabel(s.result.at, now)}</span> : null}
-        {!running && s.auto && due > now ? <><span aria-hidden>·</span><span>Next at {format(due, "h:mm a")}</span></> : null}
+        {!running && s.status !== "error" && s.result ? <span>Updated {sinceLabel(s.result.at, Date.now())}</span> : null}
         {!running ? (
           <>
             {s.result || s.status === "error" ? <span aria-hidden>·</span> : null}
@@ -65,8 +61,8 @@ function Footer({ s }: { s: CatchUpState }): JSX.Element {
         ) : null}
       </p>
       <span className={clsx("t-data", styles.auto)}>
-        <span aria-hidden>Refresh automatically every 3 hours</span>
-        <Toggle checked={s.auto} onChange={catchUp.setAuto} label="Refresh automatically every 3 hours" />
+        <span aria-hidden>Keep up to date</span>
+        <Toggle checked={s.auto} onChange={catchUp.setAuto} label="Keep up to date" />
       </span>
     </div>
   );
@@ -76,11 +72,15 @@ function Footer({ s }: { s: CatchUpState }): JSX.Element {
 function AiCatchUp({ titleId }: { titleId: string }): JSX.Element {
   const s = useCatchUp((x) => x);
   const running = s.status === "running";
-  const text = running ? s.run.text : s.result?.text ?? "";
-  const threads = running ? s.run.citations : s.result?.citations ?? [];
+  // An automatic run leaves the brief on screen until the new one is whole.
+  const writing = running && (s.manual || !s.result);
+  const { lead, rest } = splitLead(writing ? s.run.text : s.result?.text ?? "");
+  // The lead sits at the top of Home (see Hero). While it is all there is, it shows here.
+  const text = rest.trim() ? rest : lead ?? "";
+  const threads = writing ? s.run.citations : s.result?.citations ?? [];
 
   let body: JSX.Element;
-  if (text) body = <DigestList text={text} threads={threads} busy={running} showSubject={false} onOpen={openThread} />;
+  if (text) body = <DigestList text={text} threads={threads} busy={writing} showSubject={false} onOpen={openThread} />;
   else if (running) {
     body = (
       <div className={styles.lines} aria-hidden>
@@ -88,16 +88,16 @@ function AiCatchUp({ titleId }: { titleId: string }): JSX.Element {
       </div>
     );
   } else {
-    const hint = s.status === "not_connected" ? "Connect ChatGPT or Grok in Settings to use this."
-      : s.status === "error" ? `Couldn't catch you up. ${s.error ?? ""}`.trim()
-      : "A short read of your unread mail from people, and what needs a reply.";
+    const hint = s.status === "not_connected" ? "Set up +AI in Settings to use this."
+      : s.status === "error" ? `Couldn't write your brief. ${s.error ?? ""}`.trim()
+      : "What needs you, what is coming up and what is worth knowing, from your latest mail.";
     return (
       <section className={hs.block} aria-labelledby={titleId}>
         <Head titleId={titleId} />
         <div className={styles.ask}>
           <p className={clsx("t-body", styles.hint)}>{hint}</p>
           <Button size="sm" variant="ghost" onClick={s.status === "not_connected" ? () => openSettings("ai") : refresh}>
-            {s.status === "not_connected" ? "Open settings" : s.status === "error" ? "Try again" : <><Sparkles size={14} strokeWidth={1.5} aria-hidden />Catch me up</>}
+            {s.status === "not_connected" ? "Open settings" : s.status === "error" ? "Try again" : <><Sparkles size={14} strokeWidth={1.5} aria-hidden />Write my brief</>}
           </Button>
         </div>
       </section>
@@ -115,7 +115,7 @@ function AiCatchUp({ titleId }: { titleId: string }): JSX.Element {
 function Head({ titleId }: { titleId: string }): JSX.Element {
   return (
     <div className={hs.blockHead}>
-      <h2 id={titleId} className={clsx("t-label", hs.blockLabel)}>Catch me up</h2>
+      <h2 id={titleId} className={clsx("t-label", hs.blockLabel)}>Right now</h2>
     </div>
   );
 }
@@ -141,14 +141,14 @@ function LocalCatchUp({ titleId, since, connected }: { titleId: string; since: n
         </p>
       )}
       <div className={styles.connect}>
-        <p className="t-body">{connected ? "Turn on +AI to get a written catch-up" : "Connect ChatGPT or Grok to get a written catch-up"}</p>
-        <Button size="sm" variant="ghost" onClick={() => openSettings("ai")}>{connected ? "Open settings" : "Connect"}</Button>
+        <p className="t-body">{connected ? "Turn on +AI to get a written brief" : "Set up +AI to get a written brief"}</p>
+        <Button size="sm" variant="ghost" onClick={() => openSettings("ai")}>{connected ? "Open settings" : "Set up"}</Button>
       </div>
     </section>
   );
 }
 
-/** "Catch me up" on Home: the +AI digest when it is available, a local since-your-last-visit line otherwise. */
+/** "Right now" on Home: the +AI digest when it is available, a local since-your-last-visit line otherwise. */
 export function CatchMeUp(): JSX.Element | null {
   const ai = useAiAvailability();
   const titleId = useId();

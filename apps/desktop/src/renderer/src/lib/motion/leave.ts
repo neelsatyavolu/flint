@@ -15,6 +15,7 @@ const EXITS = {
   composer: { root: { translate: "0 100%", boxShadow: "var(--shadow)" }, ms: 260, easing: "cubic-bezier(0.5, 0, 0.8, 0.4)", z: "40" },
   sidebar: { root: { translate: "-100% 0" }, ms: SPRING_MS, easing: SPRING, z: "39" },
   drawer: { root: { translate: "-105% 0" }, ms: 220, easing: EASE_OUT, z: "41" },
+  pane: { root: { opacity: 0, scale: "0.985" }, ms: 150, z: "39" },
   backdrop: { root: { opacity: 0 }, ms: 200, z: "40" },
 } satisfies Record<string, Exit>;
 

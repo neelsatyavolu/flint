@@ -14,3 +14,18 @@ struct SkeletonRows: View {
         .accessibilityIdentifier("shared.skeleton")
     }
 }
+
+/// Shows its content only when a wait is long enough to notice, so a quick load never flashes a skeleton.
+struct DelayedAppear<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var visible = false
+
+    var body: some View {
+        content
+            .opacity(visible ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: .milliseconds(180))
+                withAnimation(.easeOut(duration: 0.15)) { visible = true }
+            }
+    }
+}

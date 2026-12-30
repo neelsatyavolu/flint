@@ -9,8 +9,11 @@ struct SearchTextTests {
     @Test("operators match the desktop list")
     func operatorList() {
         let tokens = SearchOperator.all.map(\.token)
-        #expect(tokens == ["from:", "to:", "subject:", "has:attachment", "is:unread", "is:pinned", "in:", "before:", "after:", "account:"])
-        #expect(SearchOperator.chips.count == 9)
+        #expect(tokens == [
+            "from:", "to:", "subject:", "has:attachment", "filename:", "is:unread", "is:pinned", "is:snoozed", "is:muted", "in:",
+            "newer_than:", "older_than:", "larger:", "before:", "after:", "account:",
+        ])
+        #expect(SearchOperator.chips.count == 15)
     }
 
     @Test("the last word and its replacement")

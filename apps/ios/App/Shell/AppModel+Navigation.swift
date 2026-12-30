@@ -6,6 +6,7 @@ extension AppModel {
     func navigate(to route: Route) {
         switch route {
         case .mailbox(let selection):
+            if mailbox != selection { leaving = [] }
             mailbox = selection
             searchReturn = nil
             openThread = nil
@@ -58,6 +59,8 @@ extension AppModel {
         if case .compose(let request)? = presented { return request }
         return parkedCompose
     }
+
+    func isComposing(_ request: ComposeRequest) -> Bool { presented == .compose(request) || parkedCompose == request }
 
     /// Closes the composer wherever it is (sheet or panel). The composer calls it when it is done.
     func closeComposer() {

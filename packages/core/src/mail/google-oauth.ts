@@ -7,10 +7,12 @@ import { FlintError } from "../types";
 export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
-/** Scopes for a new Google sign-in: mail, who you are, and calendar events (to answer invitations). */
-export const GOOGLE_SCOPES = `https://mail.google.com/ openid email profile ${GOOGLE_CALENDAR_SCOPE}`;
+/** Lists every calendar of the account. Without it Flint only knows the main one. */
+export const GOOGLE_CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+/** Scopes for a new Google sign-in: mail, who you are, calendar events, and the list of calendars. */
+export const GOOGLE_SCOPES = `https://mail.google.com/ openid email profile ${GOOGLE_CALENDAR_SCOPE} ${GOOGLE_CALENDAR_LIST_SCOPE}`;
 /** A calendar account added in Settings > Calendars: who you are and calendar events, no Gmail access. */
-export const GOOGLE_CALENDAR_ONLY_SCOPES = `openid email profile ${GOOGLE_CALENDAR_SCOPE}`;
+export const GOOGLE_CALENDAR_ONLY_SCOPES = `openid email profile ${GOOGLE_CALENDAR_SCOPE} ${GOOGLE_CALENDAR_LIST_SCOPE}`;
 /** The scopes an account that signed in before calendar support has. */
 export const GOOGLE_BASE_SCOPES = "https://mail.google.com/ openid email profile";
 /** True when a granted-scope string (the token response's `scope`) includes the Calendar events scope. */

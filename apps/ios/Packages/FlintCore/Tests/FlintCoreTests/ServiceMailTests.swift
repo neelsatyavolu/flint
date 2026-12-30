@@ -168,7 +168,7 @@ struct ServiceActionTests {
     @Test func aFailedServerOperationRestoresTheThreadAndSaysSo() async throws {
         let (rig, id) = try await seeded()
         defer { Task { await rig.cleanup() } }
-        await rig.fake.failNext("move", with: FlintError(.network, "connection lost"))
+        await rig.fake.failNext("select", with: FlintError(.invalid, "refused"))
         _ = try await rig.service.archive([id])
         #expect(await serviceEventually { rig.log.toasts.contains { $0.contains("Couldn't archive") } })
         #expect(await serviceEventually { (try? await rig.service.listThreads(inbox()).items.count) == 1 })

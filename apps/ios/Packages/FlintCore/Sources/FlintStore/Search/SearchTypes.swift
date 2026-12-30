@@ -24,12 +24,18 @@ struct ParsedSearch: Hashable, Sendable {
     var `in`: [SearchFilter] = []
     /// Account email or id.
     var account: [SearchFilter] = []
+    /// Part of an attachment's name.
+    var filename: [SearchFilter] = []
     /// False when written as -has:attachment.
     var hasAttachment: Bool?
     /// is:unread is true, is:read is false.
     var unread: Bool?
     var pinned: Bool?
     var snoozed: Bool?
+    var muted: Bool?
+    /// Bytes, exclusive.
+    var larger: Int?
+    var smaller: Int?
     /// Epoch ms, start of that local day (exclusive).
     var before: Int?
     /// Epoch ms, start of that local day (inclusive).

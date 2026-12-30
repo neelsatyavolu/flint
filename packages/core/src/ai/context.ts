@@ -97,23 +97,23 @@ function truncate(text: string, max: number): string {
 
 /** Escapes anything that could close the tag the thread is wrapped in. */
 export function neutralizeTags(text: string): string {
-  return text.replace(/<\/?\s*(email_thread|mail_excerpts|draft|text)\b/gi, (m) => m.replace("<", "&lt;"));
+  return text.replace(/<\/?\s*(email_thread|mail_excerpts|draft|text|parts)\b/gi, (m) => m.replace("<", "&lt;"));
 }
 
 /**
  * Formats the newest messages that fit the budget, oldest first.
  * Returns the text and how many older messages were left out.
  */
-export function buildThreadContext(messages: AiMessage[], maxChars = MAX_CONTEXT_CHARS, timeZone?: string): { text: string; omitted: number } {
+export function buildThreadContext(messages: AiMessage[], maxChars = MAX_CONTEXT_CHARS, timeZone?: string, limit = Infinity): { text: string; omitted: number } {
   const blocks: string[] = [];
   let used = 0;
   let included = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (!m) continue;
-    const body = truncate(stripQuotedAndSignature(m.text), MAX_MESSAGE_CHARS) || "(no text)";
+    const body = truncate(stripQuotedAndSignature(m.text), Math.min(MAX_MESSAGE_CHARS, limit)) || "(no text)";
     const block = `From: ${formatAddress(m.from)}${m.fromMe ? " (you)" : ""}\nTo: ${m.to.map(formatAddress).join(", ") || "(none)"}\nDate: ${formatDate(m.date, timeZone)}\n\n${body}`;
-    if (included > 0 && used + block.length > maxChars) break;
+    if (included > 0 && used + block.length > Math.min(maxChars, limit)) break;
     blocks.unshift(block);
     used += block.length;
     included += 1;

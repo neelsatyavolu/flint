@@ -1,17 +1,21 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Search, X } from "lucide-react";
+import { History, Search, X } from "lucide-react";
 import clsx from "clsx";
+import type { Address } from "@flint/core";
+import { flint } from "../../lib/api";
 import { Input, IconButton } from "../../ui";
 import { navStore, useNav } from "../../state/nav";
-import { applyHint, searchHints } from "../../state/searchHints";
+import { applyHint, personHints, personPrefix, recentHints, rememberSearch, searchHints } from "../../state/searchHints";
 import styles from "./SearchField.module.css";
 
 export const SEARCH_DEBOUNCE_MS = 150;
-const MAX_HINTS = 7;
+const MAX_HINTS = 8;
+const PEOPLE_DEBOUNCE_MS = 80;
 
 /** Search row under the list header. Types are debounced into the nav store; operator hints sit below the field. */
 export function SearchField() {
   const stored = useNav((s) => s.search);
+  const asked = useNav((s) => s.searchAsked);
   const [text, setText] = useState(stored);
   // A search set elsewhere (a "Show them" link, a person card) replaces the typed text, or the debounce below would write the old text back.
   const [seen, setSeen] = useState(stored);
@@ -26,7 +30,7 @@ export function SearchField() {
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
-  }, []);
+  }, [asked]);
 
   useEffect(() => {
     if (text === stored) return;
@@ -37,7 +41,18 @@ export function SearchField() {
   const listId = useId();
   const optionId = (i: number) => `${listId}-${i}`;
   // Only the hints on screen, so arrow keys and aria-activedescendant never point at a hidden one.
-  const hints = focused ? searchHints(text).slice(0, MAX_HINTS) : [];
+  const prefix = personPrefix(text);
+  const [people, setPeople] = useState<Address[]>([]);
+  useEffect(() => {
+    if (!prefix) return setPeople([]);
+    let live = true;
+    const t = setTimeout(() => void flint.suggestContacts(prefix, 6).then((list) => live && setPeople(list.map((c) => ({ name: c.name, address: c.email }))), () => live && setPeople([])), PEOPLE_DEBOUNCE_MS);
+    return () => { live = false; clearTimeout(t); };
+  }, [prefix]);
+  // Opening a result means the search was a good one.
+  const opened = useNav((s) => s.openId !== null);
+  useEffect(() => { if (opened) rememberSearch(navStore.getState().search); }, [opened]);
+  const hints = (!focused ? [] : prefix ? personHints(text, people) : [...(text === "" ? recentHints() : []), ...searchHints(text)]).slice(0, MAX_HINTS);
   const clamped = Math.min(active, Math.max(0, hints.length - 1));
   const showing = hints.length > 0;
 
@@ -53,6 +68,7 @@ export function SearchField() {
     if (e.key === "Escape") {
       e.preventDefault();
       navStore.getState().closeSearch();
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[role="listbox"][aria-label="Conversations"]')?.focus({ preventScroll: true }));
     } else if (e.key === "ArrowDown" && hints.length) {
       e.preventDefault();
       setActive((clamped + 1) % hints.length);
@@ -68,6 +84,7 @@ export function SearchField() {
         pick(clamped);
       } else {
         navStore.getState().setSearch(text);
+        rememberSearch(text);
       }
     }
   };
@@ -97,10 +114,11 @@ export function SearchField() {
         </IconButton>
       </div>
       {showing ? (
-        <div id={listId} className={styles.hints} role="listbox" aria-label="Search operators">
+        <div id={listId} className={styles.hints} role="listbox" aria-label="Search suggestions">
           {hints.map((h, i) => (
-            <button key={h.token} id={optionId(i)} type="button" role="option" tabIndex={-1} aria-selected={i === clamped} className={clsx(styles.hint, i === clamped && styles.hintOn)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(i)}>
-              <span className={clsx("t-data", styles.token)}>{h.token}</span>
+            <button key={`${h.kind ?? ""}${h.token}`} id={optionId(i)} type="button" role="option" tabIndex={-1} aria-selected={i === clamped} className={clsx(styles.hint, i === clamped && styles.hintOn)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(i)}>
+              {h.kind === "recent" ? <History size={13} strokeWidth={1.6} className={styles.recent} aria-hidden /> : null}
+              <span className={clsx(h.kind === "recent" ? "t-body" : "t-data", styles.token)}>{h.token}</span>
               <span className={clsx("t-body", styles.desc)}>{h.description}</span>
             </button>
           ))}

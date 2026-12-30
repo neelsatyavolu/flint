@@ -3,11 +3,14 @@ import type { MessageLocation } from "../store/types";
 import { FlintError, type AccountId, type FolderId, type MailboxRole } from "../types";
 import { logger } from "../log";
 import type { ImapFlow } from "imapflow";
-import { withMailbox, type ImapRunner } from "./runner";
+import { assertSameMailbox, isUnreachable, refusedBy, withMailbox, type ImapRunner } from "./runner";
 
 const log = logger("mail.actions");
 
-export type ActionError = { op: string; messageRowId: number; folderPath: string; uid: number; message: string };
+export type ActionError = { op: string; messageRowId: number; folderPath: string; uid: number; message: string;
+  /** The server was not reached, so the operation can be sent again later. */
+  unreachable?: boolean;
+};
 export type ActionReport = {
   ok: boolean;
   errors: ActionError[];
@@ -15,7 +18,7 @@ export type ActionReport = {
   failedMessageIds: number[];
 };
 
-type Group = { folderId: FolderId; path: string; locs: MessageLocation[] };
+type Group = { folderId: FolderId; path: string; uidValidity: number | null; locs: MessageLocation[] };
 type Target = { id: FolderId; path: string };
 
 const GMAIL_INBOX_LABEL = "\\Inbox";
@@ -23,7 +26,7 @@ const GMAIL_INBOX_LABEL = "\\Inbox";
 function groupByFolder(locs: MessageLocation[]): Group[] {
   const map = new Map<FolderId, Group>();
   for (const loc of locs) {
-    const g = map.get(loc.folderId) ?? { folderId: loc.folderId, path: loc.folderPath, locs: [] };
+    const g = map.get(loc.folderId) ?? { folderId: loc.folderId, path: loc.folderPath, uidValidity: loc.uidValidity, locs: [] };
     g.locs.push(loc);
     map.set(loc.folderId, g);
   }
@@ -77,6 +80,22 @@ export class ServerActions {
     return this.#toRole(locs.filter((l) => l.folderRole !== "spam"), "spam");
   }
 
+  /** Deletes for good. Only mail already in Trash or Spam goes; both servers and Gmail expunge it from there. */
+  async deleteForever(locs: MessageLocation[]): Promise<ActionReport> {
+    const errors: ActionError[] = [];
+    await this.#each(groupByFolder(locs.filter(inTrashOrSpam)), "deleteForever", errors, (c, g) => c.messageDelete(uidSet(g), { uid: true }));
+    return report(errors);
+  }
+
+  /** Deletes everything in the Trash or Spam folder for good, mail this computer has not synced included. */
+  async empty(folder: { path: string; role: MailboxRole | null }): Promise<void> {
+    if (folder.role !== "trash" && folder.role !== "spam") throw new FlintError("invalid", "Only Trash and Spam can be emptied.");
+    await this.runner.run((c) => withMailbox(c, folder.path, async () => {
+      if (!c.mailbox || c.mailbox.exists === 0) return;
+      if ((await c.messageDelete("1:*", { uid: true })) === false) throw refusedBy(c);
+    }));
+  }
+
   /** Not spam: back to the inbox. */
   unspam(locs: MessageLocation[]): Promise<ActionReport> {
     return this.moveToInbox(locs);
@@ -89,7 +108,7 @@ export class ServerActions {
     const inTrashOrSpam = gmail.filter((l) => l.folderRole === "trash" || l.folderRole === "spam");
     await this.#each(groupByFolder(inAllMail), "moveToInbox", errors, (c, g) => c.messageFlagsAdd(uidSet(g), [GMAIL_INBOX_LABEL], { uid: true, useLabels: true }));
     // Gmail copies mail out of Trash and Spam into INBOX; the next sync reconciles the location.
-    await this.#each(groupByFolder(inTrashOrSpam), "moveToInbox", errors, async (c, g) => { await c.messageMove(uidSet(g), "INBOX", { uid: true }); return true; });
+    await this.#each(groupByFolder(inTrashOrSpam), "moveToInbox", errors, (c, g) => c.messageMove(uidSet(g), "INBOX", { uid: true }));
     const generic = locs.filter((l) => !isGmail(l) && !staysPut(l) && l.folderRole !== "inbox");
     if (generic.length) {
       const target = this.#roleTarget(generic[0]!.accountId, "inbox", errors, generic, "moveToInbox");
@@ -105,6 +124,10 @@ export class ServerActions {
     if (folder.role === "trash" || folder.role === "spam") return this.#toRole(locs, folder.role);
     if (folder.role === "archive" || folder.role === "all") return this.archive(locs);
     if (folder.role === "inbox") return this.moveToInbox(locs);
+    if (folder.role === "drafts") {
+      await this.#move(locs, { id: folder.id, path: folder.path }, "moveToFolder", errors);
+      return report(errors);
+    }
     const gmail = locs.filter(isGmail);
     await this.#restoreFromTrash(gmail.filter(inTrashOrSpam), folder.path, "moveToFolder", errors);
     // A Gmail label: apply it and take the message out of the inbox.
@@ -132,7 +155,11 @@ export class ServerActions {
       }
       try {
         // Two separate lock scopes: imapflow queues mailbox locks, so INBOX cannot be opened while Trash is held.
-        const res = await this.runner.run((c) => withMailbox(c, g.path, () => c.messageMove(uidSet(g), "INBOX", { uid: true })));
+        const res = await this.runner.run(async (c) => {
+          const moved = await inGroup(c, g, () => c.messageMove(uidSet(g), "INBOX", { uid: true }));
+          if (moved === false) throw refusedBy(c);
+          return moved;
+        });
         if (!res || !res.uidMap || res.uidMap.size === 0) throw new Error("The server restored the message to the inbox but did not report where it went.");
         const moved = [...res.uidMap.values()].join(",");
         await this.runner.run((c) => withMailbox(c, "INBOX", async () => {
@@ -142,7 +169,7 @@ export class ServerActions {
       } catch (error) {
         const message = (error as Error).message || "The server refused the change.";
         log.warn("restore from trash failed", { op, folder: g.path, reason: message });
-        pushAll(errors, g.locs, op, message);
+        pushAll(errors, g.locs, op, message, isUnreachable(error));
       }
     }
   }
@@ -193,15 +220,24 @@ export class ServerActions {
         continue;
       }
       try {
-        const result = await this.runner.run((c) => withMailbox(c, g.path, () => fn(c, g)));
-        if (result === false) throw new Error("The server refused the change.");
+        await this.runner.run(async (c) => {
+          if ((await inGroup(c, g, () => fn(c, g))) === false) throw refusedBy(c);
+        });
       } catch (error) {
         const message = (error as Error).message || "The server refused the change.";
         log.warn("server action failed", { op, folder: g.path, reason: message });
-        pushAll(errors, g.locs, op, message);
+        pushAll(errors, g.locs, op, message, isUnreachable(error));
       }
     }
   }
+}
+
+/** Runs fn in the group's folder, unless its UIDs mean other messages there now. */
+function inGroup<T>(c: ImapFlow, g: Group, fn: () => Promise<T>): Promise<T> {
+  return withMailbox(c, g.path, () => {
+    assertSameMailbox(c, g.uidValidity);
+    return fn();
+  });
 }
 
 /** MOVE to a folder. When the server refuses, create the folder (it may not exist yet) and try once more. */
@@ -212,11 +248,11 @@ async function moveCreating(c: ImapFlow, uids: string, path: string): Promise<Ex
   await c.mailboxCreate(path).catch(() => undefined);
   const second = await attempt();
   if (second) return second;
-  throw new Error("The server refused to move the message.");
+  throw refusedBy(c, "The server refused to move the message.");
 }
 
-function pushAll(errors: ActionError[], locs: MessageLocation[], op: string, message: string): void {
-  for (const l of locs) errors.push({ op, messageRowId: l.messageRowId, folderPath: l.folderPath, uid: l.uid, message });
+function pushAll(errors: ActionError[], locs: MessageLocation[], op: string, message: string, unreachable = false): void {
+  for (const l of locs) errors.push({ op, messageRowId: l.messageRowId, folderPath: l.folderPath, uid: l.uid, message, ...(unreachable ? { unreachable } : {}) });
 }
 
 function report(errors: ActionError[]): ActionReport {

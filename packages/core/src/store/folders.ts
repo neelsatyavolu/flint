@@ -170,6 +170,8 @@ export class FoldersRepo {
     const ids = this.q.all<{ id: number }>("SELECT id FROM messages WHERE folder_id = ?", folderId).map((r) => r.id);
     const threads = deleteMessages(this.q, ids);
     this.q.run("UPDATE folders SET uid_validity = NULL, uid_next = NULL, highest_modseq = NULL, synced_min_uid = NULL, last_sync_at = NULL WHERE id = ?", folderId);
+    // The server numbers this folder's mail afresh, so a draft's old UID may be somebody else's now. Its Message-ID still finds it.
+    this.q.run("UPDATE drafts SET server_uid = NULL WHERE account_id = (SELECT account_id FROM folders WHERE id = ? AND role = 'drafts')", folderId);
     return threads;
   }
 }

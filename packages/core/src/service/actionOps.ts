@@ -19,11 +19,13 @@ export const inverseFlagged: InverseOp = async (actions, locs) =>
 
 type Home = { kind: "inbox" | "trash" | "spam" | "archive" } | { kind: "folder"; folderId: FolderId } | null;
 
-/** Where a message lived before the action, from the snapshot's membership. Sent and draft mail never moves. */
+/** Where a message lived before the action, from the snapshot's membership. Sent mail never moves; drafts only go to Trash. */
 function homeOf(store: Store, memberFolderIds: FolderId[]): Home {
   const folders = memberFolderIds.map((id) => store.getFolder(id)).filter((f): f is NonNullable<typeof f> => f !== null);
   const roles = new Set<MailboxRole | null>(folders.map((f) => f.role));
-  if (roles.has("sent") || roles.has("drafts")) return null;
+  const drafts = folders.find((f) => f.role === "drafts");
+  if (drafts) return { kind: "folder", folderId: drafts.id };
+  if (roles.has("sent")) return null;
   if (roles.has("inbox")) return { kind: "inbox" };
   if (roles.has("trash")) return { kind: "trash" };
   if (roles.has("spam")) return { kind: "spam" };

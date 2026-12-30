@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project, ProjectSortMode } from "@flint/core";
 import { flint } from "../lib/api";
+import { PROVIDER_LABEL } from "../features/settings/ai/connectMachine";
 import { useAppCore } from "../state/AppContext";
 import { Button, Dialog, SegmentedControl, TextArea } from "../ui";
 import styles from "./ProjectSortDialog.module.css";
@@ -14,7 +15,6 @@ const EXPLAIN: Record<ProjectSortMode, string> = {
   custom: "Say which categories you want, and what to split further.",
 };
 const EXAMPLE = "Categorize by Activities, Dining, Transportation, or Other. Split Dining by city, like Kyoto and Tokyo.";
-const PROVIDERS = { codex: "ChatGPT", grok: "Grok" } as const;
 
 /** How a project sorts its conversations into categories. Mount it only while open. */
 export function ProjectSortDialog({ project, onClose }: { project: Project; onClose: () => void }) {
@@ -23,7 +23,7 @@ export function ProjectSortDialog({ project, onClose }: { project: Project; onCl
   const [instructions, setInstructions] = useState(project.instructions);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const provider = settings.ai.provider ? PROVIDERS[settings.ai.provider] : "your AI provider";
+  const provider = settings.ai.provider ? PROVIDER_LABEL[settings.ai.provider] : "your AI provider";
   const unchanged = mode === project.sort && instructions.trim() === project.instructions;
 
   const save = async () => {
@@ -58,7 +58,7 @@ export function ProjectSortDialog({ project, onClose }: { project: Project; onCl
         <TextArea aria-label="Instructions" className={styles.instructions} placeholder={EXAMPLE} value={instructions} maxLength={2000} rows={4} onChange={(e) => { setInstructions(e.target.value); setError(null); }} />
       ) : null}
       {error ? <p role="alert" className={`t-body ${styles.error}`}>{error}</p> : null}
-      {mode !== "off" ? <p className={`t-label ${styles.privacy}`}>Sends the sender, subject and opening text of each conversation in this project to {provider}, including ones you add later.</p> : null}
+      {mode !== "off" ? <p className={`t-label ${styles.privacy}`}>{settings.ai.provider === "apple" ? "Sorted on this Mac. Nothing is sent anywhere." : <>Sends the sender, subject and opening text of each conversation in this project to {provider}, including ones you add later.</>}</p> : null}
     </Dialog>
   );
 }

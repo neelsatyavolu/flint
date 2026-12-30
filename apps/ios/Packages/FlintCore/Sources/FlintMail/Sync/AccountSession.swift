@@ -57,6 +57,8 @@ public actor AccountSession: TransportRunner {
     private var idleNotBefore: ContinuousClock.Instant?
     private var loopTask: Task<Void, Never>?
     private var networkTask: Task<Void, Never>?
+    /// Sends what is still waiting for the server, once connected and before the sync reads its state.
+    private let beforeSync: (@Sendable () async -> Void)?
     private var lastPath: NetworkPathState?
     private var stopped = true
     /// Set while the command connection is kept across a pause; it is checked before its first use.
@@ -73,7 +75,7 @@ public actor AccountSession: TransportRunner {
     public init(
         accountId: AccountID, store: any MailEngineStore, transportFactory: @escaping MailTransportFactory, credentials: @escaping CredentialProvider,
         emit: @escaping @Sendable (FlintEvent) -> Void, configuration: SessionConfiguration, network: (any NetworkMonitoring)? = nil,
-        now: @escaping @Sendable () -> EpochMs = { Int(Date().timeIntervalSince1970 * 1000) }
+        beforeSync: (@Sendable () async -> Void)? = nil, now: @escaping @Sendable () -> EpochMs = { Int(Date().timeIntervalSince1970 * 1000) }
     ) {
         self.accountId = accountId
         self.store = store
@@ -82,6 +84,7 @@ public actor AccountSession: TransportRunner {
         self.emit = emit
         self.config = configuration
         self.network = network
+        self.beforeSync = beforeSync
         self.now = now
         self.statusValue = SyncStatus(accountId: accountId, state: .idle)
     }
@@ -553,6 +556,7 @@ public actor AccountSession: TransportRunner {
             folders.append(try await store.upsertFolder(
                 accountId, FolderInput(path: entry.path, name: entry.name, delimiter: entry.delimiter, role: entry.role, specialUse: entry.specialUse)))
         }
+        await beforeSync?()
         guard let account = try await store.account(id: accountId) else { throw FlintError(.notFound, "That account no longer exists.") }
         let caps = try await run { await $0.capabilities }
         // Gmail sync reads All Mail. When the user hides it from IMAP there is nothing to read the inbox from, so fall back

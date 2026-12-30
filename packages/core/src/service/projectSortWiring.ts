@@ -8,7 +8,7 @@ import type { EventBus } from "./events";
 export function startProjectSorter(w: {
   store: Store;
   bus: EventBus;
-  engine: Pick<AiEngine, "complete" | "status">;
+  engine: Pick<AiEngine, "complete" | "status" | "usesOnDevice">;
   getSettings: () => Settings;
   now: () => number;
   thread: AiContext["getThreadForAi"];
@@ -20,7 +20,8 @@ export function startProjectSorter(w: {
     unsorted: (id) => store.unsortedThreads(id),
     thread: w.thread,
     connected: async () => w.getSettings().ai.enabled && (await w.engine.status()).connected,
-    complete: (system, user) => w.engine.complete(system, user),
+    complete: (system, user, small) => w.engine.complete(system, user, small),
+    onDevice: w.engine.usesOnDevice,
     save: (project, categories, groups) => store.saveProjectGroups(project, categories, groups),
     onChanged: (threadIds) => {
       bus.emit({ type: "projects" });

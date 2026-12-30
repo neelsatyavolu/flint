@@ -100,17 +100,26 @@ export function buildMenuTemplate(opts: { isMac: boolean; isDev: boolean; send: 
       item("Pin", "pin", "S", true),
       item("Snooze", "snooze", "H", true),
       item("Mark Unread", "mark-unread", "U", true),
+      { type: "separator" },
+      item("Empty Trash...", "empty-trash"),
     ],
   };
 
   const go: MenuItemConstructorOptions = {
     label: "Go",
     submenu: [
+      item("Back", "back", "CmdOrCtrl+[", true),
+      item("Forward", "forward-place", "CmdOrCtrl+]", true),
+      { type: "separator" },
       item("Inbox", "go:inbox"),
       item("Sent", "go:sent"),
       item("Drafts", "go:drafts"),
       item("Pins", "go:pins"),
+      item("Snoozed", "go:snoozed"),
+      item("Archive", "go:archive"),
+      item("Trash", "go:trash"),
       item("Home", "go:home"),
+      item("Calendar", "calendar"),
     ],
   };
 

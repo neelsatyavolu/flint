@@ -29,7 +29,7 @@ describe("Toggle and Checkbox", () => {
     const fn = vi.fn();
     render(<Checkbox checked={false} onChange={fn} label="Block trackers" />);
     fireEvent.click(screen.getByLabelText("Block trackers"));
-    expect(fn).toHaveBeenCalledWith(true);
+    expect(fn).toHaveBeenCalledWith(true, false);
   });
 });
 

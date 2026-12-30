@@ -303,6 +303,9 @@ public indirect enum SearchCriteria: Hashable, Sendable {
     case all
     case since(Date)
     case before(Date)
+    /// Bytes.
+    case larger(Int)
+    case smaller(Int)
     case uid(UIDSet)
     case seen
     case unseen

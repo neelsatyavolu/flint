@@ -40,6 +40,12 @@ process.stderr.write(
 const helperBuilt = fs.existsSync(path.join(__dirname, "../autofill-helper/dist/FlintAutofill"));
 if (!helperBuilt) process.stderr.write("[electron-builder] apps/autofill-helper/dist is missing: building without system-wide autofill (scripts/build-autofill-helper.sh)\n");
 
+const aiHelperBuilt = fs.existsSync(path.join(__dirname, "../ai-helper/dist/FlintIntelligence"));
+if (!aiHelperBuilt) process.stderr.write("[electron-builder] apps/ai-helper/dist is missing: building without on-device AI (scripts/build-ai-helper.sh)\n");
+
+const calendarHelperBuilt = fs.existsSync(path.join(__dirname, "../calendar-helper/dist/FlintCalendars"));
+if (!calendarHelperBuilt) process.stderr.write("[electron-builder] apps/calendar-helper/dist is missing: building without the Mac's own calendars (scripts/build-calendar-helper.sh)\n");
+
 const extensionBuilt = fs.existsSync(path.join(__dirname, "../browser-extension/dist/chromium/manifest.json"));
 if (!extensionBuilt) process.stderr.write("[electron-builder] apps/browser-extension/dist is missing: building without the browser extension (pnpm --filter @flint/browser-extension build)\n");
 
@@ -67,6 +73,10 @@ module.exports = {
     // scripts/dist.sh builds it first; a build made without it simply ships no extension (Settings says so).
     // The Accessibility helper (universal binary) for system-wide code autofill; launched from Resources/autofill by the main process.
     ...(helperBuilt ? [{ from: "../autofill-helper/dist/FlintAutofill", to: "autofill/FlintAutofill" }] : []),
+    // Reaches the model built into macOS for +AI on this Mac.
+    ...(aiHelperBuilt ? [{ from: "../ai-helper/dist/FlintIntelligence", to: "ai/FlintIntelligence" }] : []),
+    // Reads and changes the calendars and reminders set up in macOS.
+    ...(calendarHelperBuilt ? [{ from: "../calendar-helper/dist/FlintCalendars", to: "calendar/FlintCalendars" }] : []),
     ...(extensionBuilt ? [{ from: "../browser-extension/dist", to: "browser-extension" }] : []),
   ],
   protocols: [{ name: "Mail link", schemes: ["mailto"] }, { name: "Flint link", schemes: ["flint"] }],
@@ -84,14 +94,24 @@ module.exports = {
     identity: sign ? process.env.CSC_NAME : null,
     hardenedRuntime: sign,
     gatekeeperAssess: false,
-    // Sign the helper explicitly with the app's identity and hardened runtime (it is a nested Mach-O outside Frameworks).
-    binaries: helperBuilt ? ["Contents/Resources/autofill/FlintAutofill"] : [],
+    // Sign the helpers explicitly with the app's identity and hardened runtime (they are nested Mach-Os outside Frameworks).
+    binaries: [
+      ...(helperBuilt ? ["Contents/Resources/autofill/FlintAutofill"] : []),
+      ...(aiHelperBuilt ? ["Contents/Resources/ai/FlintIntelligence"] : []),
+      ...(calendarHelperBuilt ? ["Contents/Resources/calendar/FlintCalendars"] : []),
+    ],
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     notarize,
     artifactName: "Flint-${version}-${arch}-mac.${ext}",
     // Install helper copies the browser extension to ~/Documents/Flint Browser Extension, which macOS asks about once.
-    extendInfo: { NSDocumentsFolderUsageDescription: "Flint puts the browser extension in your Documents folder so you can load it in your browser." },
+    extendInfo: {
+      NSDocumentsFolderUsageDescription: "Flint puts the browser extension in your Documents folder so you can load it in your browser.",
+      NSCalendarsFullAccessUsageDescription: "Flint shows the calendars on this Mac next to your mail, and adds or changes events when you ask it to.",
+      NSCalendarsUsageDescription: "Flint shows the calendars on this Mac next to your mail, and adds or changes events when you ask it to.",
+      NSRemindersFullAccessUsageDescription: "Flint shows your reminders in the calendar, and checks them off or adds them when you ask it to.",
+      NSRemindersUsageDescription: "Flint shows your reminders in the calendar, and checks them off or adds them when you ask it to.",
+    },
   },
   // scripts/dist.sh --apple notarizes and staples the signed DMG after the build.
   dmg: { artifactName: "Flint-${version}-${arch}.dmg", sign },

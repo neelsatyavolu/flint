@@ -1,14 +1,25 @@
 import { openComposer } from "../features/compose/composerStore";
+import { showInCalendar } from "../features/calendar/calendarStore";
+import { dayOf } from "../features/calendar/dates";
+import { askEmpty } from "../state/deleteForever";
 import { navStore } from "../state/nav";
+import { travel } from "../state/navHistory";
 import type { AppCommands } from "./useAppCommands";
+
+/** From the menu bar or an alert: `arg` is JSON with a time and maybe an event. */
+function openCalendar(arg: string | undefined): void {
+  const { at, id } = arg ? (JSON.parse(arg) as { at?: number; id?: string }) : {};
+  showInCalendar(dayOf(at ?? Date.now()), id ?? null);
+}
 
 /** Handles an action string from the native menu or a mailto link. Returns false for unknown actions. */
 export function handleMenuAction(action: string, arg: string | undefined, cmds: AppCommands): boolean {
   const nav = navStore.getState();
   switch (action) {
-    case "settings": nav.openSettings(); return true;
+    case "settings": nav.openSettings(arg); return true;
+    case "calendar": openCalendar(arg); return true;
     case "compose":
-      if (arg) openComposer({ mode: "new", to: [{ name: "", address: arg }] });
+      if (arg) openComposer({ mode: "new", to: arg.split(",").map((address) => ({ name: "", address })) });
       else cmds.compose();
       return true;
     case "toggle-sidebar": cmds.toggleSidebar(); return true;
@@ -27,6 +38,12 @@ export function handleMenuAction(action: string, arg: string | undefined, cmds: 
     case "go:sent": nav.go({ view: "sent" }); return true;
     case "go:drafts": nav.go({ view: "drafts" }); return true;
     case "go:pins": nav.go({ view: "pinned" }); return true;
+    case "go:snoozed": nav.go({ view: "snoozed" }); return true;
+    case "go:archive": nav.go({ view: "archive" }); return true;
+    case "go:trash": nav.go({ view: "trash" }); return true;
+    case "back": travel("back"); return true;
+    case "forward-place": travel("forward"); return true;
+    case "empty-trash": askEmpty("trash"); return true;
     case "go:home": nav.go({ view: "home" }); return true;
     default: return false;
   }

@@ -40,6 +40,7 @@
 
       <h2>Google user data</h2>
       <p>When you sign in with Google, Flint asks for access to Gmail (<code>https://mail.google.com/</code>) and your basic profile (name and email address). Flint uses this access only to show, search, send and organize your mail inside the app on your computer, at your request.</p>
+      <p>If you connect a Google calendar, Flint also asks for access to your calendar events (<code>calendar.events</code>) and the list of your calendars (<code>calendar.calendarlist.readonly</code>). It uses them to show your events, to create, change or delete events when you do so in Flint, and to send your answers to invitations.</p>
       <ul>
         <li>Your Google data is stored only on your computer.</li>
         <li>It is not sent to Xanom servers, sold, or used for advertising.</li>
@@ -51,7 +52,10 @@
       <p>You can remove Flint's access at any time in your <a href="https://myaccount.google.com/permissions">Google account permissions</a>. Removing an account in Flint deletes its local mail and credentials.</p>
 
       <h2>AI features</h2>
-      <p>AI features are off until you connect your own ChatGPT or Grok account. When you ask for a summary, a reply, a rewrite, a translation or an answer about your inbox, Flint sends the text needed for that request (for example the thread you are reading) from your computer to the provider you connected, using your account with them. That provider's own privacy terms apply. Xanom does not receive these requests.</p>
+      <p>AI features are off until you choose what runs them. If you choose the model built into macOS (Apple Intelligence), your mail is read on your Mac and nothing is sent to anyone. On iPhone and iPad, AI features always use the model built into iOS in the same way. If you connect your own ChatGPT or Grok account instead: when you ask for a summary, a reply, a rewrite, a translation or an answer about your inbox, Flint sends the text needed for that request (for example the thread you are reading) from your computer to the provider you connected, using your account with them. That provider's own privacy terms apply. Xanom does not receive these requests.</p>
+
+      <h2>Calendars on your Mac</h2>
+      <p>If you allow it, Flint shows the calendars from the Mac's Calendar app and saves the events you make there. macOS asks you first. These events stay on your computer.</p>
 
       <h2>Read receipts</h2>
       <p>If you leave read receipts on, Flint adds a small invisible image to each copy of a message you send, with a random code for each recipient. When a recipient's mail app loads that image, the Flint receipts service (<code>flintr.xanom.co</code>, run by Xanom on Cloudflare) records:</p>

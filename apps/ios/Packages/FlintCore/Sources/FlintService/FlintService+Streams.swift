@@ -33,7 +33,7 @@ extension FlintService {
             case .receipt, .code, .settings: return true
             default: return false
             }
-        }, fetch: { try await core.threadDetail(id) })
+        }, fetch: { try await core.threadDetail(id, wait: ServiceCore.liveBodyWait) })
     }
 
     /// Accounts with their folders, unread counts and sync state, plus the counts for Pins, Drafts, Snoozed, Scheduled and Spam.

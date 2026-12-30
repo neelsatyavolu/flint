@@ -97,6 +97,7 @@ export function aiThreadBriefs(store: Store, kind: AiThreadListKind, limit: numb
   const items = (() => {
     switch (kind) {
       case "unread_people": return store.listThreads({ view: "inbox", focused: true, unreadOnly: true, limit }, now).items;
+      case "unread_notifications": return store.listThreads({ view: "inbox", category: "notifications", unreadOnly: true, limit }, now).items;
       case "needs_reply_candidates": return store.listThreads({ view: "inbox", focused: true, limit }, now).items;
       case "notifications":
       case "newsletters": {

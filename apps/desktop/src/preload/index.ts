@@ -4,6 +4,7 @@ import type { PairedDevice } from "@flint/core/pairing/devices";
 import type { FlintEvent } from "@flint/core/types";
 import { contextBridge, ipcRenderer, webFrame, webUtils, type IpcRendererEvent } from "electron";
 import { CHANNELS } from "./channels";
+import type { UpdateSnapshot } from "./update-status";
 import type { FlintHost } from "./types";
 
 type CallResult = { ok: true; value: unknown } | { ok: false; error: { code: string; message: string } };
@@ -82,6 +83,18 @@ const flintHost: FlintHost = {
     devices: () => ipcRenderer.invoke(CHANNELS.pairingDevices) as Promise<PairedDevice[]>,
     forget: (pairedAt) => ipcRenderer.invoke(CHANNELS.pairingForget, pairedAt) as Promise<PairedDevice[]>,
     onEvent: (cb) => listen<[PairingUiEvent]>(CHANNELS.pairingEvent, cb),
+  },
+  panel: {
+    hide: () => ipcRenderer.invoke(CHANNELS.panelHide) as Promise<void>,
+    open: (action, arg) => ipcRenderer.invoke(CHANNELS.panelOpen, action, arg) as Promise<void>,
+    later: (eventId, minutes) => ipcRenderer.invoke(CHANNELS.alertLater, eventId, minutes) as Promise<void>,
+    onShown: (cb) => listen<[]>(CHANNELS.panelShown, cb),
+  },
+  updates: {
+    status: () => ipcRenderer.invoke(CHANNELS.updateStatus) as Promise<UpdateSnapshot | null>,
+    check: () => ipcRenderer.invoke(CHANNELS.updateCheck) as Promise<void>,
+    install: () => ipcRenderer.invoke(CHANNELS.updateInstall) as Promise<void>,
+    onChange: (cb) => listen<[UpdateSnapshot]>(CHANNELS.updateEvent, cb),
   },
   onFlushDrafts: (cb) => {
     flushDraftHandlers.add(cb);

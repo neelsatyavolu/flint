@@ -63,6 +63,8 @@ export type ListState = {
   searchServer(opts?: { explicit?: boolean }): Promise<void>;
   /** Remembers where the user is in the current list, for a later revisit. */
   savePlace(place: Partial<ListPlace>): void;
+  /** Where the list in view was last left, for when it mounts again (after Settings, or a thread in the full layout). */
+  place(): ListPlace;
   hide(ids: ThreadId[]): void;
   /** Replaces the bundle rows (optimistic category moves). The next refresh brings the server's numbers. */
   patchBundles(fn: (bundles: Bundle[]) => Bundle[]): void;
@@ -175,6 +177,8 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
   /** When each search query last asked the server. */
   const searched = new Map<string, number>();
   const snapshots = new Map<string, Snapshot>();
+  /** The refresh in charge. One it replaced ends when it does, so nobody shows the old rows in between. */
+  let latest: Promise<void> = Promise.resolve();
   let place: ListPlace = { scrollTop: 0, cursorKey: null };
 
   return createStore<ListState>((set, get) => {
@@ -194,6 +198,38 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
         status: "error", loadingMore: false, error: message, stale: false,
         ...(wasStale ? { raw: [], items: [], bundles: [], entries: [], nextCursor: null } : {}),
       });
+    };
+
+    /** False when a newer refresh or another list took over before this one was done. */
+    const reload = async (): Promise<boolean> => {
+      const { query, raw } = get();
+      if (!query) return true;
+      const id = ++seq;
+      set({ loadingMore: false });
+      const want = Math.min(Math.max(raw.length, PAGE_SIZE), MAX_REFRESH);
+      try {
+        const items: ThreadListItem[] = [];
+        let bundles: Bundle[] = [];
+        let cursor: string | undefined;
+        let nextCursor: string | null = null;
+        let olderOnServer = false;
+        let hiddenIn = NONE_HIDDEN;
+        do {
+          const page = await api.listThreads({ ...query, limit: Math.min(MAX_PAGE, want - items.length), ...(cursor ? { cursor } : {}) });
+          if (id !== seq) return false;
+          items.push(...page.items);
+          if (!cursor) bundles = page.bundles;
+          nextCursor = page.nextCursor;
+          olderOnServer = page.olderOnServer === true;
+          hiddenIn = page.hiddenIn ?? NONE_HIDDEN;
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor && items.length < want);
+        set({ nextCursor, olderOnServer: nextCursor === null && olderOnServer, hiddenIn: nextCursor === null ? hiddenIn : NONE_HIDDEN, status: "ready", error: null, pageError: null, stale: false });
+        apply(reuse(get().raw, items), bundles);
+      } catch (err) {
+        fail(id, err);
+      }
+      return id === seq;
     };
 
     return {
@@ -270,34 +306,10 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
         }, (err: unknown) => fail(id, err));
       },
 
-      async refresh() {
-        const { query, raw } = get();
-        if (!query) return;
-        const id = ++seq;
-        set({ loadingMore: false });
-        const want = Math.min(Math.max(raw.length, PAGE_SIZE), MAX_REFRESH);
-        try {
-          const items: ThreadListItem[] = [];
-          let bundles: Bundle[] = [];
-          let cursor: string | undefined;
-          let nextCursor: string | null = null;
-          let olderOnServer = false;
-          let hiddenIn = NONE_HIDDEN;
-          do {
-            const page = await api.listThreads({ ...query, limit: Math.min(MAX_PAGE, want - items.length), ...(cursor ? { cursor } : {}) });
-            if (id !== seq) return;
-            items.push(...page.items);
-            if (!cursor) bundles = page.bundles;
-            nextCursor = page.nextCursor;
-            olderOnServer = page.olderOnServer === true;
-            hiddenIn = page.hiddenIn ?? NONE_HIDDEN;
-            cursor = page.nextCursor ?? undefined;
-          } while (cursor && items.length < want);
-          set({ nextCursor, olderOnServer: nextCursor === null && olderOnServer, hiddenIn: nextCursor === null ? hiddenIn : NONE_HIDDEN, status: "ready", error: null, pageError: null, stale: false });
-          apply(reuse(get().raw, items), bundles);
-        } catch (err) {
-          fail(id, err);
-        }
+      refresh() {
+        const run: Promise<void> = reload().then((finished) => (finished || latest === run ? undefined : latest));
+        latest = run;
+        return run;
       },
 
       async loadMore() {
@@ -349,6 +361,8 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
           if (get().queryKey === key) set({ serverSearch: "error" });
         }
       },
+
+      place: () => place,
 
       savePlace(patch) {
         place = { ...place, ...patch };

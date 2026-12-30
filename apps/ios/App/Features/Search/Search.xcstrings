@@ -297,6 +297,72 @@
           }
         }
       }
+    },
+    "An attachment's name, like invoice or .pdf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An attachment's name, like invoice or .pdf"
+          }
+        }
+      }
+    },
+    "Snoozed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snoozed"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        }
+      }
+    },
+    "In the last 7d, 2w, 3m or 1y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the last 7d, 2w, 3m or 1y"
+          }
+        }
+      }
+    },
+    "Older than 7d, 2w, 3m or 1y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Older than 7d, 2w, 3m or 1y"
+          }
+        }
+      }
+    },
+    "Bigger than a size, like 5m": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bigger than a size, like 5m"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

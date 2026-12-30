@@ -1,3 +1,4 @@
+import FlintMail
 import FlintModel
 import SwiftUI
 import UIKit
@@ -32,7 +33,7 @@ struct InboxList: View {
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 1)
         .background(FlintColor.plane1)
-        .flintSpring(value: viewModel.items.map(\.id))
+        .flintSpring(value: viewModel.sections.flatMap { $0.entries.map(\.id) })
         .refreshable { await viewModel.refresh() }
         .accessibilityIdentifier("inbox.list")
     }
@@ -64,7 +65,8 @@ struct InboxList: View {
     @ViewBuilder private func swipes(_ actions: [SwipeAction], _ item: ThreadListItem) -> some View {
         if !viewModel.isSelecting {
             ForEach(viewModel.ops(actions, for: item), id: \.self) { op in
-                Button(role: op.isDestructive ? .destructive : nil) {
+                // Destructive tells the list the row is leaving, so it slides out instead of springing back first.
+                Button(role: op.isDestructive || op.leaves(model.mailbox) ? .destructive : nil) {
                     Task { await viewModel.perform(op, on: [item]) }
                 } label: {
                     Label { Text(op.title) } icon: { Image(op.icon.rawValue).renderingMode(.template) }
@@ -79,6 +81,20 @@ struct InboxList: View {
         Button { viewModel.toggleSelection(item.id) } label: { Label(String(localized: "Select", table: "Inbox"), systemImage: "checkmark.circle") }
         ForEach(viewModel.ops(SwipeAction.allCases, for: item), id: \.self) { op in
             Button(role: op.isDestructive ? .destructive : nil) { Task { await viewModel.perform(op, on: [item]) } } label: { Text(op.title) }
+        }
+        if item.id > 0, item.draft == nil {
+            Divider()
+            Button(item.muted ? String(localized: "Unmute", table: "Inbox") : String(localized: "Mute", table: "Inbox")) {
+                Task { await model.setMuted([item.id], muted: !item.muted) }
+            }
+            Menu(String(localized: "Move to category", table: "Inbox")) {
+                ForEach(MailCategory.allCases.filter { $0 != item.category }, id: \.self) { category in
+                    Button(ThreadAction.title(of: category)) { Task { await model.setCategory([item.id], category) } }
+                }
+            }
+            Button(model.mailbox == .spam ? String(localized: "Not spam", table: "Inbox") : String(localized: "Mark as spam", table: "Inbox")) {
+                Task { await model.markSpam([item.id], spam: model.mailbox != .spam) }
+            }
         }
     }
 
@@ -104,6 +120,14 @@ struct InboxList: View {
 }
 
 private extension InboxOp {
+    func leaves(_ mailbox: MailboxSelection) -> Bool {
+        switch self {
+        case .archive: mailbox.isInbox
+        case .trash, .deleteDraft, .moveToInbox, .unsnooze: true
+        default: false
+        }
+    }
+
     var tint: Color {
         switch self {
         case .trash, .deleteDraft: FlintColor.danger

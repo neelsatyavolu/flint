@@ -1,0 +1,27 @@
+.card {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: 328px;
+  max-width: 100%;
+  padding: 14px 40px 14px 14px;
+  background: var(--plane-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  pointer-events: auto;
+  animation: in var(--dur-spring) var(--spring);
+}
+@keyframes in { from { opacity: 0; scale: 0.9; transform: translateY(28px); } 40% { opacity: 1; } }
+.mark { flex: none; display: flex; align-self: flex-start; margin-top: 1px; }
+.body { flex: 1; min-width: 0; }
+.title { font-weight: 600; }
+.detail { display: flex; justify-content: space-between; gap: 12px; margin-top: 2px; color: var(--fg-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.close { position: absolute; top: 10px; right: 10px; }
+.track { position: relative; overflow: hidden; height: 4px; margin: 10px 0 4px; border-radius: 2px; background: var(--active); }
+.fill { position: absolute; inset: 0; border-radius: inherit; background: var(--fg); transform-origin: left center; transition: transform 900ms linear; }
+.busy { width: 35%; transition: none; animation: slide 1.3s ease-in-out infinite alternate; }
+@keyframes slide { from { transform: translateX(0); } to { transform: translateX(186%); } }
+@media (prefers-reduced-motion: reduce) { .busy { width: 100%; opacity: 0.4; animation: none; } .fill { transition: none; } }
+.actions { display: flex; gap: 8px; margin-top: 12px; }

@@ -15,6 +15,7 @@ final class SyncManager: Sendable {
         var emit: @Sendable (FlintEvent) -> Void
         var configuration: SessionConfiguration
         var network: (any NetworkMonitoring)?
+        var beforeSync: @Sendable (AccountID) async -> Void = { _ in }
         var now: @Sendable () -> EpochMs
         /// False keeps sessions idle (they still serve actions). Tests that drive sync by hand turn it off.
         var runs: Bool = true
@@ -142,12 +143,13 @@ final class SyncManager: Sendable {
     private func makeSession(_ id: AccountID) -> AccountSession {
         let credentials = d.credentials
         let emit = d.emit
+        let beforeSync = d.beforeSync
         return AccountSession(
             accountId: id, store: d.store, transportFactory: d.transport, credentials: { try await credentials(id) },
             emit: { [weak self] event in
                 if case .sync(let status) = event { self?.record(status) }
                 emit(event)
             },
-            configuration: d.configuration, network: d.network, now: d.now)
+            configuration: d.configuration, network: d.network, beforeSync: { await beforeSync(id) }, now: d.now)
     }
 }

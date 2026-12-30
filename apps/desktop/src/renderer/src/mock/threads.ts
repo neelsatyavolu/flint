@@ -1,3 +1,4 @@
+import { parseAge, parseSize } from "@flint/core/search/parse";
 import type { Address, Bundle, CodeBadge, MessageView, ThreadListItem, ThreadPage, ThreadQuery } from "@flint/core";
 import type { MThread, MockState } from "./state";
 import { threadInvite } from "./invites";
@@ -96,7 +97,12 @@ export function matchesSearch(state: MockState, t: MThread, terms: SearchTerms):
     if (flag === "read" && unreadCount(t) > 0) return false;
     if (flag === "pinned" && !t.pinned) return false;
     if (flag === "snoozed" && t.snoozedUntil === null) return false;
+    if (flag === "muted" && !t.muted) return false;
   }
+  if (ops.filename && !ops.filename.every((v) => msgs.some((m) => m.attachments.some((a) => a.filename.toLowerCase().includes(v))))) return false;
+  for (const v of ops.newer_than ?? []) if (lastDate(state, t) < (parseAge(v, Date.now()) ?? 0)) return false;
+  for (const v of ops.older_than ?? []) if (lastDate(state, t) >= (parseAge(v, Date.now()) ?? Infinity)) return false;
+  for (const v of ops.larger ?? []) if (!msgs.some((m) => m.attachments.some((a) => a.size > (parseSize(v) ?? 0)))) return false;
   for (const v of ops.before ?? []) if (lastDate(state, t) >= Date.parse(v)) return false;
   for (const v of ops.after ?? []) if (lastDate(state, t) < Date.parse(v)) return false;
   for (const v of ops.in ?? []) {

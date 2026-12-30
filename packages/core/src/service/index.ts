@@ -19,6 +19,7 @@ import { notifyApi, wireNotifications } from "./notify";
 import { recategorizeIfStale, refreshHeadersIfStale } from "./recategorize";
 import { historyApi } from "./history";
 import { importSparkApi } from "./importSpark";
+import { wireCalendar } from "./calendar";
 import { invitesApi } from "./invites";
 import { backfillInvites, clearInviteState } from "./invites-read";
 import { readingApi } from "./reading";
@@ -82,6 +83,8 @@ export type ServiceOptions = {
   autofill?: import("../autofill/contract").AutofillHost;
   /** Calendar invitation collaborators (tests inject fakes so nothing reaches Google or a mail server). */
   calendar?: import("../calendar/contracts").InviteHooks;
+  /** Stands in for the FlintCalendars helper (tests). */
+  macCalendar?: import("../calendar/macEvents").MacHelper;
 };
 
 /** Builds the real service. The method groups live in their own files; TypeScript checks the composition covers FlintApi. */
@@ -95,6 +98,8 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
   const connectors = wireConnectors(ctx);
   const porchlight = wirePorchlight(ctx);
   const compose = wireCompose(ctx);
+  const invites = invitesApi(ctx);
+  const calendar = wireCalendar(ctx, invites);
   const api: FlintApi = {
     ...connectors.api,
     ...porchlight.api,
@@ -108,7 +113,8 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
     ...compose.api,
     ...importSparkApi(ctx),
     ...receiptsApi(ctx),
-    ...invitesApi(ctx),
+    ...invites,
+    ...calendar.api,
     ...aiApi(ctx),
     ...agentsApi(ctx),
     ...codesApi(ctx),
@@ -140,6 +146,7 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
       inviteBackfill = setTimeout(() => void backfillInvites(ctx).catch((error: Error) => log.warn("invite catch-up failed", { reason: error.message })), INVITE_BACKFILL_DELAY_MS);
       inviteBackfill.unref?.();
       void ctx.optimistic.replayPending().catch((error: Error) => log.warn("replaying pending operations failed", { reason: error.message }));
+      calendar.start();
       await ctx.scheduler.start();
       if (opts.agentServer) ctx.agent.handle = await startAgentWiring(ctx, api);
       log.info("service started");
@@ -167,6 +174,7 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
       if (headerRefresh) clearTimeout(headerRefresh);
       if (inviteBackfill) clearTimeout(inviteBackfill);
       await ctx.scheduler.stop();
+      await calendar.stop();
       unwire();
       compose.stop();
       clearInviteState(ctx);

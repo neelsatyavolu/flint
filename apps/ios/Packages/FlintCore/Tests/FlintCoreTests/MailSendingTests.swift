@@ -1,4 +1,5 @@
 import FlintModel
+import FlintStore
 import Foundation
 import Testing
 @testable import FlintMail
@@ -225,14 +226,14 @@ struct MailSentCopyTests {
     @Test func draftsAreAppendedBeforeThePreviousCopyIsRemoved() async throws {
         let r = try await MailerRig.make(folders: [RemoteFolder(path: "INBOX", delimiter: "/"), RemoteFolder(path: "Drafts", delimiter: "/", attributes: ["drafts"])])
         let runner = MailDirectRunner(r.fake)
-        let first = try await Mailer.replaceDraft(runner: runner, draftsPath: "Drafts", previousUid: nil, mime: Data("Message-ID: <d1@x>\r\n\r\none".utf8))
-        let second = try await Mailer.replaceDraft(runner: runner, draftsPath: "Drafts", previousUid: first, mime: Data("Message-ID: <d1@x>\r\n\r\ntwo".utf8))
+        let first = try await Mailer.replaceDraft(runner: runner, draftsPath: "Drafts", previous: nil, mime: Data("Message-ID: <d1@x>\r\n\r\none".utf8))
+        let second = try await Mailer.replaceDraft(runner: runner, draftsPath: "Drafts", previous: DraftCopy(messageId: nil, path: "Drafts", uid: first), mime: Data("Message-ID: <d1@x>\r\n\r\ntwo".utf8))
         let stored = await r.fake.envelopes(in: "Drafts")
         #expect(first == 1 && second == 2 && stored.map(\.uid) == [2])
         #expect(stored[0].flags == [IMAPFlag.draft, IMAPFlag.seen])
         let calls = await r.fake.calls
         #expect(calls.firstIndex(of: "expunge")! > calls.lastIndex(of: "append")!) // append first, delete after
-        try await Mailer.deleteDraft(runner: runner, draftsPath: "Drafts", uid: 2)
+        try await Mailer.purgeDraft(runner: runner, draftsPath: "Drafts", gmailTrash: nil, DraftCopy(messageId: "d1@x", path: nil, uid: nil))
         #expect(await r.fake.envelopes(in: "Drafts").isEmpty)
     }
 }

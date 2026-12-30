@@ -4,6 +4,8 @@
 .item { display: flex; align-items: baseline; gap: var(--s-3); width: calc(100% + 16px); margin: 0 -8px; padding: 7px 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); text-align: left; transition: background-color var(--dur-fast) var(--ease); }
 button.item:hover { background: var(--hover); }
 button.item:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.item:has(.face) { align-items: flex-start; }
+.face { flex: none; display: flex; }
 .plain { cursor: default; }
 .text { flex: 1; min-width: 0; max-width: none; }
 .ref { flex: none; margin-left: auto; text-align: right; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); }

@@ -1,9 +1,10 @@
 import type {
   AutoconfigResult, ConnectorConnection, ConnectorPreview, PorchlightPackage, PorchlightStatus,
-  Account, AccountId, AddAccountInput, Category, AgentActivity, AgentSkillStatus, AiProvider, AiRun, AiStatus, AiTask, Contact,
+  Account, AccountId, AddAccountInput, Category, AgentActivity, AgentSkillStatus, AiAccountProvider, AiRun, AiStatus, AiTask, Contact,
   DeepPartial, Draft, DraftInit, DraftPatch, FlintEvent, Folder, FolderId, HomeData, MessageRowId,
   MessageView, Project, ProjectId, ProjectSortMode, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
   Invite, InviteConflicts, InviteListItem, RsvpResponse,
+  CalendarInfo, CalendarRange, CalendarEvent, CalendarEventInput, CalendarEventPatch, EventScope, PendingInvitation, MacCalendarAccess,
   CalendarAccount, AddCalDavAccountInput, AddGoogleCalendarInput,
   Signature, SyncStatus, VerificationCode, BrowserHelperStatus, AutofillStatus, Template, ThreadDetail, ThreadId, ThreadPage, ThreadQuery, LoadOlderResult, ServerSearchResult, TrackedMessage,
 } from "./types";
@@ -87,6 +88,10 @@ export interface FlintApi {
   /** Files threads under a project, or takes them out of theirs (null). Read ones then stay out of the inbox until new mail arrives. */
   setProject(threadIds: ThreadId[], projectId: ProjectId | null): Promise<{ undoToken: string }>;
   undo(undoToken: string): Promise<void>;
+  /** Deletes the Trash and Spam copies of these threads for good, on the server first. No undo, and not available to agents. */
+  deleteForever(threadIds: ThreadId[]): Promise<{ deleted: number }>;
+  /** Empties Trash or Spam for good in one account or all of them, mail not synced to this computer included. */
+  emptyFolder(role: "trash" | "spam", accountId?: AccountId): Promise<void>;
   unsubscribe(messageId: MessageRowId): Promise<{ method: "one_click" | "mailto" | "browser" }>;
 
   // Projects (listed in getSidebar). Deleting one keeps its mail.
@@ -112,6 +117,8 @@ export interface FlintApi {
    * linked to the server copy so the next save replaces that copy. Returns the existing draft when one is already linked.
    */
   openServerDraft(messageId: MessageRowId): Promise<Draft>;
+  /** Deletes a server Drafts copy that has no local draft (ThreadListItem.draft.messageId) for good. */
+  deleteServerDraft(messageId: MessageRowId): Promise<void>;
   addAttachment(draftId: number, filePath: string): Promise<Draft>;
   removeAttachment(draftId: number, attachmentId: string): Promise<Draft>;
   /** Queues the draft. Sends after the undo delay, or at `sendAt` for send-later. */
@@ -143,11 +150,15 @@ export interface FlintApi {
   refreshReceipts(): Promise<void>;
   stopTracking(trackedId: number): Promise<void>;
 
-  // AI (the user's own ChatGPT or Grok subscription via shared-ai-auth)
+  // AI (the model built into macOS, or the user's own ChatGPT or Grok subscription via shared-ai-auth)
   aiStatus(): Promise<AiStatus>;
   /** Returns the URL to open. Codex completes on the localhost callback; Grok needs aiFinishConnect with the pasted code. */
-  aiStartConnect(provider: AiProvider): Promise<{ url: string; needsPaste: boolean }>;
-  aiFinishConnect(provider: AiProvider, pasted: string): Promise<AiStatus>;
+  aiStartConnect(provider: AiAccountProvider): Promise<{ url: string; needsPaste: boolean }>;
+  aiFinishConnect(provider: AiAccountProvider, pasted: string): Promise<AiStatus>;
+  /** Drops a sign-in still open in the browser, so finishing it there changes nothing. */
+  aiCancelConnect(): Promise<void>;
+  /** Answers with the model built into macOS, or goes back to the signed-in account. */
+  aiUseOnDevice(on: boolean): Promise<AiStatus>;
   aiDisconnect(): Promise<AiStatus>;
   aiSetModel(model: string): Promise<AiStatus>;
   /** Starts a task; output streams as `ai` events with this runId. */
@@ -211,6 +222,29 @@ export interface FlintApi {
   updateCalendarAccount(id: string, patch: { name?: string; extraAddresses?: string[] }): Promise<CalendarAccount>;
   /** Forgets a calendar account and its saved sign-in. Not for the implicit Gmail entries. Invitations are answered by email again. */
   removeCalendarAccount(id: string): Promise<void>;
+  // The calendar itself (Calendar page, menu bar). Reads come from this computer; changes go to the provider first.
+  listCalendars(): Promise<CalendarInfo[]>;
+  /** Shows or hides a calendar, or gives it another color (null: back to the provider's). */
+  updateCalendar(id: string, patch: { visible?: boolean; color?: string | null }): Promise<CalendarInfo>;
+  /** Everything between two instants. Times this computer has not read yet are fetched before it resolves. */
+  listEvents(range: { from: number; to: number }): Promise<CalendarRange>;
+  searchEvents(query: string, limit?: number): Promise<CalendarEvent[]>;
+  /** `notify` false adds guests without emailing them. */
+  createEvent(input: CalendarEventInput, opts?: { notify?: boolean }): Promise<void>;
+  updateEvent(id: string, patch: CalendarEventPatch, opts?: { scope?: EventScope; notify?: boolean }): Promise<void>;
+  deleteEvent(id: string, opts?: { scope?: EventScope; notify?: boolean }): Promise<void>;
+  /** Answers an invitation that is on a calendar. The organizer hears about it. */
+  respondToEvent(id: string, response: RsvpResponse, scope?: EventScope): Promise<void>;
+  /** Reads every calendar again. Resolves when done; problems are in listEvents. */
+  refreshCalendars(): Promise<void>;
+  /** Invitations still waiting for an answer, the soonest first, from the calendars and the mail together. */
+  pendingInvitations(): Promise<PendingInvitation[]>;
+  /** A reminder in Apple Reminders. `id` null makes a new one in `calendarId`. */
+  saveReminder(input: { id: string | null; calendarId?: string; title?: string; due?: number | null; dueHasTime?: boolean; done?: boolean }): Promise<void>;
+  deleteReminder(id: string): Promise<void>;
+  macCalendarAccess(): Promise<MacCalendarAccess>;
+  /** Has macOS ask for permission, then turns the Mac's calendars on when it was given. */
+  requestMacCalendarAccess(): Promise<MacCalendarAccess>;
   /** Upcoming invitations (not cancelled, not past) soonest first, newest version per event. `from` / `to` are epoch ms; default from now. */
   listInvites(opts?: { accountId?: AccountId; from?: number; to?: number; limit?: number }): Promise<InviteListItem[]>;
 
@@ -264,10 +298,11 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   allowRemoteImages: "modify", listFolders: "read", saveAttachment: "read", openAttachment: "admin", suggestContacts: "read",
   markRead: "modify", setPinned: "modify", archive: "modify", trash: "modify", markSpam: "modify",
   moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", setProject: "modify", undo: "modify",
+  deleteForever: "admin", emptyFolder: "admin",
   createProject: "modify", renameProject: "modify", deleteProject: "modify", setProjectSort: "modify",
   unsubscribe: "send",
   blockSender: "modify", unblockSender: "modify", listBlocked: "read",
-  createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify",
+  createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify", deleteServerDraft: "modify",
   addAttachment: "modify", removeAttachment: "modify",
   sendDraft: "send", cancelSend: "modify", listScheduled: "read", approveSend: "admin",
   listSignatures: "read", saveSignature: "admin", deleteSignature: "admin",
@@ -275,7 +310,7 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   listTemplates: "read", saveTemplate: "admin", deleteTemplate: "admin",
   listRules: "read", saveRule: "admin", deleteRule: "admin", applyRules: "modify",
   listTracked: "read", getReceipt: "read", refreshReceipts: "read", stopTracking: "modify",
-  aiStatus: "read", aiStartConnect: "admin", aiFinishConnect: "admin", aiDisconnect: "admin", aiSetModel: "admin",
+  aiStatus: "read", aiStartConnect: "admin", aiFinishConnect: "admin", aiCancelConnect: "admin", aiDisconnect: "admin", aiUseOnDevice: "admin", aiSetModel: "admin",
   aiRun: "read", aiRunToText: "read", aiCancel: "read",
   listAgentActivity: "read", agentInfo: "admin", installCli: "admin",
   agentSkillStatus: "admin", installAgentSkill: "admin", removeAgentSkill: "admin",
@@ -283,6 +318,9 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   autofillStatus: "admin", requestAutofillPermission: "admin", tryAutofillDemo: "admin",
   getInvite: "read", rsvp: "send", inviteConflicts: "read", connectGoogleCalendar: "admin", listInvites: "read",
   listCalendarAccounts: "admin", addGoogleCalendarAccount: "admin", addCalDavAccount: "admin", updateCalendarAccount: "admin", removeCalendarAccount: "admin",
+  listCalendars: "admin", updateCalendar: "admin", listEvents: "admin", searchEvents: "admin", createEvent: "admin", updateEvent: "admin", deleteEvent: "admin",
+  respondToEvent: "admin", refreshCalendars: "admin", pendingInvitations: "admin", saveReminder: "admin", deleteReminder: "admin",
+  macCalendarAccess: "admin", requestMacCalendarAccess: "admin",
   listConnectors: "admin", previewConnector: "admin", openConnectorPairPage: "admin", pairConnector: "admin",
   previewConnectorApproval: "admin", approveConnector: "admin", removeConnector: "admin",
   porchlightStatus: "admin", peekPorchlight: "admin", pairPorchlight: "admin", disconnectPorchlight: "admin", listPorchlightPackages: "read",

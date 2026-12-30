@@ -21,6 +21,7 @@ import { CATEGORY_TITLES } from "../../state/viewMeta";
 const loadReplyDock = () => import("../compose/InlineReplyDock");
 const InlineReplyDock = lazy(() => loadReplyDock().then((m) => ({ default: m.InlineReplyDock })));
 import { QuickReplies } from "../ai/QuickReplies";
+import { useSubjectTranslation, useTranslatedTexts } from "../ai/translation";
 import { ThreadSummary } from "../ai/ThreadSummary";
 import { DraftCard } from "./DraftCard";
 import { OutgoingCard } from "./OutgoingCard";
@@ -33,11 +34,19 @@ import { initialExpanded, wordCount } from "./quotedText";
 import { onUserScroll, scrollTargetTop } from "./scrollTarget";
 import { prefetchThread, useThread } from "./useThread";
 import { unsubscribeExplanation, unsubscribedMessage } from "./blockSender";
+import { THREAD_MOVE_EVENT, type ThreadMove } from "./threadMoves";
 import { PRINT_EVENT, printThread } from "./printThread";
 import { EASE_OUT, canAnimate, cascade } from "../../lib/motion";
 import { useReaderMotion } from "./useReaderMotion";
 import styles from "./Reader.module.css";
 
+
+/** The subject, translated with the newest message that is. */
+function ThreadSubject({ thread }: { thread: ThreadDetail }) {
+  const translation = useSubjectTranslation(thread);
+  const [translated] = useTranslatedTexts([thread.subject], translation);
+  return translated ? <span key="translated" className={styles.translatedSubject}>{translated}</span> : thread.subject || "(no subject)";
+}
 
 export function ThreadHeader({ thread, staged = false }: { thread: ThreadDetail; staged?: boolean }) {
   const { accounts } = useAppCore();
@@ -84,7 +93,7 @@ export function ThreadHeader({ thread, staged = false }: { thread: ThreadDetail;
 
   return (
     <div className={styles.threadHead}>
-      <h1 className={clsx("t-subject selectable", styles.subject)} tabIndex={-1} data-thread-subject>{thread.subject || "(no subject)"}</h1>
+      <h1 className={clsx("t-subject selectable", styles.subject)} tabIndex={-1} data-thread-subject><ThreadSubject thread={thread} /></h1>
       {chips.length || unsub ? (
         <div className={styles.chips}>
           {chips}
@@ -227,6 +236,8 @@ const REVEAL_TIMEOUT_MS = 700;
 /** How long the newest message stays pinned while content above it settles. Long enough for a model to write the summary. */
 const PIN_NEWEST_MS = 15_000;
 const NOOP = () => undefined;
+/** Space left above a message brought to the top with N or P. */
+const MESSAGE_GAP = 12;
 
 /** Fewer read messages than this stay as rows: folding two saves nothing. */
 const FOLD_FROM = 3;
@@ -267,7 +278,7 @@ export function ReplyBar({ message, selfAddresses }: { message: MessageView; sel
   const open = (mode: "reply" | "replyAll" | "forward") => useInlineReply.getState().open({ threadId: message.threadId, messageId: message.id, mode });
   return (
     <div className={styles.replyBar} role="group" aria-label="Reply">
-      <button type="button" className={styles.replyMain} onClick={() => open("reply")}>{replyLabel(replyRecipients(message, selfAddresses))}</button>
+      <button type="button" className={styles.replyMain} data-reply="" onClick={() => open("reply")}>{replyLabel(replyRecipients(message, selfAddresses))}</button>
       {hasSingleRecipient(message, selfAddresses) ? null : <IconButton label="Reply all" shortcut="a" onClick={() => open("replyAll")}><ReplyAll size={17} strokeWidth={1.6} /></IconButton>}
       <IconButton label="Forward" shortcut="f" onClick={() => open("forward")}><Forward size={17} strokeWidth={1.6} /></IconButton>
     </div>
@@ -287,6 +298,7 @@ type BodyProps = {
 
 function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
   const { selfAddresses } = useAppCore();
+  const { run } = useThreadActions();
   const [expanded, setExpanded] = useState(() => initialExpanded(thread.messages));
   // The fold's end is fixed for the visit, so collapsing a message by hand never folds it away. What is above it is
   // counted afresh, so mail that turns unread or arrives late there comes out of the fold.
@@ -447,14 +459,51 @@ function ThreadBody({ thread, refetch, staged, stale, onReady }: BodyProps) {
     });
   }, []);
 
+  // N and P step through the messages, ; and : open and close them all.
+  const steppedTo = useRef<number | null>(null);
+  const onMove = useRef<(move: ThreadMove) => void>(NOOP);
+  onMove.current = (move) => {
+    const ids = thread.messages.map((m) => m.id);
+    if (move === "expand" || move === "collapse") {
+      if (move === "expand") setFoldEnd(null);
+      setExpanded(new Set(move === "expand" ? ids : ids.slice(-1)));
+      return;
+    }
+    const cards = [...(messagesRef.current?.children ?? [])].slice(folded > 0 ? 1 : 0);
+    const scroller = messagesRef.current?.closest("[data-reader-scroll]");
+    if (!(scroller instanceof HTMLElement) || cards.length === 0) return;
+    const shown = ids.slice(folded);
+    const edge = scroller.getBoundingClientRect().top + MESSAGE_GAP;
+    // From the message stepped to last while it is still in view, else from the one at the top.
+    const last = steppedTo.current === null ? -1 : shown.indexOf(steppedTo.current);
+    const box = cards[last]?.getBoundingClientRect();
+    const inView = box && box.top >= edge - MESSAGE_GAP - 1 && box.top < scroller.getBoundingClientRect().bottom;
+    const from = inView ? last : cards.findLastIndex((c) => c.getBoundingClientRect().top <= edge + 1);
+    const at = Math.max(0, Math.min(cards.length - 1, from + (move === "next" ? 1 : -1)));
+    const id = shown[at]!;
+    steppedTo.current = id;
+    userScrolled.current = true;
+    if (!expanded.has(id)) toggle(id);
+    scroller.scrollTo({ top: scroller.scrollTop + cards[at]!.getBoundingClientRect().top - edge, behavior: canAnimate() ? "smooth" : "auto" });
+  };
+  useEffect(() => {
+    if (staged) return;
+    const hear = (e: Event) => onMove.current((e as CustomEvent<ThreadMove>).detail);
+    window.addEventListener(THREAD_MOVE_EVENT, hear);
+    return () => window.removeEventListener(THREAD_MOVE_EVENT, hear);
+  }, [staged]);
+
   const closeDock = useCallback(
     (result: InlineReplyCloseResult) => {
       useInlineReply.getState().close();
       setDraftRev((n) => n + 1);
       refetch();
+      if (result.archive) void run({ type: "archive" }, [thread.id]);
       if (result.reason === "sent" || result.reason === "closed") requestAnimationFrame(() => showNewest(true));
+      // The editor had focus; leave it on the way to answer again, not on nothing.
+      requestAnimationFrame(() => { if (document.activeElement === document.body) stageRef.current?.querySelector<HTMLElement>("[data-reply]")?.focus({ preventScroll: true }); });
     },
-    [refetch, showNewest],
+    [refetch, showNewest, run, thread.id],
   );
 
   const openingDraft = dockOpen ? request.draftId : undefined;
@@ -694,7 +743,7 @@ export function Reader() {
   return (
     <section ref={sectionRef} className={clsx(styles.reader, full && styles.full)} aria-label="Conversation">
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
-      <ReaderToolbar thread={thread} />
+      <ReaderToolbar thread={thread ?? (error ? undefined : front)} openId={openId} />
       <div ref={scrollRef} className={styles.scroll} data-reader-scroll>
         {openId === null ? (
           <div className={styles.empty}><p className={clsx("t-body", styles.emptyDesc)}>No conversation selected</p></div>

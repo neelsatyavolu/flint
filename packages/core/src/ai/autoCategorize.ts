@@ -3,6 +3,7 @@ import { logger } from "../log";
 import { FlintError, type Address, type Category, type Settings, type ThreadId } from "../types";
 import { formatAddress, neutralizeTags } from "./context";
 import { categorizePrompt } from "./prompts";
+import { smallVerdicts, type SmallPlan } from "./small";
 import { isUncertain } from "./uncertain";
 
 // AI second opinion for new inbox mail the heuristics filed as "people" but that
@@ -42,7 +43,7 @@ export type CategorizerPorts = {
   cacheGet(key: string): string | null;
   cacheSet(key: string, value: string, ttlMs: number): void;
   /** One model call with a system prompt and a user message; resolves to the raw text. */
-  complete(system: string, user: string): Promise<string>;
+  complete(system: string, user: string, small?: SmallPlan): Promise<string>;
   /** Called with the threads whose category changed. */
   onChanged(threadIds: ThreadId[]): void;
 };
@@ -134,7 +135,7 @@ export function createAutoCategorizer(ports: CategorizerPorts, options: Categori
     requests.push(now);
     let verdicts: { id: number; category: Category }[];
     try {
-      verdicts = parseVerdicts(await ports.complete(categorizePrompt(), buildCategorizeRequest(batch)));
+      verdicts = parseVerdicts(await ports.complete(categorizePrompt(), buildCategorizeRequest(batch), smallVerdicts(BATCH_SIZE)));
     } catch (err) {
       if (err instanceof FlintError && (err.code === "ai_not_connected" || err.code === "auth")) {
         pausedUntil = now + NOT_CONNECTED_PAUSE_MS;

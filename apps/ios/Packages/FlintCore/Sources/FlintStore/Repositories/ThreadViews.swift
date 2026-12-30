@@ -21,11 +21,16 @@ enum ThreadViews {
         return SQLFragment(sql: "(\(parts.joined(separator: " OR ")))", params: params)
     }
 
-    /// True for a server Drafts copy that a local draft stands behind (matched by Message-ID, or by UID in the Drafts folder).
+    /// True for a server Drafts copy the Drafts view leaves out: a local draft stands behind it (matched by Message-ID, or by UID
+    /// in the Drafts folder), or its deletion has not reached the server yet.
     static let coveredByLocalDraft = """
-    EXISTS (SELECT 1 FROM drafts xd WHERE xd.account_id = m.account_id AND (
+    (EXISTS (SELECT 1 FROM drafts xd WHERE xd.account_id = m.account_id AND (
       (xd.server_message_id IS NOT NULL AND xd.server_message_id = m.message_id)
       OR (xd.server_uid IS NOT NULL AND xd.server_uid = m.uid AND m.folder_id IN (SELECT xdf.id FROM folders xdf WHERE xdf.role = 'drafts'))))
+     OR EXISTS (SELECT 1 FROM pending_ops xp WHERE xp.kind = 'delete_draft' AND xp.account_id = m.account_id AND (
+      json_extract(xp.arg, '$.messageId') = m.message_id
+      OR (json_extract(xp.arg, '$.uid') = m.uid AND m.folder_id IN (SELECT xpf.id FROM folders xpf WHERE xpf.account_id = m.account_id AND xpf.path = json_extract(xp.arg, '$.path')
+        AND (json_extract(xp.arg, '$.uidValidity') IS NULL OR xpf.uid_validity IS json_extract(xp.arg, '$.uidValidity')))))))
     """
 
     private static var notTrashOrSpam: String { "NOT \(SearchSQL.roleMember("trash")) AND NOT \(SearchSQL.roleMember("spam"))" }

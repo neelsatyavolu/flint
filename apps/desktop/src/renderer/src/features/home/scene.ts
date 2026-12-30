@@ -2,7 +2,7 @@ import { format, getDayOfYear } from "date-fns";
 import { readStored, writeStored } from "../../lib/storage";
 
 export type SceneSlot = "dawn" | "day" | "dusk" | "night";
-export type SceneTone = "light" | "dark";
+export type SceneInk = "white" | "black";
 
 export type Scene = {
   id: string;
@@ -13,17 +13,14 @@ export type Scene = {
   url: string;
   /** CSS object-position: the part of the photo to keep when the pane crops it. */
   focal: string;
-  /**
-   * Scrim alpha this photo needs so --on-scene text in the band stays readable (measured on its top band).
-   * The theme's --scene-scrim is the floor; the stronger of the two applies.
-   */
+  /** Text color for the words over the top of the photo, and for the line at its foot. */
+  ink: SceneInk;
+  footInk: SceneInk;
+  /** How strong a wash of the opposite tone the top needs so those words stay readable (measured on the photo). */
   scrim: number;
-  /** Overall brightness. Paper prefers light scenes when the slot has one. */
-  tone: SceneTone;
   credit: string;
   place: string;
   sourceUrl: string;
-  license: "Public domain" | "CC0 1.0";
 };
 
 /** Local hour to slot: dawn 5-9, day 9-17, dusk 17-20, night 20-5. */
@@ -45,13 +42,11 @@ export function sceneDay(now: number): Date {
 
 /**
  * The photo for this moment: the slot's scenes rotate by day of year, shifted by `offset` ("Next photo").
- * With `prefer`, scenes of that tone win when the slot has any. Null when no scene fits.
+ * Null when no scene fits.
  */
-export function pickScene(now: number, scenes: readonly Scene[], offset = 0, prefer?: SceneTone): Scene | null {
+export function pickScene(now: number, scenes: readonly Scene[], offset = 0): Scene | null {
   const slot = slotFor(new Date(now).getHours());
-  const inSlot = scenes.filter((s) => s.slot === slot);
-  const preferred = prefer ? inSlot.filter((s) => s.tone === prefer) : [];
-  const pool = preferred.length ? preferred : inSlot;
+  const pool = scenes.filter((s) => s.slot === slot);
   if (!pool.length) return null;
   const n = pool.length;
   const i = (((getDayOfYear(sceneDay(now)) + offset) % n) + n) % n;
@@ -65,9 +60,10 @@ export type SceneMode = "photo" | "plain";
 export const SCENE_MODE_KEY = "flint.homeScene";
 export const SCENE_OFFSET_KEY = "flint.homeSceneOffset";
 
-/** Plain unless a photo was chosen on this device. */
-export function readSceneMode(): SceneMode {
-  return readStored(SCENE_MODE_KEY) === "photo" ? "photo" : "plain";
+/** What was chosen on this device. Null: the usual, which is plain, with a photo when nothing needs attention. */
+export function readSceneMode(): SceneMode | null {
+  const stored = readStored(SCENE_MODE_KEY);
+  return stored === "photo" || stored === "plain" ? stored : null;
 }
 
 export function writeSceneMode(mode: SceneMode): void {

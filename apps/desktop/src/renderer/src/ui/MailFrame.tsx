@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { MAIL_FRAME_SANDBOX, buildSrcdoc, interceptLinks, observeFrameHeight, uncapCollapsedImages } from "../lib/html";
 import { lendFonts } from "../lib/frameFonts";
+import { translateFrame, type FrameTranslation, type FrameTranslator } from "../lib/frameTranslate";
 import { openExternal } from "../lib/host";
 import { readFrameColors, useResolvedTheme } from "../lib/theme";
 
@@ -18,6 +19,8 @@ type Props = {
   padding?: number;
   /** The html came from cleanMail. */
   clean?: boolean;
+  /** Shows the mail translated, in place. */
+  translation?: FrameTranslation | null;
   title?: string;
   className?: string;
   onLink?: (url: string) => void;
@@ -43,7 +46,7 @@ function rememberHeight(key: string, px: number): void {
 const LIGHT = { bg: "#ffffff", fg: "#0a0a0c", link: "#2f6fe0" };
 
 /** Sandboxed mail iframe that sizes itself to its content. See lib/html.ts for why same-origin is needed. */
-export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colors, sheet, padding, clean = false, title = "Message", className, onLink, onReady }: Props) {
+export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colors, sheet, padding, clean = false, translation = null, title = "Message", className, onLink, onReady }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
   const theme = useResolvedTheme();
   const themed = sheet === "theme" && !colors;
@@ -56,6 +59,8 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
 
   const key = useMemo(() => docKey(srcDoc), [srcDoc]);
   const [height, setHeight] = useState(() => heights.get(key) ?? INITIAL_HEIGHT);
+  /** A frame seen for the first time fades in once it is laid out, instead of growing in view. */
+  const [visible, setVisible] = useState(() => heights.has(key));
   const readyRef = useRef(onReady);
   readyRef.current = onReady;
   const onLinkRef = useRef(onLink);
@@ -66,6 +71,7 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
     if (!frame) return;
     const known = heights.get(key);
     if (known !== undefined) {
+      setVisible(true);
       setHeight(known);
       readyRef.current?.();
     }
@@ -75,6 +81,7 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
     const announce = () => {
       if (announced) return;
       announced = true;
+      setVisible(true);
       readyRef.current?.();
     };
     // The empty document a new frame starts with also reports a height; only the loaded mail counts.
@@ -98,6 +105,7 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
       stopImages();
       stopLinks = interceptLinks(frame, (url) => (onLinkRef.current ?? openExternal)(url));
       stopImages = uncapCollapsedImages(frame);
+      setLoadedDoc(frame.contentDocument);
     };
     frame.addEventListener("load", bind);
     return () => {
@@ -109,6 +117,23 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
       stopHeight();
     };
   }, [srcDoc, key, clean]);
+
+  const [loadedDoc, setLoadedDoc] = useState<Document | null>(null);
+  const translator = useRef<FrameTranslator | null>(null);
+  const wants = translation?.want;
+  const language = translation?.language;
+  const shown = translation?.shown ?? true;
+  const attempt = translation?.attempt ?? 0;
+  useEffect(() => {
+    if (!loadedDoc || !wants) return;
+    const started = translateFrame(loadedDoc, wants, shown);
+    translator.current = started;
+    return () => { translator.current = null; started.stop(); };
+    // `shown` only sets the start; the next effect follows it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedDoc, wants, language]);
+  useEffect(() => translator.current?.setShown(shown), [shown]);
+  useEffect(() => { if (attempt > 0) translator.current?.retry(); }, [attempt]);
 
   return (
     <iframe
@@ -122,6 +147,8 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
         display: "block",
         width: "100%",
         height,
+        opacity: visible ? 1 : 0,
+        transition: "opacity var(--dur-fast) var(--ease)",
         border: 0,
         background: frameColors?.bg ?? LIGHT.bg,
         borderRadius: sheet === "light-sheet" ? "var(--r-control)" : undefined,

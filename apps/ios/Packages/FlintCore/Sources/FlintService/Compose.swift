@@ -257,6 +257,7 @@ extension ServiceCore {
         resolved.from = sender.from
         resolved.html = html
         resolved.signatureId = .some(signatureId)
+        if sender.account.id != draft.accountId { try await serverDrafts.move(id, from: draft.accountId, to: sender.account.id) }
         let updated = try await store.updateDraft(id, resolved, now: now())
         await serverDrafts.touch(id)
         return await marked(updated)
@@ -287,11 +288,18 @@ extension ServiceCore {
     func deleteDraft(_ id: Int) async throws {
         guard let draft = try await store.draft(id: id) else { return }
         if try await store.openScheduledSend(draftId: id)?.status == .sending { throw FlintError(.conflict, "This message is being sent right now.") }
-        await serverDrafts.remove(id)
-        try await store.deleteDraft(id)
+        try await serverDrafts.remove(id)
         DraftFiles.removeDirectory(DraftFiles.directory(config.draftsDirectory, draftId: id))
         pump.poke()
         announce(draft)
+    }
+
+    /// Deletes a draft that exists only on the server (started in Gmail on the web or another app) for good.
+    func deleteServerDraft(_ messageId: MessageRowID) async throws {
+        guard let message = try await store.message(id: messageId) else { return }
+        if let linked = try await store.findDraft(accountId: message.accountId, serverMessageId: message.messageId, folderId: message.folderId, uid: message.uid) { return try await deleteDraft(linked.id) }
+        guard message.draft, let folder = try await store.folder(id: message.folderId) else { throw FlintError(.invalid, "That message isn't a draft.") }
+        await draftDeletes.discard(accountId: message.accountId, DraftCopy(messageId: message.messageId, path: folder.path, uid: message.uid))
     }
 
     // MARK: Attachments

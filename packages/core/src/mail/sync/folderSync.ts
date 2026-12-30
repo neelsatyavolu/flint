@@ -93,6 +93,8 @@ export async function ingestUids(d: FolderSyncDeps, folder: Folder, uids: number
 }
 
 async function initialSync(d: FolderSyncDeps, folder: Folder, mb: MailboxObject): Promise<void> {
+  // Known from the first batch on, so actions taken while history loads can tell whether their UIDs still hold.
+  d.store.setFolderSyncState(folder.id, { uidValidity: Number(mb.uidValidity) });
   const days = d.initialDays();
   const found = await search(d.client, days > 0 ? { since: new Date(d.now() - days * DAY) } : { all: true });
   const local = new Set(d.store.listLocalUids(folder.id));
@@ -120,7 +122,8 @@ async function syncFlags(d: FolderSyncDeps, folder: Folder, mb: MailboxObject, h
     rows = await d.client.fetchAll("1:*", query, { uid: true, changedSince: BigInt(highestModseq) });
   } else {
     const allLocal = d.store.listLocalUids(folder.id, syncedMinUid ?? 0);
-    const local = allLocal.length > RECENT_FLAG_WINDOW && d.fullFlagSync === false
+    // Without a stored MODSEQ on a server that has them, everything is read once: a dropped action may be about any message.
+    const local = allLocal.length > RECENT_FLAG_WINDOW && d.fullFlagSync === false && (mb.highestModseq === undefined || mb.noModseq)
       ? [...allLocal].sort((a, b) => a - b).slice(-RECENT_FLAG_WINDOW)
       : allLocal;
     for (const part of chunks(local, CHUNK)) {

@@ -289,6 +289,8 @@ public struct MessageLocation: Hashable, Sendable {
     public var folderPath: String
     public var folderRole: MailboxRole?
     public var uid: Int
+    /// The folder's UIDVALIDITY when `uid` was read. Nil when it is not known yet.
+    public var uidValidity: Int?
     public var gmMsgid: String?
     public var messageId: String?
     public var seen: Bool
@@ -299,7 +301,7 @@ public struct MessageLocation: Hashable, Sendable {
 
     public init(
         messageRowId: MessageRowID, threadId: ThreadID, accountId: AccountID, provider: MailProvider, folderId: FolderID,
-        folderPath: String, folderRole: MailboxRole? = nil, uid: Int, gmMsgid: String? = nil, messageId: String? = nil,
+        folderPath: String, folderRole: MailboxRole? = nil, uid: Int, uidValidity: Int? = nil, gmMsgid: String? = nil, messageId: String? = nil,
         seen: Bool = false, flagged: Bool = false, answered: Bool = false, memberFolderIds: [FolderID] = []
     ) {
         self.messageRowId = messageRowId
@@ -310,6 +312,7 @@ public struct MessageLocation: Hashable, Sendable {
         self.folderPath = folderPath
         self.folderRole = folderRole
         self.uid = uid
+        self.uidValidity = uidValidity
         self.gmMsgid = gmMsgid
         self.messageId = messageId
         self.seen = seen

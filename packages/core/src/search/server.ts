@@ -39,7 +39,7 @@ export function buildGmailRaw(p: ParsedSearch): string | null {
     if (!text) continue;
     parts.push(`${t.negated ? "-" : ""}${t.phrase ? `"${text}"` : text}`);
   }
-  for (const [key, list] of [["from", p.from], ["to", p.to], ["cc", p.cc], ["subject", p.subject]] as const) {
+  for (const [key, list] of [["from", p.from], ["to", p.to], ["cc", p.cc], ["subject", p.subject], ["filename", p.filename]] as const) {
     for (const f of list) {
       const part = gmailFilter(key, f);
       if (part) parts.push(part);
@@ -52,6 +52,9 @@ export function buildGmailRaw(p: ParsedSearch): string | null {
   if (p.hasAttachment !== null) parts.push(p.hasAttachment ? "has:attachment" : "-has:attachment");
   if (p.unread !== null) parts.push(p.unread ? "is:unread" : "is:read");
   if (p.pinned === true) parts.push("is:starred");
+  if (p.muted !== null) parts.push(p.muted ? "is:muted" : "-is:muted");
+  if (p.larger !== null) parts.push(`larger:${p.larger}`);
+  if (p.smaller !== null) parts.push(`smaller:${p.smaller}`);
   if (p.after !== null) parts.push(`after:${gmailDay(p.after)}`);
   if (p.before !== null) parts.push(`before:${gmailDay(p.before)}`);
   return parts.length ? parts.join(" ") : null;
@@ -78,6 +81,8 @@ export function buildImapCriteria(p: ParsedSearch): SearchObject | null {
   if (text) out.text = text;
   if (p.unread !== null) out.seen = !p.unread;
   if (p.pinned === true) out.flagged = true;
+  if (p.larger !== null) out.larger = p.larger;
+  if (p.smaller !== null) out.smaller = p.smaller;
   if (p.after !== null) out.since = new Date(p.after);
   if (p.before !== null) out.before = new Date(p.before);
   return Object.keys(out).length ? out : null;

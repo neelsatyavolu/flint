@@ -23,7 +23,7 @@ export function Reveal({ open, className, children }: { open: boolean; className
     const from = height.current || (open ? 0 : full);
     const to = open ? full : 0;
     const run = el.animate(
-      [{ height: `${from}px`, opacity: open ? 0 : 1, overflow: "clip" }, { height: `${to}px`, opacity: open ? 1 : 0, overflow: "clip" }],
+      [{ height: `${from}px`, opacity: full ? Math.min(1, from / full) : 0, overflow: "clip" }, { height: `${to}px`, opacity: open ? 1 : 0, overflow: "clip" }],
       open ? { duration: 360, easing: SPRING } : { duration: 200, easing: EASE_OUT, fill: "forwards" },
     );
     run.onfinish = () => {

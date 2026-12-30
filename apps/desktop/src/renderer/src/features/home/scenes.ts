@@ -10,22 +10,22 @@ function urlOf(file: string): string {
 type Entry = Omit<Scene, "url" | "id">;
 
 /**
- * The Home photos, three per time-of-day slot. Credits and licenses mirror assets/scenes/LICENSES.md.
- * `scrim` is the alpha each photo needs behind the band text (from its measured top-band luminance).
+ * The Home photos, three per time-of-day slot. Credits mirror assets/scenes/LICENSES.md.
+ * `ink` is the text color the top of the photo carries best, and `scrim` how much of a wash it still needs there.
  */
 const ENTRIES: Entry[] = [
-  { slot: "dawn", file: "dawn-oxbow-bend.avif", focal: "50% 40%", scrim: 0.5, tone: "dark", credit: "NPS / Bonney", place: "Oxbow Bend, Grand Teton", sourceUrl: "https://commons.wikimedia.org/wiki/File:Oxbow_Bend_(48915786766).jpg", license: "Public domain" },
-  { slot: "dawn", file: "dawn-snake-river-overlook.avif", focal: "50% 50%", scrim: 0, tone: "dark", credit: "NPS / Tobiason", place: "Snake River Overlook, Grand Teton", sourceUrl: "https://commons.wikimedia.org/wiki/File:Snake_River_Overlook_(32804892492).jpg", license: "Public domain" },
-  { slot: "dawn", file: "dawn-karl-mundt-refuge.avif", focal: "50% 60%", scrim: 0.36, tone: "dark", credit: "Liz Julian / USFWS", place: "Karl E. Mundt Wildlife Refuge, South Dakota", sourceUrl: "https://commons.wikimedia.org/wiki/File:Sunrise_Karl_E_Mundt_National_Wildlife_Refuge_South_Dakota_(53374522582).jpg", license: "Public domain" },
-  { slot: "day", file: "day-grand-canyon-rain.avif", focal: "50% 45%", scrim: 0.42, tone: "light", credit: "Romain Guy", place: "Grand Canyon, Arizona", sourceUrl: "https://commons.wikimedia.org/wiki/File:Rain_over_Grand_Canyon.jpg", license: "CC0 1.0" },
-  { slot: "day", file: "day-mount-rainier-tipsoo.avif", focal: "50% 35%", scrim: 0.7, tone: "light", credit: "NPS", place: "Tipsoo Lake, Mount Rainier", sourceUrl: "https://commons.wikimedia.org/wiki/File:Mount_Rainier_from_Tipsoo_Lake_(52c1f44b-d612-4e72-8add-f2b0843fe710).JPG", license: "Public domain" },
-  { slot: "day", file: "day-zion-canyon-overlook.avif", focal: "50% 40%", scrim: 0.64, tone: "light", credit: "Julianibarra", place: "Canyon Overlook, Zion", sourceUrl: "https://commons.wikimedia.org/wiki/File:Zion_National_Park_Canyon_Overlook_Trail_View.jpg", license: "CC0 1.0" },
-  { slot: "dusk", file: "dusk-schwabacher-landing.avif", focal: "50% 45%", scrim: 0.7, tone: "light", credit: "NPS / Tobiason", place: "Schwabacher Landing, Grand Teton", sourceUrl: "https://commons.wikimedia.org/wiki/File:Swabacher_Landing_Sunset_(29704127485).jpg", license: "Public domain" },
-  { slot: "dusk", file: "dusk-grand-canyon-south-rim.avif", focal: "50% 50%", scrim: 0.69, tone: "light", credit: "Mgimelfarb", place: "South Rim, Grand Canyon", sourceUrl: "https://commons.wikimedia.org/wiki/File:Grand_Canyon_South_Rim_at_Sunset.jpg", license: "CC0 1.0" },
-  { slot: "dusk", file: "dusk-seedskadee-refuge.avif", focal: "50% 50%", scrim: 0.7, tone: "dark", credit: "Tom Koerner / USFWS", place: "Seedskadee Wildlife Refuge, Wyoming", sourceUrl: "https://commons.wikimedia.org/wiki/File:Foggy_Sunrise_over_Seedskadee_National_Wildlife_Refuge_(21355263813).jpg", license: "Public domain" },
-  { slot: "night", file: "night-big-prairie.avif", focal: "50% 40%", scrim: 0, tone: "dark", credit: "NPS / Glacier National Park", place: "Big Prairie, Glacier", sourceUrl: "https://commons.wikimedia.org/wiki/File:Milky_Way_over_Big_Prairie_(16611194397).jpg", license: "Public domain" },
-  { slot: "night", file: "night-cholla-garden.avif", focal: "50% 55%", scrim: 0.4, tone: "dark", credit: "NPS / Anna Cirimele", place: "Cholla Cactus Garden, Joshua Tree", sourceUrl: "https://commons.wikimedia.org/wiki/File:Teddy_Bear_Cholla_and_the_Milky_Way_(53434081763).jpg", license: "Public domain" },
-  { slot: "night", file: "night-turret-arch.avif", focal: "50% 40%", scrim: 0, tone: "dark", credit: "NPS / Neal Herbert", place: "Turret Arch, Arches", sourceUrl: "https://commons.wikimedia.org/wiki/File:Night_Sky_at_Turret_Arch_(9631070926).jpg", license: "Public domain" },
+  { slot: "dawn", file: "dawn-golden-summit.avif", focal: "50% 40%", scrim: 0.06, ink: "black", footInk: "white", credit: "THLT LCX", place: "A summit at sunrise", sourceUrl: "https://unsplash.com/photos/snow-capped-mountain-peaks-glow-at-sunrise-bA3sCn4b0Kg" },
+  { slot: "dawn", file: "dawn-valley-fog.avif", focal: "50% 60%", scrim: 0.26, ink: "black", footInk: "white", credit: "Adrian Mag", place: "Hills above the fog", sourceUrl: "https://unsplash.com/photos/a-view-of-a-mountain-range-covered-in-clouds-S7gC_Yea-sU" },
+  { slot: "dawn", file: "dawn-above-the-clouds.avif", focal: "60% 40%", scrim: 0.06, ink: "black", footInk: "white", credit: "Fabian Bächli", place: "Peaks above the clouds", sourceUrl: "https://unsplash.com/photos/misty-mountain-peaks-at-dawn-with-soft-clouds-jQAe44MEIXU" },
+  { slot: "day", file: "day-sailboat.avif", focal: "33% 60%", scrim: 0.16, ink: "white", footInk: "white", credit: "Clay Banks", place: "A sailboat at sea", sourceUrl: "https://unsplash.com/photos/a-sailboat-in-the-middle-of-the-ocean-B-7sTUA2RFY" },
+  { slot: "day", file: "day-lone-tree.avif", focal: "50% 60%", scrim: 0, ink: "black", footInk: "black", credit: "Sung Jin Cho", place: "A tree in the snow", sourceUrl: "https://unsplash.com/photos/a-lone-tree-stands-alone-in-a-snowy-field-HxCLaUP2Itk" },
+  { slot: "day", file: "day-rippled-sand.avif", focal: "50% 60%", scrim: 0.06, ink: "black", footInk: "white", credit: "Carlos", place: "Sand dunes", sourceUrl: "https://unsplash.com/photos/sand-dunes-stretch-out-under-a-clear-blue-sky-Rv1LJjUFvE0" },
+  { slot: "dusk", file: "dusk-violet-sea.avif", focal: "50% 60%", scrim: 0.2, ink: "black", footInk: "white", credit: "Sebastiano Piazzi", place: "A violet sea", sourceUrl: "https://unsplash.com/photos/a-body-of-water-with-a-cloudy-sky-above-it-UjLCHOsMwSY" },
+  { slot: "dusk", file: "dusk-layered-peaks.avif", focal: "50% 60%", scrim: 0.12, ink: "black", footInk: "white", credit: "Ahmet Yüksek", place: "Mountains at sunset", sourceUrl: "https://unsplash.com/photos/layered-mountain-peaks-at-sunset-with-orange-sky-zSiqe6j9Aao" },
+  { slot: "dusk", file: "dusk-still-islands.avif", focal: "50% 60%", scrim: 0.46, ink: "white", footInk: "white", credit: "Kristaps Ungurs", place: "Islands at sunset", sourceUrl: "https://unsplash.com/photos/silhouette-of-islands-on-calm-ocean-at-sunset-x8Oro9-tG64" },
+  { slot: "night", file: "night-lake-stars.avif", focal: "50% 60%", scrim: 0.04, ink: "white", footInk: "white", credit: "Nadine Marfurt", place: "A lake under the stars", sourceUrl: "https://unsplash.com/photos/starry-night-sky-reflected-in-a-calm-lake-rBHDjvgld5c" },
+  { slot: "night", file: "night-blue-summit.avif", focal: "50% 60%", scrim: 0.04, ink: "white", footInk: "white", credit: "Ahmet Yüksek", place: "A summit at night", sourceUrl: "https://unsplash.com/photos/snowy-mountains-under-a-starry-night-sky-1E3gWJFOXms" },
+  { slot: "night", file: "night-milky-way.avif", focal: "50% 50%", scrim: 0.08, ink: "white", footInk: "white", credit: "Venti Views", place: "The Milky Way", sourceUrl: "https://unsplash.com/photos/milky-way-shines-over-mountain-peaks-qNXhVgRfU0E" },
 ];
 
 export const SCENES: readonly Scene[] = ENTRIES.map((e) => ({ ...e, id: e.file.replace(/\.avif$/, ""), url: urlOf(e.file) }));

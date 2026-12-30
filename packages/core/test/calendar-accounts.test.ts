@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GOOGLE_CALENDAR_SCOPE } from "../src/mail/google-oauth";
+import { GOOGLE_CALENDAR_LIST_SCOPE, GOOGLE_CALENDAR_SCOPE } from "../src/mail/google-oauth";
 import { FLINT_METHODS, METHOD_TIERS } from "../src/api";
 import { calendarCovers, calendarsFor, type CalendarAccount } from "../src/types";
 import { addICloud, googleTokens, NOW, rig } from "./calendar-rig";
@@ -38,7 +38,7 @@ describe("addGoogleCalendarAccount", () => {
     const r = withGoogle();
     const added = await r.api.addGoogleCalendarAccount({ loginHint: "Neel@Xanom.co" });
     const scopes = String(r.calls[0]!.scopes);
-    expect(scopes).toBe(`openid email profile ${GOOGLE_CALENDAR_SCOPE}`);
+    expect(scopes).toBe(`openid email profile ${GOOGLE_CALENDAR_SCOPE} ${GOOGLE_CALENDAR_LIST_SCOPE}`);
     expect(scopes).not.toContain("mail.google.com");
     expect(r.calls[0]).toMatchObject({ loginHint: "neel@xanom.co", clientId: "cid" });
     expect(r.calls[0]!.incremental).toBeUndefined();

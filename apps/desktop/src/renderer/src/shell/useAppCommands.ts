@@ -2,27 +2,25 @@ import { useMemo } from "react";
 import { compose, deleteDraftRow, openDraftRow, openMovePicker, openSnooze, replyTo } from "../features/mail/mailCommands";
 import type { Category } from "@flint/core";
 import type { ReplyMode } from "../state/compose";
-import { stepKey, threadIdOf } from "../state/grouping";
+import { rangeIds, stepKey, threadIdOf } from "../state/grouping";
+import { askDeleteForever } from "../state/deleteForever";
 import { listStore } from "../state/listStore";
 import type { ThreadAction } from "../state/actions";
-import { navStore, targetIds, type NavState } from "../state/nav";
+import { canArchiveIn, navStore, targetIds, type NavState } from "../state/nav";
 import { useThreadActions } from "../state/useActions";
 import { useAppCore } from "../state/AppContext";
 import { useToast } from "../ui/Toast";
 
-const PURE_MAIL_VIEWS = new Set(["home", "receipts", "agent_activity", "scheduled"]);
-
-/** Views where archiving changes nothing the user can see, so E does nothing rather than toast "Archived". */
-const NO_ARCHIVE_VIEWS = new Set(["archive", "trash", "spam", "folder"]);
+const PURE_MAIL_VIEWS = new Set(["home", "calendar", "receipts", "agent_activity", "scheduled"]);
 
 /**
  * What E, # and ! do in the view on screen. Search spans every folder, so it keeps the plain actions.
- * Returns null when the key does nothing here: E where mail is already out of the Inbox, # in Trash until Delete forever exists.
+ * Returns null when the key does nothing here: E where mail is already out of the Inbox, # in Trash (there it asks to delete forever).
  */
 export function triageAction(kind: "archive" | "trash" | "spam", nav: Pick<NavState, "view" | "searchOpen" | "search">): ThreadAction | null {
   const view = nav.searchOpen && nav.search.trim() ? "search" : nav.view;
   switch (kind) {
-    case "archive": return NO_ARCHIVE_VIEWS.has(view) ? null : { type: "archive" };
+    case "archive": return canArchiveIn(nav) ? { type: "archive" } : null;
     case "trash": return view === "trash" ? null : { type: "trash" };
     case "spam": return { type: "spam", spam: view !== "spam" };
   }
@@ -62,11 +60,12 @@ export function useAppCommands() {
       else if (n.view !== "drafts") n.openThread(id);
     };
 
-    const step = (delta: 1 | -1) => {
+    const step = (delta: 1 | -1, extend = false) => {
       const n = navStore.getState();
       const current = n.cursorKey ?? (n.openId !== null ? `t${n.openId}` : null);
       const key = stepKey(listStore.getState().entries, current, delta, true);
       if (!key) return;
+      if (extend) return n.extendTo(key, (from, to) => rangeIds(listStore.getState().entries, from, to));
       const id = threadIdOf(key);
       if (split && id !== null && n.view !== "drafts") n.openThread(id);
       else n.setCursor(key);
@@ -86,12 +85,11 @@ export function useAppCommands() {
       },
       trash: () => {
         const action = triageAction("trash", navStore.getState());
-        if (!action) return;
-        const drafts = navStore.getState().view === "drafts" ? items().flatMap((i) => (i.draft?.draftId != null ? [i.draft.draftId] : [])) : [];
-        for (const draftId of drafts) void deleteDraftRow(draftId, toast.show);
-        if (drafts.length === 0) { void run(action); return; }
-        const rest = items().filter((i) => i.draft?.draftId == null).map((i) => i.id);
-        if (rest.length) void run(action, rest);
+        if (!action) return askDeleteForever(targets());
+        const drafts = navStore.getState().view === "drafts" ? items().filter((i) => i.draft) : [];
+        for (const row of drafts) deleteDraftRow(row, toast.show);
+        if (drafts.length === 0) void run(action);
+        else navStore.getState().clearSelected();
       },
       /** Marks as spam, or as not spam in the Spam view. */
       spam: () => {

@@ -1,6 +1,6 @@
 # Flint: specification
 
-Flint is a free desktop mail client with Spark's layout and features, AI help that runs on the user's own ChatGPT (Codex) or Grok subscription, read receipts that don't report false opens, and a CLI so local agents can read and act on mail. Everything is free: no paid tier, no Flint account, no AI bill.
+Flint is a free desktop mail client with Spark's layout and features, AI help that runs on the Mac itself or on the user's own ChatGPT (Codex) or Grok subscription, read receipts that don't report false opens, and a CLI so local agents can read and act on mail. Everything is free: no paid tier, no Flint account, no AI bill.
 
 Reference screenshots of Spark (the layout to follow) are described in `DESIGN.md` §4–5. Visual rules live in `DESIGN.md`; this file covers behavior and architecture.
 
@@ -13,7 +13,7 @@ Reference screenshots of Spark (the layout to follow) are described in `DESIGN.m
 - `flint` CLI + local agent API: list, read, search, draft, send (with approval), act on mail, receipts, AI tasks, event stream. Every agent call is logged in Agent Activity.
 - Fast: local SQLite cache, optimistic actions, virtualized lists, first paint from cache before any network.
 
-Non-goals for v1: Exchange/EWS, Microsoft OAuth, calendar, team features (shared inbox, delegation, comments), meeting transcription, mobile apps, link-click tracking, end-to-end encryption.
+Non-goals for v1: Exchange/EWS, Microsoft OAuth, team features (shared inbox, delegation, comments), meeting transcription, mobile apps, link-click tracking, end-to-end encryption.
 
 Anti-goals: a receipt that says "opened" when nobody opened it; storing raw IP addresses on the receipts service; any network call from the renderer that can leak that the user opened a message they sent; agents sending mail without the user's say-so when settings say "ask".
 
@@ -174,7 +174,8 @@ Porchlight (porchlight.xanom.co) is the owner's delivery tracker. The returned `
 - **AI categorization.** Off by default (`settings.ai.autoCategorize`). The service starts the categorizer with the AI engine and pokes it on `new_mail` and `mail_changed`. It looks at recent inbox mail the heuristics filed as people but that looks bulk, sends batches of up to 20 short excerpts (at most 12 requests an hour, 30s apart, verdicts remembered per message and per sender), and rewrites the category. It pauses for 30 minutes when no provider is connected and emits `mail_changed` for changed threads. In a Notifications or Newsletters bundle the list header offers a one-click AI summary (bullets linking to threads) when AI is connected and on.
 - **Catch me up (Home).** The `digest` task: up to 12 unread people threads, prose with `[n]` markers and a `citations` chunk, cached in `kv_cache` by thread signature for 30 minutes. The renderer keeps one result in a module store (`features/home/catchUpStore.ts`, persisted in localStorage `flint.catchUp.v1`), so a run keeps streaming when Home unmounts and manual and automatic runs share the result. With a provider connected and +AI on, it runs automatically when the last result is 3 hours old, checked at app start, on window focus or wake, and on a timer that waits at most an hour. Before an automatic run it lists the focused inbox's newest unread people thread and skips the run (no provider call) when nothing arrived after the last result. A failed automatic run is retried once after 15 minutes, then waits for the next slot; it never shows a toast. "Refresh automatically every 3 hours" is on by default and stored per device (`flint.catchUp.auto`). Without +AI the card shows a local line instead: who wrote and how many unread notifications and newsletters arrived since the last Home visit (`flint.homeSeenAt`), from one focused `listThreads` call, plus a prompt to connect.
 - **Needs reply** is a local heuristic (`needsReply` task, no model call). `aiRun`/`aiRunToText` run it even when +AI is off or no provider is connected, so the Home list shows for everyone.
-- AI is off until the user connects a provider; every AI UI shows "Connect ChatGPT or Grok in Settings → +AI" when not connected.
+- **On this Mac.** `ai/onDevice.ts` talks to `apps/ai-helper` (Swift, FoundationModels), started on the first request and ended after 60 idle seconds. `ai/small.ts` holds the short prompts and answer shapes for it; every task has one or falls back to its usual prompt with less mail. A task the model lists in a summary is shown only when the request it quotes is really in the newest message. Translation uses the same model piece by piece (`translateHere.ts`).
+- AI is off until the user connects a provider or chooses this Mac; every AI UI shows "Connect ChatGPT or Grok in Settings → +AI" when not connected.
 
 ## 8. Agent API and CLI
 

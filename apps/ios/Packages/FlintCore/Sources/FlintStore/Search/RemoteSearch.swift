@@ -17,6 +17,9 @@ public struct RemoteSearchRequest: Hashable, Sendable {
     public var sinceMs: EpochMs?
     /// Epoch ms at local midnight (exclusive).
     public var beforeMs: EpochMs?
+    /// Sizes in bytes.
+    public var larger: Int?
+    public var smaller: Int?
     /// Lower-case mailbox roles named by `in:`.
     public var roles: [String]
     /// Lower-case user folder names named by `in:`.
@@ -29,7 +32,7 @@ public struct RemoteSearchRequest: Hashable, Sendable {
     /// True when there is nothing to ask the server.
     public var isEmpty: Bool {
         from == nil && to == nil && cc == nil && subject == nil && text == nil && seen == nil && flagged == nil
-            && sinceMs == nil && beforeMs == nil
+            && sinceMs == nil && beforeMs == nil && larger == nil && smaller == nil
     }
 }
 
@@ -40,7 +43,8 @@ public enum RemoteSearch {
         let targets = SearchServer.inTargets(parsed)
         return RemoteSearchRequest(
             from: criteria.from, to: criteria.to, cc: criteria.cc, subject: criteria.subject, text: criteria.text,
-            seen: criteria.seen, flagged: criteria.flagged, sinceMs: criteria.since, beforeMs: criteria.before,
+            seen: criteria.seen, flagged: criteria.flagged, sinceMs: criteria.since, beforeMs: criteria.before, larger: criteria.larger,
+            smaller: criteria.smaller,
             roles: targets.roles, names: targets.names,
             accounts: parsed.account.filter { !$0.negated }.map { $0.value.lowercased() },
             gmailRaw: SearchServer.gmailRaw(parsed, calendar: calendar))

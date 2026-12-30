@@ -13,16 +13,25 @@ struct SearchOperator: Identifiable, Hashable, Sendable {
         SearchOperator(token: "to:", hint: String(localized: "Recipient", table: "Search")),
         SearchOperator(token: "subject:", hint: String(localized: "Words in the subject", table: "Search")),
         SearchOperator(token: "has:attachment", hint: String(localized: "With attachments", table: "Search")),
+        SearchOperator(token: "filename:", hint: String(localized: "An attachment's name, like invoice or .pdf", table: "Search")),
         SearchOperator(token: "is:unread", hint: String(localized: "Unread only", table: "Search")),
         SearchOperator(token: "is:pinned", hint: String(localized: "Pinned only", table: "Search")),
+        SearchOperator(token: "is:snoozed", hint: String(localized: "Snoozed", table: "Search")),
+        SearchOperator(token: "is:muted", hint: String(localized: "Muted", table: "Search")),
         SearchOperator(token: "in:", hint: String(localized: "Inbox, sent, drafts, archive, trash", table: "Search")),
+        SearchOperator(token: "newer_than:", hint: String(localized: "In the last 7d, 2w, 3m or 1y", table: "Search")),
+        SearchOperator(token: "older_than:", hint: String(localized: "Older than 7d, 2w, 3m or 1y", table: "Search")),
+        SearchOperator(token: "larger:", hint: String(localized: "Bigger than a size, like 5m", table: "Search")),
         SearchOperator(token: "before:", hint: String(localized: "Before a date, YYYY-MM-DD", table: "Search")),
         SearchOperator(token: "after:", hint: String(localized: "After a date, YYYY-MM-DD", table: "Search")),
         SearchOperator(token: "account:", hint: String(localized: "One account", table: "Search")),
     ]
 
-    /// The operators shown as chips under the field.
-    static let chips: [SearchOperator] = all.filter { $0.token != "account:" }
+    /// The operators shown as chips under the field. The two used most come first, so they are on screen without scrolling.
+    static let chips: [SearchOperator] = {
+        let first = ["is:unread", "has:attachment"]
+        return all.filter { first.contains($0.token) }.reversed() + all.filter { !first.contains($0.token) && $0.token != "account:" }
+    }()
 }
 
 /// Pure text handling for the search field: which word is being typed, which operators are already in the query, and how a

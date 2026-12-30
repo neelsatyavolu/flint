@@ -7,6 +7,7 @@ import type {
 import { streamFakeAi, fakeAiText } from "./ai";
 import { approveSend, cancelSend, createDraft, deleteDraft, getDraft, sendDraft, updateDraft, type Ctx } from "./compose";
 import { mockAddCalDav, mockAddGoogleCalendar, mockListCalendars, mockRemoveCalendar, mockUpdateCalendar, refreshInviteRoutes } from "./calendars";
+import { mockCalendarApi } from "./calendarEvents";
 import { mockConflicts, mockListInvites, mockRsvp } from "./invites";
 import { ALL_CONTACTS } from "./people";
 import { mockAvatarApi } from "./avatars";
@@ -90,7 +91,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     for (const x of state.sync) if (!accountId || x.accountId === accountId) emit({ type: "sync", status: x });
   };
   const requireAi = () => {
-    if (!state.ai.connected || !state.settings.ai.enabled) throw new FlintError("ai_not_connected", "Connect ChatGPT or Grok in Settings → +AI.");
+    if (!state.ai.connected || !state.settings.ai.enabled) throw new FlintError("ai_not_connected", "Set up +AI in Settings → +AI.");
   };
 
   const api: FlintApi = {
@@ -250,6 +251,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       return next;
     },
     async listInvites(opts) { await delay(); return mockListInvites(state, opts, now()); },
+    ...mockCalendarApi({ now, emit, latency }),
     async listCalendarAccounts() { await delay(); return mockListCalendars(state); },
     async addGoogleCalendarAccount(input) {
       await sleep(Math.max(latency, 700));
@@ -325,6 +327,17 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       undo.delete(token);
       fn();
     },
+    async deleteForever(ids) {
+      const gone = state.threads.filter((t) => ids.includes(t.id) && (t.location === "trash" || t.location === "spam"));
+      if (gone.length === 0) throw new FlintError("invalid", "This mail is still on its way to Trash. Try again in a moment.");
+      state.threads = state.threads.filter((t) => !gone.includes(t));
+      for (const accountId of new Set(gone.map((t) => t.accountId))) emit({ type: "mail_changed", accountId, threadIds: gone.map((t) => t.id) });
+      return { deleted: gone.length };
+    },
+    async emptyFolder(role, accountId) {
+      state.threads = state.threads.filter((t) => t.location !== role || (accountId !== undefined && t.accountId !== accountId));
+      for (const a of state.accounts) emit({ type: "mail_changed", accountId: a.id, threadIds: [] });
+    },
     async unsubscribe(messageId) {
       const u = findMessage(messageId).unsubscribe;
       if (!u) throw new FlintError("invalid", "This message has no unsubscribe link.");
@@ -352,6 +365,10 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     async getDraft(id) { return getDraft(ctx, id); },
     async updateDraft(id, patch) { return updateDraft(ctx, id, patch); },
     async deleteDraft(id) { deleteDraft(ctx, id); },
+    async deleteServerDraft(messageId) {
+      const thread = state.threads.find((t) => t.messages.some((m) => m.id === messageId));
+      if (thread) mutate([thread.id], (t) => ({ ...t, location: "trash" }));
+    },
     async listDrafts() { return [...liveDrafts(state)].sort((a, b) => b.updatedAt - a.updatedAt); },
     async openServerDraft(messageId) {
       const thread = state.threads.find((t) => t.messages.some((m) => m.id === messageId));
@@ -434,10 +451,16 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     },
     async aiFinishConnect(provider, pasted) {
       if (!pasted.trim()) throw new FlintError("invalid", "Paste the code from the browser.");
-      state.ai = { ...state.ai, provider, connected: true, enabled: true };
+      state.ai = { ...state.ai, provider, signedIn: provider, connected: true, enabled: true };
       return state.ai;
     },
-    async aiDisconnect() { state.ai = { ...state.ai, provider: null, connected: false, model: null }; return state.ai; },
+    async aiCancelConnect() {},
+    async aiDisconnect() { state.ai = { ...state.ai, provider: null, connected: false, model: null, signedIn: null }; return state.ai; },
+    async aiUseOnDevice(on) {
+      const { signedIn } = state.ai;
+      state.ai = on ? { ...state.ai, provider: "apple", connected: true, model: "apple" } : { ...state.ai, provider: signedIn, connected: signedIn !== null, model: signedIn ? "gpt-5.5" : null };
+      return state.ai;
+    },
     async aiSetModel(model) { state.ai = { ...state.ai, model }; return state.ai; },
     async aiRun(task) {
       requireAi();

@@ -2,6 +2,7 @@
 // files the clean copy in Sent. Port of sendUntracked / sendTracked in packages/core/src/mail/send.ts, plus server drafts.
 
 import FlintModel
+import FlintStore
 import Foundation
 
 /// Hands one message to SMTP. `AccountSession.send` is the production implementation.
@@ -123,14 +124,42 @@ public struct Mailer: Sendable {
         try await runner.run { t in try await SentCopy.appendCreating(t, path: draftsPath, mime: mime, flags: [IMAPFlag.draft, IMAPFlag.seen]) }
     }
 
-    public static func deleteDraft(runner: any TransportRunner, draftsPath: String, uid: Int) async throws {
-        try await runner.run { t in try await t.withMailbox(draftsPath) { try await t.expunge(.uids([uid])) } }
+    /// Removes a draft's server copy for good: every copy with its Message-ID in Drafts, or else the message at its folder and
+    /// UID. `gmailTrash` is set on Gmail only, where expunged mail stays in All Mail unless it goes through Trash.
+    public static func purgeDraft(runner: any TransportRunner, draftsPath: String?, gmailTrash: String?, _ copy: DraftCopy) async throws {
+        if let id = copy.messageId, let draftsPath {
+            let found = try await SentCopy(runner: runner).findUids(path: draftsPath, messageId: id)
+            if !found.isEmpty { return try await purge(runner, path: draftsPath, uids: found, gmailTrash: gmailTrash, messageId: id) }
+        }
+        if let path = copy.path, let uid = copy.uid { try await purge(runner, path: path, uids: [uid], uidValidity: copy.uidValidity, gmailTrash: gmailTrash, messageId: copy.messageId) }
+    }
+
+    private static func purge(_ runner: any TransportRunner, path: String, uids: [Int], uidValidity: Int? = nil, gmailTrash: String?, messageId: String?) async throws {
+        let server = SentCopy(runner: runner)
+        guard let gmailTrash, gmailTrash != path else { return try await server.deleteUids(path: path, uids: uids, uidValidity: uidValidity) }
+        let moved = try await runner.run { t in try await t.withMailbox(path, uidValidity: uidValidity) { try await t.move(.uids(uids), to: gmailTrash) } }
+        var trashed = Array(moved.values)
+        if trashed.isEmpty, let messageId { trashed = try await server.findUids(path: gmailTrash, messageId: messageId) }
+        try await server.deleteUids(path: gmailTrash, uids: trashed)
+    }
+
+    /// Removes the copy an autosave replaced. Another app keeps the Message-ID when it edits a draft, so its newer copy stays.
+    private static func dropReplaced(runner: any TransportRunner, draftsPath: String, gmailTrash: String?, _ copy: DraftCopy) async throws {
+        guard let uid = copy.uid else { return } // can't tell which one was ours
+        if let id = copy.messageId {
+            let found = try await SentCopy(runner: runner).findUids(path: draftsPath, messageId: id)
+            if !found.isEmpty {
+                guard found.contains(uid) else { return }
+                return try await purge(runner, path: draftsPath, uids: [uid], uidValidity: copy.uidValidity, gmailTrash: gmailTrash, messageId: nil)
+            }
+        }
+        try await purgeDraft(runner: runner, draftsPath: draftsPath, gmailTrash: gmailTrash, copy)
     }
 
     /// Appends the new copy first, then removes the previous one, so a failure never leaves the server with no draft.
-    public static func replaceDraft(runner: any TransportRunner, draftsPath: String, previousUid: Int?, mime: Data) async throws -> Int? {
+    public static func replaceDraft(runner: any TransportRunner, draftsPath: String, previous: DraftCopy?, mime: Data, gmailTrash: String? = nil) async throws -> Int? {
         let uid = try await appendDraft(runner: runner, draftsPath: draftsPath, mime: mime)
-        if let previousUid { try? await deleteDraft(runner: runner, draftsPath: draftsPath, uid: previousUid) }
+        if let previous { try? await dropReplaced(runner: runner, draftsPath: draftsPath, gmailTrash: gmailTrash, previous) }
         return uid
     }
 }

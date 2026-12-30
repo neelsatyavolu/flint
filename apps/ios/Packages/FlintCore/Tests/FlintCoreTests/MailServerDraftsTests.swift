@@ -57,6 +57,30 @@ struct MailServerDraftsTests {
         #expect(r.log.changes == [[3]])
     }
 
+    @Test func movingADraftToAnotherAccountTakesTheOldCopyAwayAndForgetsIt() async throws {
+        let r = try await DraftsRig.make()
+        await r.addDraft()
+        await r.drafts.flush(1)
+        try await r.drafts.move(1, from: "a1", to: "a2")
+        let meta = try await r.store.draftMeta(1)
+        // A UID from the old account would name somebody else's draft in the new one.
+        #expect(meta.serverUid == nil && meta.serverMessageId == nil)
+        // An upload to the old account that ends only now must not write its UID back.
+        #expect(try await r.store.setServerCopy(1, accountId: "a1", uid: 9, messageId: "late@x") == false)
+        #expect(await mailEventually { await r.fake.envelopes(in: "Drafts").isEmpty })
+    }
+
+    @Test func autosaveLeavesACopyAnotherAppHasEdited() async throws {
+        let r = try await DraftsRig.make()
+        await r.addDraft()
+        await r.drafts.flush(1)
+        let mine = try await r.store.draftMeta(1)
+        let theirs = await r.fake.deliver(mailTestEnvelope("Plan from the Mac", messageId: "<\(mine.serverMessageId!)>"), to: "Drafts")
+        await r.drafts.flush(1)
+        let left = await r.fake.envelopes(in: "Drafts").map(\.uid)
+        #expect(left.contains(theirs) && !left.contains(mine.serverUid!) && left.count == 2)
+    }
+
     @Test func blankDraftsAreNotUploaded() async throws {
         let r = try await DraftsRig.make()
         await r.store.addDraft(Draft(id: 1, accountId: "a1", from: "me@test.local", html: "<p><br></p>"))
@@ -68,7 +92,7 @@ struct MailServerDraftsTests {
         let r = try await DraftsRig.make()
         await r.addDraft()
         await r.drafts.flush(1)
-        await r.drafts.remove(1)
+        try await r.drafts.remove(1)
         #expect(await r.fake.envelopes(in: "Drafts").isEmpty)
     }
 
@@ -88,7 +112,7 @@ struct MailServerDraftsTests {
         let r = try await DraftsRig.make(delay: .milliseconds(60))
         await r.addDraft()
         await r.drafts.touch(1)
-        await r.drafts.remove(1)
+        try await r.drafts.remove(1)
         try await Task.sleep(for: .milliseconds(150))
         #expect(await r.fake.envelopes(in: "Drafts").isEmpty)
     }

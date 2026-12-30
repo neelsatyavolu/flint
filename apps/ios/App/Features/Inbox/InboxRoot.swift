@@ -26,17 +26,20 @@ private struct InboxScreen: View {
         VStack(spacing: 0) {
             InboxTopBar(viewModel: viewModel, columns: sizeClass == .regular)
             if !viewModel.isSelecting { CodesStrip() }
-            if showsFilter { InboxFilterChip(filter: $viewModel.filter) }
+            if showsFilter { InboxFilterChip(filter: $viewModel.filter).transition(.opacity.combined(with: .move(edge: .top))) }
             if case .failed(let error) = viewModel.phase { ErrorBanner(error: error, identifier: "inbox.error") { attempt += 1 } }
             content
             if viewModel.isSelecting {
                 InboxBatchBar(ops: InboxOp.batch(viewModel.selectedItems, in: model.mailbox), count: viewModel.selection.count) { op in
                     Task { await viewModel.perform(op, on: viewModel.selectedItems) }
                 }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else {
-                InboxBottomBar()
+                InboxBottomBar().transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
+        .flintSpring(value: viewModel.isSelecting)
+        .flintSpring(value: showsFilter)
         .background(FlintColor.plane1)
         .task(id: "\(viewModel.watchKey(for: model.mailbox))|\(attempt)") { await viewModel.watch(model.mailbox) }
         .onChange(of: model.mailbox) { _, _ in resetForMailbox() }
@@ -63,13 +66,13 @@ private struct InboxScreen: View {
     @ViewBuilder private var content: some View {
         switch viewModel.phase {
         case .loading:
-            ScrollView { SkeletonRows(density: viewModel.settings.appearance.density == .compact ? .compact : .comfortable) }
+            DelayedAppear { ScrollView { SkeletonRows(density: viewModel.settings.appearance.density == .compact ? .compact : .comfortable) } }
         case .failed where viewModel.items.isEmpty:
             Spacer()
         default:
             if model.mailbox == .scheduled {
                 InboxScheduledList(sends: viewModel.scheduled)
-            } else if viewModel.items.isEmpty && viewModel.visibleBundles.isEmpty {
+            } else if viewModel.shown.isEmpty && viewModel.visibleBundles.isEmpty {
                 empty
             } else {
                 InboxList(viewModel: viewModel) { kind, bundle in

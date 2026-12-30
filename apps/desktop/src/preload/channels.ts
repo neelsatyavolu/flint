@@ -18,4 +18,14 @@ export const CHANNELS = {
   draftsFlushed: "flint:drafts-flushed",
   /** Main tells the window whether it is full screen, where macOS hides the window buttons. */
   fullScreen: "flint:full-screen",
+  /** The calendar in the menu bar: its panel and alert windows call these; main says when the panel opens. */
+  panelHide: "flint:panel-hide",
+  panelOpen: "flint:panel-open",
+  panelShown: "flint:panel-shown",
+  alertLater: "flint:alert-later",
+  /** App updates: the window reads the status once, then main pushes changes. */
+  updateStatus: "flint:update-status",
+  updateEvent: "flint:update-event",
+  updateCheck: "flint:update-check",
+  updateInstall: "flint:update-install",
 } as const;

@@ -13,6 +13,7 @@ public actor ServerDrafts {
 
     private let store: any ServerDraftsStore
     private let runner: @Sendable (AccountID) -> (any TransportRunner)?
+    private let deletes: DraftDeletes
     private let emit: @Sendable (FlintEvent) -> Void
     private let now: @Sendable () -> Date
     private let delay: Duration
@@ -20,11 +21,12 @@ public actor ServerDrafts {
     private var running: [Int: Task<Void, Never>] = [:]
 
     public init(
-        store: any ServerDraftsStore, runner: @escaping @Sendable (AccountID) -> (any TransportRunner)?, emit: @escaping @Sendable (FlintEvent) -> Void,
+        store: any ServerDraftsStore, runner: @escaping @Sendable (AccountID) -> (any TransportRunner)?, deletes: DraftDeletes? = nil, emit: @escaping @Sendable (FlintEvent) -> Void,
         delay: Duration = ServerDrafts.defaultDelay, now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.store = store
         self.runner = runner
+        self.deletes = deletes ?? DraftDeletes(store: store, runner: runner, emit: emit)
         self.emit = emit
         self.delay = delay
         self.now = now
@@ -59,13 +61,23 @@ public actor ServerDrafts {
         await start(draftId).value
     }
 
-    /// Waits for a running upload, cancels a pending one and removes the server copy. Call before deleting the local row.
-    public func remove(_ draftId: Int) async {
+    /// Cancels a pending upload and removes the server copy. Deletes the local row too, before anything that can be slow or fail.
+    public func remove(_ draftId: Int) async throws {
         timers.removeValue(forKey: draftId)?.cancel()
-        await running[draftId]?.value
-        guard let draft = try? await store.draft(id: draftId), let meta = try? await store.draftMeta(draftId), let uid = meta.serverUid else { return }
-        guard let folder = try? await store.folder(accountId: draft.accountId, role: .drafts), let runner = runner(draft.accountId) else { return }
-        try? await Mailer.deleteDraft(runner: runner, draftsPath: folder.path, uid: uid)
+        // The copy is read in the same step: an upload that ends later finds the draft gone and removes the one it made.
+        guard let (accountId, meta) = try await store.deleteDraft(draftId) else { return }
+        let folder = try? await store.folder(accountId: accountId, role: .drafts)
+        await deletes.discard(accountId: accountId, DraftCopy(messageId: meta.serverMessageId, path: folder?.path, uid: folder == nil ? nil : meta.serverUid))
+    }
+
+    /// Moves the draft to another account. Its server copy belongs to the old one and goes.
+    public func move(_ draftId: Int, from: AccountID, to: AccountID) async throws {
+        let meta = try await store.moveDraft(draftId, to: to)
+        guard meta.serverUid != nil || meta.serverMessageId != nil, let folder = try await store.folder(accountId: from, role: .drafts) else { return }
+        await dropReplacedCopy(accountId: from, folderId: folder.id, previous: meta, newUid: nil, every: true)
+        let copy = DraftCopy(messageId: meta.serverMessageId, path: folder.path, uid: meta.serverUid)
+        // Not awaited: changing From must not wait for the server.
+        Task { await deletes.discard(accountId: from, copy) }
     }
 
     private func start(_ draftId: Int) -> Task<Void, Never> {
@@ -75,9 +87,10 @@ public actor ServerDrafts {
     }
 
     /// The replaced copy is gone from the server; drop the local mirror of it now so the Drafts view never lists both until the next sync.
-    private func dropReplacedCopy(accountId: AccountID, folderId: FolderID, previous: DraftMeta, newUid: Int?) async {
+    private func dropReplacedCopy(accountId: AccountID, folderId: FolderID, previous: DraftMeta, newUid: Int?, every: Bool = false) async {
         var stale: [StoredMessage] = []
-        if let id = previous.serverMessageId { stale += (try? await store.messages(accountId: accountId, messageId: id)) ?? [] }
+        // An autosave leaves the copies other apps made of the draft (see Mailer.replaceDraft), so they stay here too.
+        if every, let id = previous.serverMessageId { stale += (try? await store.messages(accountId: accountId, messageId: id)) ?? [] }
         if let uid = previous.serverUid, let message = try? await store.message(folderId: folderId, uid: uid) { stale.append(message) }
         stale = stale.filter { $0.draft && !($0.folderId == folderId && $0.uid == newUid) }
         var threads: [ThreadID] = []
@@ -100,15 +113,17 @@ public actor ServerDrafts {
             input.messageId = messageId
             input.keepBcc = true
             let mime = try MimeBuilder.build(input, now: now())
-            let uid = try await Mailer.replaceDraft(runner: runner, draftsPath: folder.path, previousUid: meta.serverUid, mime: mime)
-            if (try? await store.draft(id: draftId)) != nil {
-                var next = meta
-                next.serverUid = uid
-                next.serverMessageId = messageId
-                try await store.setDraftMeta(draftId, next)
+            let trash = account.provider == .gmail ? try await store.folder(accountId: account.id, role: .trash)?.path : nil
+            let previous = meta.serverUid == nil && meta.serverMessageId == nil ? nil : DraftCopy(
+                messageId: meta.serverMessageId, path: folder.path, uid: meta.serverUid, uidValidity: try await store.folderSyncState(folder.id).uidValidity)
+            var uid = try await Mailer.replaceDraft(runner: runner, draftsPath: folder.path, previous: previous, mime: mime, gmailTrash: trash)
+            // Some servers don't say where they put it.
+            if uid == nil { uid = try? await SentCopy(runner: runner).findUids(path: folder.path, messageId: messageId).first }
+            if try await store.setServerCopy(draftId, accountId: account.id, uid: uid, messageId: messageId) {
                 await dropReplacedCopy(accountId: account.id, folderId: folder.id, previous: meta, newUid: uid)
-            } else if let uid {
-                try? await Mailer.deleteDraft(runner: runner, draftsPath: folder.path, uid: uid)
+            } else {
+                // Deleted or moved to another account while it was uploading.
+                await deletes.discard(accountId: account.id, DraftCopy(messageId: messageId, path: folder.path, uid: uid))
             }
         } catch {
             return // the local draft is the source of truth; the next edit retries

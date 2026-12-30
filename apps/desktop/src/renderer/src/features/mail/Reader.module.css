@@ -21,6 +21,9 @@
 .skelLines { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .threadHead { padding: 28px 32px 16px; }
 .subject { overflow-wrap: anywhere; }
+.translatedSubject { animation: comeIntoFocus 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes comeIntoFocus { from { opacity: 0.4; filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) { .translatedSubject { animation: none; } }
 /* Keyboard opens move focus here as a reading start point; it is not a control, so it shows no ring. */
 .subject:focus { outline: none; }
 .summarySlot > section, .summarySlot > div { margin-inline: 32px; }
@@ -42,6 +45,7 @@
 .drafts { display: flex; flex-direction: column; gap: 12px; padding: 12px 32px 0; }
 /* The inline reply is the last thing in the thread. Opening it scrolls it to the bottom of the reader. */
 .dock { padding: 12px 32px 24px; max-height: 72vh; overflow-y: auto; outline: none; }
+.foot:empty { display: none; }
 .foot { display: flex; flex-direction: column; gap: 12px; min-height: 40px; padding: 16px 32px 0; }
 /* The way to answer, always the last thing in the thread. */
 .replyBar { display: flex; align-items: center; gap: 4px; margin: 16px 32px 0; padding-right: 8px; border: 1px solid var(--line-strong); border-radius: var(--r-card); transition: border-color var(--dur-fast) var(--ease); }

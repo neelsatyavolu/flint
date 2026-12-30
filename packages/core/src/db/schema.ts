@@ -471,4 +471,68 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX project_groups_project ON project_groups (project_id);
   `,
+  /* 18: the action queue only ever means the messages it was recorded for. Queue, message and draft ids are never reused, and a message
+        that leaves the store leaves the queue with it, so a later message with the same row id is not acted on. */ `
+  ALTER TABLE pending_ops RENAME TO pending_ops_old;
+  CREATE TABLE pending_ops (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                  -- a PendingKind, or 'delete_draft'
+    arg TEXT,                            -- JSON: boolean for seen/flagged, folder id for move_folder, DraftCopy for delete_draft
+    message_ids TEXT NOT NULL,           -- JSON number[] of messages.id
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
+  );
+  INSERT INTO pending_ops SELECT id, account_id, kind, arg, message_ids, created_at, attempts, last_error FROM pending_ops_old;
+  DROP TABLE pending_ops_old;
+  CREATE TRIGGER pending_ops_forget_message AFTER DELETE ON messages
+  WHEN EXISTS (SELECT 1 FROM pending_ops) BEGIN
+    UPDATE pending_ops SET message_ids = (SELECT json_group_array(value) FROM json_each(message_ids) WHERE value <> OLD.id)
+    WHERE EXISTS (SELECT 1 FROM json_each(message_ids) WHERE value = OLD.id);
+  END;
+  CREATE TABLE draft_ids (id INTEGER PRIMARY KEY AUTOINCREMENT);
+  INSERT INTO draft_ids (id) SELECT MAX(id) FROM drafts HAVING MAX(id) IS NOT NULL;
+  DELETE FROM draft_ids;
+  CREATE TABLE last_message_id (id INTEGER NOT NULL);   -- one row: the highest id a deleted message had
+  INSERT INTO last_message_id (id) VALUES (0);
+  CREATE TRIGGER last_message_id_keep AFTER DELETE ON messages
+  WHEN OLD.id > (SELECT id FROM last_message_id) BEGIN
+    UPDATE last_message_id SET id = OLD.id;
+  END;
+  `,
+  /* 19: the calendar. Occurrences are stored expanded, as the provider's own ids name them, and replaced range by range on each
+        read, so everything here can be fetched again. `hidden` and `color` are the user's choices. */ `
+  CREATE TABLE calendars (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    key TEXT NOT NULL,                   -- the provider's own id for it
+    info_json TEXT NOT NULL,             -- CalendarInfo as the provider describes it
+    hidden INTEGER NOT NULL DEFAULT 0,
+    color TEXT,
+    version TEXT,                        -- changes when anything in the calendar does; null when the server has none
+    synced_from INTEGER, synced_to INTEGER, synced_at INTEGER,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE calendar_events (
+    id TEXT PRIMARY KEY,
+    calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+    uid TEXT NOT NULL,
+    start_at INTEGER NOT NULL,
+    end_at INTEGER NOT NULL,
+    event_json TEXT NOT NULL,
+    ref_json TEXT NOT NULL,              -- how to find it again at the provider
+    words TEXT NOT NULL                  -- lower-case title, place, notes and people, for search
+  );
+  CREATE INDEX calendar_events_time ON calendar_events (start_at, end_at);
+  CREATE INDEX calendar_events_calendar ON calendar_events (calendar_id, start_at);
+  CREATE TABLE calendar_reminders (
+    id TEXT PRIMARY KEY,
+    calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    due_at INTEGER,
+    done INTEGER NOT NULL,
+    reminder_json TEXT NOT NULL
+  );
+  `,
 ];

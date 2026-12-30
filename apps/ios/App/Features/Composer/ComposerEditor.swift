@@ -5,6 +5,7 @@ import SwiftUI
 struct ComposerEditor: View {
     @Bindable var viewModel: ComposerViewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -43,7 +44,12 @@ struct ComposerEditor: View {
             .padding(.horizontal, FlintMetrics.Size.gutter - 5)
             .padding(.top, FlintMetrics.Space.s2)
             .frame(minHeight: sizeClass == .regular ? 280 : 200)
-            .onChange(of: viewModel.body) { _, _ in viewModel.bodyChanged() }
+            .onChange(of: viewModel.body) { _, _ in viewModel.bodyEdited() }
+            .focused($focused)
+            .onAppear {
+                // A reply knows who it goes to: start in the text, above the quote.
+                if viewModel.mode == .reply || viewModel.mode == .replyAll, !viewModel.isBodyLocked { focused = true }
+            }
             .accessibilityLabel(String(localized: "Message", table: "Composer"))
             .accessibilityIdentifier("composer.body")
     }

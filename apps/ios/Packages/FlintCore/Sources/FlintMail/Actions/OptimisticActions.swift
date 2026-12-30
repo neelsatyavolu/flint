@@ -1,6 +1,6 @@
-// The optimistic action pipeline: local store change, "mail changed", server operation. When the server refuses, the
-// affected threads are restored and a toast explains. Server operations are written to `pending_ops` while they run, so
-// one that was interrupted (the app was killed mid-action) is replayed on the next launch.
+// The optimistic action pipeline: local store change, "mail changed", server operation. When the server can't be reached (the
+// phone was offline, or the connection died in the background) the change stays and the operation waits in `pending_ops` for
+// the next sync. When the server refuses, the affected threads are restored and a toast explains.
 // Port of packages/core/src/service/optimistic.ts and pendingOps.ts.
 
 import FlintModel
@@ -29,10 +29,10 @@ public struct OptimisticSpec: Sendable {
 }
 
 public enum PendingOpReplay {
-    /// Failed replays tolerated before a recorded operation is dropped (sync then settles the mailbox).
+    /// Refused replays tolerated before a recorded operation is dropped (the mail then shows where the server has it).
     public static let maxAttempts = 3
     /// Age after which a recorded operation is dropped without a retry.
-    public static let maxAgeMs = 24 * 60 * 60 * 1000
+    public static let maxAgeMs = 7 * 24 * 60 * 60 * 1000
 
     /// Runs a recorded operation against the server.
     public static func apply(_ actions: ServerActions, _ spec: PendingOpSpec, _ locs: [MessageLocation]) async -> ActionReport {
@@ -58,16 +58,25 @@ public actor OptimisticActions {
     private let emit: @Sendable (FlintEvent) -> Void
     private let undoRegistry: UndoRegistry
     private let actionsFor: ActionsProvider
+    private let retrySoon: @Sendable (AccountID) -> Void
     private let now: @Sendable () -> EpochMs
+    /// Recorded operations being sent right now, and who waits for one of them to be over.
+    private var running = Set<Int>()
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// Waiting operations that a newer one replaced, by the newer one's id, so undoing it brings them back.
+    private var replaced: [Int: [SupersededOp]] = [:]
+    /// Recorded operations by undo token, so undo can cancel the ones that never reached the server.
+    private var recorded: [String: [Int]] = [:]
 
     public init(
         store: any MailEngineStore, emit: @escaping @Sendable (FlintEvent) -> Void, undo: UndoRegistry = UndoRegistry(),
-        actionsFor: @escaping ActionsProvider, now: @escaping @Sendable () -> EpochMs = { Int(Date().timeIntervalSince1970 * 1000) }
+        actionsFor: @escaping ActionsProvider, retrySoon: @escaping @Sendable (AccountID) -> Void = { _ in }, now: @escaping @Sendable () -> EpochMs = { Int(Date().timeIntervalSince1970 * 1000) }
     ) {
         self.store = store
         self.emit = emit
         self.undoRegistry = undo
         self.actionsFor = actionsFor
+        self.retrySoon = retrySoon
         self.now = now
     }
 
@@ -82,7 +91,11 @@ public actor OptimisticActions {
         changed(await accountsOf(threadIds))
         guard let server = spec.server, !result.locations.isEmpty else { return token }
 
-        let failed = await runOnServer(result.locations, durable(spec, server))
+        let outcome = await runOnServer(result.locations, durable(spec, server, token: token))
+        let failed = spec.op == nil ? outcome.refused.union(outcome.unreached) : outcome.refused
+        if spec.op != nil, !outcome.unreached.isEmpty {
+            for accountId in Set(result.locations.filter { outcome.unreached.contains($0.messageRowId) }.map(\.accountId)) { retrySoon(accountId) }
+        }
         guard !failed.isEmpty else { return token }
         let restored = try await store.restoreSnapshot(Self.failedPart(result.snapshot, failed))
         changed(await accountsOf(restored))
@@ -94,24 +107,52 @@ public actor OptimisticActions {
     /// Restores the store from the token's snapshot, then runs the inverse on the server.
     public func undo(_ token: String) async throws {
         let entry = try await undoRegistry.take(token)
-        let threadIds = try await store.restoreSnapshot(entry.snapshot)
-        changed(await accountsOf(threadIds))
+        let ops = recorded.removeValue(forKey: token) ?? []
+        changed(await accountsOf(try await store.restoreSnapshot(entry.snapshot)))
+        if ops.contains(where: running.contains) {
+            // What is on its way can't be called back. Once it is over it is clear which messages have to be moved back.
+            await settled(ops)
+            changed(await accountsOf(try await store.restoreSnapshot(entry.snapshot)))
+        }
+        let neverSent = await cancelWaiting(ops)
         guard let inverse = entry.inverse else { return }
-        let locs = try await store.messageLocations(entry.affected)
-        let failed = await runOnServer(locs) { actions, group in await inverse(actions, group, entry.snapshot) }
-        if !failed.isEmpty {
+        let locs = try await store.messageLocations(entry.affected.filter { !neverSent.contains($0) })
+        let outcome = await runOnServer(locs) { actions, group in await inverse(actions, group, entry.snapshot) }
+        if !outcome.refused.isEmpty || !outcome.unreached.isEmpty {
             emit(.toast(.error, message: "Couldn't undo \(entry.label) on the server. It will correct itself on the next sync.", undoToken: nil))
         }
     }
 
-    /// Re-runs server operations that were recorded but never finished. Returns how many were attempted.
-    public func replayPending() async -> Int {
+    /// Forgets the operations still waiting for the server and returns their messages: there is nothing to undo there.
+    private func cancelWaiting(_ ids: [Int]) async -> Set<MessageRowID> {
+        var messages = Set<MessageRowID>()
+        for id in ids {
+            guard let op = try? await store.pendingOp(id) else { continue }
+            try? await store.removePendingOp(id)
+            messages.formUnion(op.messageIds)
+            // What it had replaced is wanted again, for the messages it never reached.
+            for old in replaced.removeValue(forKey: id) ?? [] {
+                let again = old.messageIds.filter(op.messageIds.contains)
+                if !again.isEmpty { _ = try? await store.addPendingOp(accountId: op.accountId, old.spec, messageIds: again, now: op.createdAt) }
+            }
+        }
+        return messages
+    }
+
+    /// Re-runs server operations that were recorded but never finished: the app was killed mid-action, or the server was out
+    /// of reach. Returns how many were attempted.
+    public func replayPending(accountId: AccountID? = nil) async -> Int {
         let current = now()
         var ran = 0
+        var offline = Set<AccountID>()
         guard let ops = try? await store.listPendingOps() else { return 0 }
-        for op in ops {
-            if current - op.createdAt > PendingOpReplay.maxAgeMs { try? await store.removePendingOp(op.id); continue }
-            if await replayOne(op) { ran += 1 }
+        for listed in ops where accountId == nil || listed.accountId == accountId {
+            if running.contains(listed.id) || offline.contains(listed.accountId) { continue }
+            // Read again: it may have been undone or replaced while the one before it was sent.
+            guard let op = try? await store.pendingOp(listed.id), !running.contains(op.id) else { continue }
+            if current - op.createdAt > PendingOpReplay.maxAgeMs { await drop(op, op.messageIds); continue }
+            if !(await replayOne(op)) { offline.insert(op.accountId) }
+            ran += 1
         }
         return ran
     }
@@ -133,37 +174,92 @@ public actor OptimisticActions {
         for entry in byAccount { emit(.mailChanged(accountId: entry.accountId, threadIds: entry.threadIds)) }
     }
 
-    /// The server operation wrapped so it is on disk while it runs. A crash leaves the row behind for `replayPending`.
-    private func durable(_ spec: OptimisticSpec, _ server: @escaping ServerOp) -> ServerOp {
+    /// The server operation wrapped so it is on disk until the server has answered. A crash or a lost connection leaves the
+    /// row behind for `replayPending`.
+    private func durable(_ spec: OptimisticSpec, _ server: @escaping ServerOp, token: String) -> ServerOp {
         guard let op = spec.op else { return server }
-        let store = self.store
-        let now = self.now
-        return { actions, group in
-            let id: Int?
-            if let accountId = group.first?.accountId {
-                id = try? await store.addPendingOp(accountId: accountId, op, messageIds: group.map(\.messageRowId), now: now())
-            } else {
-                id = nil
-            }
-            let report = await server(actions, group)
-            if let id { try? await store.removePendingOp(id) }
+        return { [self] actions, group in
+            guard let accountId = group.first?.accountId, let id = await begin(op, accountId, group.map(\.messageRowId), token) else { return await server(actions, group) }
+            let report = await server(actions, await takeTurn(id, group))
+            await finish(id, left: report.unreached)
             return report
         }
     }
 
+    private func begin(_ op: PendingOpSpec, _ accountId: AccountID, _ messageIds: [MessageRowID], _ token: String) async -> Int? {
+        guard let id = try? await store.addPendingOp(accountId: accountId, op, messageIds: messageIds, now: now()) else { return nil }
+        running.insert(id)
+        recorded[token, default: []].append(id)
+        return id
+    }
+
+    private func finish(_ id: Int, left: Set<MessageRowID>) async {
+        if left.isEmpty { await forget(id) } else { try? await store.narrowPendingOp(id, messageIds: left.sorted()) }
+        over(id)
+        // Only operations still waiting are worth remembering for undo.
+        if left.isEmpty { for (token, ids) in recorded where ids.contains(id) { recorded[token] = ids.count == 1 ? nil : ids.filter { $0 != id } } }
+    }
+
+    private func forget(_ id: Int) async {
+        replaced[id] = nil
+        try? await store.removePendingOp(id)
+    }
+
+    /// The operation is no longer being sent, and its row says what is left of it.
+    private func over(_ id: Int) {
+        running.remove(id)
+        let resumed = waiting
+        waiting = []
+        for continuation in resumed { continuation.resume() }
+    }
+
+    /// Returns once none of these operations is being sent.
+    private func settled(_ ids: [Int]) async {
+        while ids.contains(where: running.contains) { await withCheckedContinuation { waiting.append($0) } }
+    }
+
+    /// Lets earlier operations on the same messages finish, then takes the place of the ones that still wait and say otherwise.
+    private func takeTurn(_ id: Int, _ group: [MessageLocation]) async -> [MessageLocation] {
+        let ids = Set(group.map(\.messageRowId))
+        let earlier = ((try? await store.listPendingOps()) ?? []).filter { $0.id < id && running.contains($0.id) && !ids.isDisjoint(with: $0.messageIds) }.map(\.id)
+        await settled(earlier)
+        if let own = try? await store.pendingOp(id), let gone = try? await store.supersede(own), !gone.isEmpty { replaced[id] = gone }
+        // An operation that just finished may have moved the messages.
+        return earlier.isEmpty ? group : (try? await store.messageLocations(ids.sorted())) ?? group
+    }
+
+    /// The operation will not be sent any more: show its messages the way the server has them.
+    private func drop(_ op: PendingOp, _ messageIds: [MessageRowID]) async {
+        await forget(op.id)
+        let threads = (try? await store.settle(op.spec.kind, messageIds)) ?? []
+        changed(await accountsOf(threads))
+    }
+
+    /// Returns false when the server could not be reached.
     private func replayOne(_ op: PendingOp) async -> Bool {
-        guard let locs = try? await store.messageLocations(op.messageIds) else { return false }
+        guard let locs = try? await store.messageLocations(op.messageIds) else { return true }
         if locs.isEmpty { try? await store.removePendingOp(op.id); return true }
-        let failed = await runOnServer(locs) { actions, group in await PendingOpReplay.apply(actions, op.spec, group) }
-        if failed.isEmpty { try? await store.removePendingOp(op.id); return true }
+        guard running.insert(op.id).inserted else { return true }
+        defer { over(op.id) }
+        let outcome = await runOnServer(locs) { actions, group in await PendingOpReplay.apply(actions, op.spec, group) }
+        if outcome.refused.isEmpty && outcome.unreached.isEmpty { await forget(op.id); return true }
+        try? await store.narrowPendingOp(op.id, messageIds: outcome.refused.union(outcome.unreached).sorted())
+        if !outcome.unreached.isEmpty { return false }
         let attempts = (try? await store.bumpPendingOp(op.id, error: "server refused the replayed operation")) ?? PendingOpReplay.maxAttempts
-        if attempts >= PendingOpReplay.maxAttempts { try? await store.removePendingOp(op.id) }
+        if attempts >= PendingOpReplay.maxAttempts { await drop(op, outcome.refused.sorted()) }
         return true
     }
 
-    /// Messages whose server operation failed, across accounts. A whole account fails when it has no session.
-    private func runOnServer(_ locs: [MessageLocation], _ op: ServerOp) async -> Set<MessageRowID> {
-        var failed = Set<MessageRowID>()
+    private struct Outcome {
+        /// Messages the server said no to.
+        var refused = Set<MessageRowID>()
+        /// Messages whose operation never got an answer because the server could not be reached.
+        var unreached = Set<MessageRowID>()
+    }
+
+    /// Runs an operation on every account involved. A whole account is refused when it has no session.
+    private func runOnServer(_ locs: [MessageLocation], _ op: ServerOp) async -> Outcome {
+        var outcome = Outcome()
         var order: [AccountID] = []
         var byAccount: [AccountID: [MessageLocation]] = [:]
         for loc in locs {
@@ -172,11 +268,14 @@ public actor OptimisticActions {
         }
         for accountId in order {
             let group = byAccount[accountId] ?? []
-            guard let actions = actionsFor(accountId) else { failed.formUnion(group.map(\.messageRowId)); continue }
+            guard let actions = actionsFor(accountId) else { outcome.refused.formUnion(group.map(\.messageRowId)); continue }
             let report = await op(actions, group)
-            if !report.ok { failed.formUnion(report.failedMessageIds) }
+            if report.ok { continue }
+            let unreached = report.unreached
+            outcome.unreached.formUnion(unreached)
+            outcome.refused.formUnion(report.failedMessageIds.filter { !unreached.contains($0) })
         }
-        return failed
+        return outcome
     }
 
     /// Only the threads that hold a failed message, so threads that did reach the server keep their new state.

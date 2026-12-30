@@ -2,6 +2,8 @@ import type { AiChunk, AiTask, ThreadId } from "@flint/core";
 import type { MockState, MThread } from "./state";
 import { unreadCount } from "./threads";
 
+import { SAMPLE_TRANSLATIONS } from "./japaneseMail";
+
 type Emit = (chunk: AiChunk) => void;
 
 const STREAM_MS = 1000;
@@ -31,15 +33,16 @@ export function bundleThreads(state: MockState, category: "notifications" | "new
 }
 
 function fakeDigest(state: MockState): string {
-  const list = digestThreads(state);
-  if (list.length === 0) return "Nothing unread from people. You're caught up.";
-  const asks = list.map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => ASKS.test(lastOf(t)?.snippet ?? ""));
-  const rest = list.map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => !asks.some((a) => a.t === t));
+  const list = digestThreads(state).map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => !/\bcode\b/i.test(t.subject));
+  if (list.length === 0) return "Nothing needs you right now.";
+  const asks = list.filter(({ t }) => ASKS.test(lastOf(t)?.snippet ?? ""));
+  const rest = list.filter((r) => !asks.includes(r));
   const line = ({ t, n }: { t: MThread; n: number }, verb: string) => `- ${senderOf(t)} ${verb} ${t.subject.replace(/^(re|fwd?):\s*/i, "")}. [${n}]`;
   return [
-    asks.length ? ["Needs a reply", ...asks.map((a) => line(a, "is waiting on you about"))].join("\n") : "",
-    rest.length ? ["Worth knowing", ...rest.map((r) => line(r, "wrote about"))].join("\n") : "",
-  ].filter(Boolean).join("\n");
+    asks.length ? `${senderOf(asks[0]!.t)} is waiting on your answer${asks.length > 1 ? `, and ${asks.length - 1} more` : ""}.` : "Nothing urgent, just a few things to read.",
+    ...(asks.length ? ["Needs you", ...asks.map((a) => line(a, "is waiting on you about"))] : []),
+    ...(rest.length ? ["Worth knowing", ...rest.map((r) => line(r, "wrote about"))] : []),
+  ].join("\n");
 }
 
 function fakeBundle(state: MockState, category: "notifications" | "newsletters"): string {
@@ -83,6 +86,8 @@ export function fakeAiText(state: MockState, task: AiTask): string {
       return task.style === "shorter" ? task.text.split(/(?<=\.)\s/)[0] ?? task.text : `${task.text.trim()} (rewritten: ${task.style})`;
     case "translate":
       return task.text ? `[${task.language}] ${task.text}` : `Thanks for the update. That works for me, and I can start Monday morning.\n\nI will file the agreement tonight.`;
+    case "translateParts":
+      return task.parts.map((p, i) => `[[${i + 1}]] ${SAMPLE_TRANSLATIONS[p] ?? p}`).join("\n");
     case "digest":
       return fakeDigest(state);
     case "summarizeBundle":
@@ -116,7 +121,7 @@ export function streamFakeAi(state: MockState, runId: string, task: AiTask, emit
     setTimeout(() => {
       if (task.kind === "digest" || task.kind === "summarizeBundle") {
         const list = task.kind === "digest" ? digestThreads(state) : bundleThreads(state, task.category);
-        emit({ runId, type: "citations", threads: list.map((t) => ({ threadId: t.id, subject: t.subject })) });
+        emit({ runId, type: "citations", threads: list.map((t) => ({ threadId: t.id, subject: t.subject, from: lastOf(t)?.from[0] })) });
       }
       if (task.kind === "ask") {
         const cited = state.threads.filter((t) => /Cycle 3|Invoice 2291/.test(t.subject)).slice(0, 2);

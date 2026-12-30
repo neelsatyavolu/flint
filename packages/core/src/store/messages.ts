@@ -134,10 +134,10 @@ export class MessagesRepo {
     for (const part of chunks(ids)) {
       const marks = Sql.marks(part.length);
       const rows = this.q.all<{
-        id: number; thread_id: number; account_id: string; provider: string; folder_id: number; path: string; role: string | null; uid: number;
+        id: number; thread_id: number; account_id: string; provider: string; folder_id: number; path: string; role: string | null; uid_validity: number | null; uid: number;
         gm_msgid: string | null; message_id: string | null; seen: number; flagged: number; answered: number;
       }>(
-        `SELECT m.id, m.thread_id, m.account_id, a.provider, m.folder_id, f.path, f.role, m.uid, m.gm_msgid, m.message_id, m.seen, m.flagged, m.answered
+        `SELECT m.id, m.thread_id, m.account_id, a.provider, m.folder_id, f.path, f.role, f.uid_validity, m.uid, m.gm_msgid, m.message_id, m.seen, m.flagged, m.answered
          FROM messages m JOIN folders f ON f.id = m.folder_id JOIN accounts a ON a.id = m.account_id
          WHERE ${column} IN (${marks}) ORDER BY m.thread_id, m.date, m.id`, ...part,
       );
@@ -153,7 +153,7 @@ export class MessagesRepo {
       for (const r of rows) {
         out.push({
           messageRowId: r.id, threadId: r.thread_id, accountId: r.account_id, provider: r.provider as Provider, folderId: r.folder_id,
-          folderPath: r.path, folderRole: (r.role as MailboxRole | null) ?? null, uid: r.uid, gmMsgid: r.gm_msgid, messageId: r.message_id,
+          folderPath: r.path, folderRole: (r.role as MailboxRole | null) ?? null, uidValidity: r.uid_validity, uid: r.uid, gmMsgid: r.gm_msgid, messageId: r.message_id,
           seen: bool(r.seen), flagged: bool(r.flagged), answered: bool(r.answered), memberFolderIds: members.get(r.id) ?? [],
         });
       }

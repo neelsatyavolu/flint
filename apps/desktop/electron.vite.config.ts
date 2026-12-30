@@ -50,7 +50,7 @@ export default defineConfig({
     build: {
       outDir: resolve(__dirname, "out/renderer"),
       emptyOutDir: true,
-      rollupOptions: { input: resolve(__dirname, "src/renderer/index.html") },
+      rollupOptions: { input: { index: resolve(__dirname, "src/renderer/index.html"), panel: resolve(__dirname, "src/renderer/panel.html") } },
     },
   },
 });

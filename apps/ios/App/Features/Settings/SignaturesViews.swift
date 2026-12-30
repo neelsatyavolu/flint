@@ -44,10 +44,11 @@ struct SignatureEditorView: View {
     @Environment(SettingsLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var draft: SignatureDraft?
+    @State private var original: SignatureDraft?
     @State private var busy = false
 
     var body: some View {
-        SettingsPage(title: signatureId == nil ? sl("New signature") : sl("Signature"), identifier: "signature") {
+        SettingsPage(title: signatureId == nil ? sl("New signature") : sl("Signature"), identifier: "signature", unsaved: draft != original) {
             if draft != nil { editor }
         }
         .task(id: library.isLoaded) { loadDraft() }
@@ -60,6 +61,7 @@ struct SignatureEditorView: View {
         } else if signatureId == nil {
             draft = SignatureDraft()
         }
+        original = draft
     }
 
     @ViewBuilder private var editor: some View {

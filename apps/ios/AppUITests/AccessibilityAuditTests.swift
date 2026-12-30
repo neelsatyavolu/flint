@@ -36,7 +36,9 @@ final class AccessibilityAuditTests: XCTestCase {
         // so that many unplaced clipping issues are explained and any further one fails.
         var unplacedBudget = id == "inbox.root" ? 2 * app.descendants(matching: .any).matching(identifier: "inbox.bundle.summary").count : 0
         // At AX sizes the last row is cut by the bar under the list, and its text is reported once as clipped and once as low
-        // contrast, with no element (measured: both go when no row reaches the bar).
+        // contrast, with no element (measured: both go when no row reaches the bar). Sometimes the audit does name the row; then
+        // its frame has to reach the bar.
+        let bar = id == "inbox.root" && textSize != nil ? app.descendants(matching: .any)["inbox.search"].firstMatch.frame.minY : .infinity
         var cutRowBudget: [XCUIAccessibilityAuditType] = id == "inbox.root" && textSize != nil ? [.textClipped, .contrast] : []
         try app.performAccessibilityAudit(for: checksClipping ? XCUIAccessibilityAuditType.all : XCUIAccessibilityAuditType.all.subtracting(.textClipped)) { issue in
             // The keyboard may have come or gone since the screen settled, so read it again for each issue.
@@ -48,6 +50,7 @@ final class AccessibilityAuditTests: XCTestCase {
                label.hasSuffix("min left") || label == "Pocket" { skip = true }
             // A row cut by the bottom of the screen is measured on the pixels that show.
             if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > app.frame.maxY { skip = true }
+            if issue.auditType == .contrast, let frame = issue.element?.frame, frame.maxY > bar { skip = true }
             if !skip, Self.isUnplacedClipping(issue), unplacedBudget > 0 {
                 unplacedBudget -= 1
                 skip = true

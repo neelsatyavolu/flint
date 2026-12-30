@@ -41,18 +41,42 @@ export function parseDay(value: string): number | null {
   return date.getTime();
 }
 
+/** Local midnight this long before `now`, for 7d, 2w, 3m or 1y. Null when the string is not such a span. */
+export function parseAge(value: string, now: number): number | null {
+  const m = /^(\d{1,4})([dwmy])$/i.exec(value);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const today = new Date(now);
+  const [y, mo, d] = [today.getFullYear(), today.getMonth(), today.getDate()];
+  switch (m[2]!.toLowerCase()) {
+    case "d": return new Date(y, mo, d - n).getTime();
+    case "w": return new Date(y, mo, d - n * 7).getTime();
+    // A month without this day (31 February) ends on its last day.
+    case "m": return new Date(y, mo - n, Math.min(d, new Date(y, mo - n + 1, 0).getDate())).getTime();
+    default: return new Date(y - n, mo, Math.min(d, new Date(y - n, mo + 1, 0).getDate())).getTime();
+  }
+}
+
+/** Bytes for 500k, 10m or 2000000. Null when the string is not a size. */
+export function parseSize(value: string): number | null {
+  const m = /^(\d{1,9})(k|kb|m|mb)?$/i.exec(value);
+  if (!m) return null;
+  const unit = (m[2] ?? "").toLowerCase()[0];
+  return Number(m[1]) * (unit === "k" ? 1024 : unit === "m" ? 1024 * 1024 : 1);
+}
+
 const empty = (): ParsedSearch => ({
-  terms: [], from: [], to: [], cc: [], subject: [], in: [], account: [],
-  hasAttachment: null, unread: null, pinned: null, snoozed: null, before: null, after: null,
+  terms: [], from: [], to: [], cc: [], subject: [], in: [], account: [], filename: [],
+  hasAttachment: null, unread: null, pinned: null, snoozed: null, muted: null, larger: null, smaller: null, before: null, after: null,
 });
 
-const FILTER_KEYS = ["from", "to", "cc", "subject", "in", "account"] as const;
+const FILTER_KEYS = ["from", "to", "cc", "subject", "in", "account", "filename"] as const;
 
 /**
  * Parses a search string. Never throws: anything it cannot understand (unknown
  * operators, bad dates, empty values) is kept as a plain search term.
  */
-export function parseSearch(input: string): ParsedSearch {
+export function parseSearch(input: string, now: number = Date.now()): ParsedSearch {
   const out = empty();
   try {
     const terms: SearchTerm[] = [];
@@ -60,7 +84,7 @@ export function parseSearch(input: string): ParsedSearch {
       const negated = raw.minus && raw.text.length > 0;
       const body = raw.minus && !negated ? "-" : raw.text;
       if (!body) continue;
-      if (!applyOperator(out, body, negated)) {
+      if (!applyOperator(out, body, negated, now)) {
         terms.push({ text: body, phrase: raw.quoted && /\s/.test(body), negated });
       }
     }
@@ -74,7 +98,7 @@ function plainTerms(input: unknown): SearchTerm[] {
   return String(input ?? "").split(/\s+/).filter(Boolean).slice(0, MAX_TOKENS).map((text) => ({ text, phrase: false, negated: false }));
 }
 
-function applyOperator(out: ParsedSearch, body: string, negated: boolean): boolean {
+function applyOperator(out: ParsedSearch, body: string, negated: boolean, now: number): boolean {
   const colon = body.indexOf(":");
   if (colon <= 0) return false;
   const key = body.slice(0, colon).toLowerCase();
@@ -96,6 +120,7 @@ function applyOperator(out: ParsedSearch, body: string, negated: boolean): boole
     if (lower === "unread" || lower === "read") out.unread = (lower === "unread") !== negated;
     else if (lower === "pinned") out.pinned = !negated;
     else if (lower === "snoozed") out.snoozed = !negated;
+    else if (lower === "muted") out.muted = !negated;
     else return false;
     return true;
   }
@@ -103,6 +128,18 @@ function applyOperator(out: ParsedSearch, body: string, negated: boolean): boole
     const day = parseDay(value);
     if (day === null) return false;
     out[key] = day;
+    return true;
+  }
+  if ((key === "newer_than" || key === "older_than") && !negated) {
+    const day = parseAge(value, now);
+    if (day === null) return false;
+    out[key === "newer_than" ? "after" : "before"] = day;
+    return true;
+  }
+  if ((key === "larger" || key === "smaller") && !negated) {
+    const bytes = parseSize(value);
+    if (bytes === null) return false;
+    out[key] = bytes;
     return true;
   }
   return false;

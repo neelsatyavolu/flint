@@ -6,7 +6,7 @@ import { navStore } from "../../state/nav";
 import { bundle, item } from "../../state/testFixtures";
 import { bundleThreadIds, deleteDraftRow, DRAFT_UNDO_MS, flushDraftDeletes, selectAll } from "./mailCommands";
 
-const hoisted = vi.hoisted(() => ({ deleteDraft: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ deleteDraft: vi.fn(), deleteServerDraft: vi.fn() }));
 vi.mock("../../lib/api", async (importOriginal) => {
   const real = await importOriginal<{ flint: object }>();
   return { ...real, flint: new Proxy(real.flint, { get: (t, k) => (k in hoisted ? hoisted[k as keyof typeof hoisted] : Reflect.get(t, k)) }) };
@@ -31,8 +31,8 @@ describe("deferred draft delete", () => {
 
   it("hides the rows at once, shows one toast for deletes in the same tick, and deletes once the toast goes", async () => {
     const notify = vi.fn();
-    void deleteDraftRow(1, notify);
-    void deleteDraftRow(2, notify);
+    deleteDraftRow(drafts[0]!, notify);
+    deleteDraftRow(drafts[1]!, notify);
     expect(listStore.getState().items.map((i) => i.id)).toEqual([-3]);
     await vi.advanceTimersByTimeAsync(0);
     expect(notify).toHaveBeenCalledTimes(1);
@@ -46,9 +46,23 @@ describe("deferred draft delete", () => {
     expect(hoisted.deleteDraft.mock.calls).toEqual([[1], [2]]);
   });
 
+  it("deletes drafts started elsewhere by their message, not by trashing their conversation", async () => {
+    const web = item(9, { draft: { draftId: null, messageId: 77 }, hasDraft: true });
+    showRows([...drafts, web]);
+    const notify = vi.fn();
+    deleteDraftRow(drafts[0]!, notify);
+    deleteDraftRow(web, notify);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toastOf(notify).message).toBe("Deleted 2 drafts");
+    toastOf(notify).onDismiss();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hoisted.deleteDraft).toHaveBeenCalledWith(1);
+    expect(hoisted.deleteServerDraft).toHaveBeenCalledWith(77);
+  });
+
   it("Undo restores the rows and nothing is deleted", async () => {
     const notify = vi.fn();
-    void deleteDraftRow(3, notify);
+    deleteDraftRow(drafts[2]!, notify);
     await vi.advanceTimersByTimeAsync(0);
     expect(toastOf(notify).message).toBe("Draft deleted");
     toastOf(notify).action.onClick();
@@ -60,7 +74,7 @@ describe("deferred draft delete", () => {
 
   it("says Undo is too late once the delete has run", async () => {
     const notify = vi.fn();
-    void deleteDraftRow(3, notify);
+    deleteDraftRow(drafts[2]!, notify);
     await vi.advanceTimersByTimeAsync(0);
     flushDraftDeletes();
     await vi.advanceTimersByTimeAsync(0);
@@ -71,13 +85,13 @@ describe("deferred draft delete", () => {
 
   it("commits waiting deletes when the page goes away or the list changes", async () => {
     const notify = vi.fn();
-    void deleteDraftRow(1, notify);
+    deleteDraftRow(drafts[0]!, notify);
     await vi.advanceTimersByTimeAsync(0);
     window.dispatchEvent(new Event("pagehide"));
     await vi.advanceTimersByTimeAsync(0);
     expect(hoisted.deleteDraft).toHaveBeenCalledWith(1);
 
-    void deleteDraftRow(2, notify);
+    deleteDraftRow(drafts[1]!, notify);
     await vi.advanceTimersByTimeAsync(0);
     listStore.setState({ queryKey: "elsewhere" });
     await vi.advanceTimersByTimeAsync(0);
@@ -87,7 +101,7 @@ describe("deferred draft delete", () => {
 
   it("clears the last undo so Cmd+Z cannot undo an older thread action instead", async () => {
     navStore.getState().setLastUndo("archive-token");
-    void deleteDraftRow(1, vi.fn());
+    deleteDraftRow(drafts[0]!, vi.fn());
     await vi.advanceTimersByTimeAsync(0);
     expect(navStore.getState().lastUndoToken).toBeNull();
     flushDraftDeletes();
@@ -96,7 +110,7 @@ describe("deferred draft delete", () => {
   it("puts a row back and says so when its delete fails", async () => {
     hoisted.deleteDraft.mockRejectedValue(new Error("offline"));
     const notify = vi.fn();
-    void deleteDraftRow(1, notify);
+    deleteDraftRow(drafts[0]!, notify);
     await vi.advanceTimersByTimeAsync(0);
     toastOf(notify).onDismiss();
     await vi.advanceTimersByTimeAsync(0);

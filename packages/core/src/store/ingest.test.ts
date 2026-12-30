@@ -332,3 +332,15 @@ describe("getThreadRows: one message per Message-ID", () => {
     expect(rows.messages[1]!.inSent).toBe(true);
   });
 });
+
+describe("ingest: message ids", () => {
+  it("never gives a deleted message's id to another message", () => {
+    const store = makeStore();
+    const s = seedImap(store);
+    const [first] = store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 1, messageId: "a@x", references: [] })]);
+    store.removeUids(s.inbox.id, [1]);
+    const [second] = store.ingestMessages(s.account.id, s.inbox.id, [msg({ uid: 2, messageId: "b@x", references: [] })]);
+    expect(second!.messageRowId).toBeGreaterThan(first!.messageRowId);
+    expect(store.getMessageLocations([first!.messageRowId])).toEqual([]);
+  });
+});

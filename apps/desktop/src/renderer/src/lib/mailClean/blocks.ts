@@ -30,11 +30,12 @@ const CODE = /\b(qr|bar ?code|ticket|pass)\b/i;
 const DECOR = /\b(icon|logo|image|img|spacer|divider|arrow|bullet|border|shadow)\b/i;
 const CELL_TEXT = 160;
 const BUTTON_TEXT = 48;
+/** Filler after a preheader. Without a space in it, it only keeps an address from becoming a link and stands for nothing. */
 const PADDING_RUN = /(?:[\s\u00a0]*[\u200b\u200c\u034f\u00ad\ufeff\u2007]){3,}[\s\u00a0]*/g;
 
 export class TooDeep extends Error {}
 
-export const visibleText = (raw: string): string => raw.replace(PADDING_RUN, " ").replace(/[\u200b\ufeff\u034f\u00ad]/g, "");
+export const visibleText = (raw: string): string => raw.replace(PADDING_RUN, (run) => (/[ \t\r\n\u00a0]/.test(run) ? " " : "")).replace(/[\u200b\ufeff\u034f\u00ad]/g, "");
 export const textOf = (frags: Frag[]): string => frags.map((f) => (f.br ? "\n" : f.text)).join("").replace(/[ \u00a0]+/g, " ").trim();
 export const blockText = (b: Block): string => {
   switch (b.kind) {

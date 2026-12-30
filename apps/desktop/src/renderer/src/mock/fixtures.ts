@@ -1,3 +1,4 @@
+import { DEFAULT_CALENDAR_SETTINGS } from "@flint/core/calendar/types";
 import type { AgentActivity, AiStatus, Account, Rule, Settings, Signature, Template } from "@flint/core";
 import { SIGNATURES } from "./bodies";
 import { ME, ME_NAME } from "./people";
@@ -26,10 +27,11 @@ export const defaultSettings = (): Settings => ({
   google: { clientId: "", clientSecret: "" },
   updates: { mode: "ask" },
   codes: { enabled: true, notify: true, autoCopy: false, autofill: true, shortcut: "Control+Option+V" },
+  calendar: DEFAULT_CALENDAR_SETTINGS,
 });
 
 export const defaultAi = (): AiStatus => ({
-  provider: "codex", connected: true, model: "gpt-5.5", enabled: true,
+  provider: "codex", connected: true, model: "gpt-5.5", enabled: true, onDevice: "ready", signedIn: "codex",
   models: [{ id: "gpt-5.5", label: "GPT-5.5" }, { id: "gpt-5.5-mini", label: "GPT-5.5 mini" }],
 });
 

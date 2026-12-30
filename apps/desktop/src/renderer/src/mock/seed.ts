@@ -5,6 +5,7 @@ import { generateThreads } from "./generated";
 import { generateOlder } from "./older";
 import { HERO_THREADS } from "./hero";
 import { JAPAN_THREADS } from "./japan";
+import { JAPANESE_THREADS } from "./japaneseMail";
 import { INVITE_THREADS } from "./invites";
 import { ME, ME_NAME, PEOPLE } from "./people";
 import { createRng } from "./rng";
@@ -159,7 +160,7 @@ export function buildState(now: number, seed = 7): MockState {
   state.sync = state.accounts.map((a) => ({ accountId: a.id, state: "idle", lastSyncAt: now - 40_000 }));
   const folderByName = new Map(state.folders.filter((f) => !f.role).map((f) => [`${f.accountId}:${f.name}`, f.id]));
 
-  const seeds: SeedThread[] = [...HERO_THREADS, ...INVITE_THREADS, ...generateThreads(rng), ...JAPAN_THREADS];
+  const seeds: SeedThread[] = [...HERO_THREADS, ...INVITE_THREADS, ...generateThreads(rng), ...JAPAN_THREADS, ...JAPANESE_THREADS];
   state.projects = [{ id: nextId(state, "project"), name: "Japan trip", sort: "off", instructions: "", categories: [], sortState: "idle" }];
   state.threads = seeds.map((s) => ({ ...buildThread(state, s, now, folderByName), projectId: state.projects.find((p) => p.name === s.project)?.id ?? null }));
   state.older = generateOlder(rng).map((s) => buildThread(state, s, now, folderByName));

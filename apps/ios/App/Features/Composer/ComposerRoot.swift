@@ -32,6 +32,7 @@ struct ComposerRoot: View {
 /// One open draft: header, fields, editor and the sheets it opens.
 struct ComposerScreen: View {
     let request: ComposeRequest
+    @Environment(AppModel.self) private var model
     @State private var viewModel: ComposerViewModel
     @State private var showSchedule = false
     @State private var showReminder = false
@@ -43,7 +44,7 @@ struct ComposerScreen: View {
 
     init(model: AppModel, request: ComposeRequest) {
         self.request = request
-        _viewModel = State(initialValue: ComposerViewModel(model: model, dismiss: { model.closeComposer() }))
+        _viewModel = State(initialValue: model.composerViewModel(for: request))
     }
 
     var body: some View {
@@ -57,8 +58,16 @@ struct ComposerScreen: View {
             }
         }
         .background(FlintColor.plane1)
-        .task { await viewModel.load(request) }
-        .onDisappear { Task { await viewModel.finish() } }
+        .task {
+            // On its own task: turning the device rebuilds this view, which must not cancel the draft being opened.
+            await Task { await viewModel.load(request) }.value
+        }
+        .onDisappear {
+            // Moving between the sheet and the iPad panel (rotation, Split View) keeps the same composer.
+            guard !model.isComposing(request) else { return }
+            model.forgetComposer(request)
+            Task { await viewModel.finish() }
+        }
         .sheet(isPresented: $showSchedule) {
             TimePickerSheet(kind: .sendLater, identifier: "composer.schedule") { date in
                 Task { await viewModel.requestSend(sendAt: EpochMs(date.timeIntervalSince1970 * 1000)) }
@@ -147,7 +156,7 @@ struct ComposerScreen: View {
                 Text("Send", tableName: "Composer")
             }
             .buttonStyle(FlintButtonStyle(kind: .send))
-            .disabled(viewModel.isSending)
+            .disabled(viewModel.isSending || viewModel.attaching > 0)
             .keyboardShortcut(.return, modifiers: .command)
             .padding(.horizontal, FlintMetrics.Space.s1)
             .accessibilityIdentifier("composer.send")
@@ -168,13 +177,12 @@ struct ComposerScreen: View {
     private func attachPhotos(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         photoItems = []
-        Task {
-            for (index, item) in items.enumerated() {
-                guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
-                let name = ComposerStaging.photoName(index: index + 1, fileExtension: item.supportedContentTypes.first?.preferredFilenameExtension)
-                await viewModel.attach(data: data, filename: name)
-            }
+        let photos = items.enumerated().map { index, item in
+            let name = ComposerStaging.photoName(index: index + 1, fileExtension: item.supportedContentTypes.first?.preferredFilenameExtension)
+            let load: @Sendable () async -> Data? = { try? await item.loadTransferable(type: Data.self) }
+            return (filename: name, load: load)
         }
+        Task { await viewModel.attach(photos: photos) }
     }
 
     private var confirmShown: Binding<Bool> {

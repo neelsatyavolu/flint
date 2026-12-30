@@ -7,12 +7,13 @@ struct RecipientField<Trailing: View>: View {
     let label: String
     let identifier: String
     @Binding var addresses: [Address]
+    /// The address still being typed. The composer owns it, so Send can take it along.
+    @Binding var text: String
     var invalid = false
     var autoFocus = false
     let suggest: (String) async -> [Contact]
     @ViewBuilder var trailing: Trailing
 
-    @State private var text = ""
     @State private var suggestions: [Contact] = []
     @FocusState private var focused: Bool
 

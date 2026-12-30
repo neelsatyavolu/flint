@@ -1,6 +1,7 @@
 import type { MenuItem } from "../../ui";
 import type { Category, ThreadListItem } from "@flint/core";
 import type { ThreadAction } from "../../state/actions";
+import { askDeleteForever } from "../../state/deleteForever";
 import { CATEGORY_TITLES } from "../../state/viewMeta";
 
 type Handlers = {
@@ -54,7 +55,9 @@ export function rowMenuItems(item: ThreadListItem, ids: number[], h: Handlers, i
     inInboxLike
       ? { id: "archive", label: `Archive${subject}`, shortcut: "e", onSelect: () => h.run({ type: "archive" }, ids) }
       : { id: "inbox", label: `Move to Inbox${subject}`, onSelect: () => h.run({ type: "inbox" }, ids) },
-    { id: "trash", label: `Move to Trash${subject}`, shortcut: "#", danger: true, onSelect: () => h.run({ type: "trash" }, ids) },
+    view === "trash"
+      ? { id: "delete", label: `Delete forever${subject}`, shortcut: "#", danger: true, onSelect: () => askDeleteForever(ids) }
+      : { id: "trash", label: `Move to Trash${subject}`, shortcut: "#", danger: true, onSelect: () => h.run({ type: "trash" }, ids) },
     { id: "pin", label: item.pinned ? "Unpin" : "Pin", shortcut: "s", onSelect: () => h.run({ type: "pin", pinned: !item.pinned }, ids) },
     { id: "read", label: item.unreadCount > 0 ? "Mark as read" : "Mark as unread", shortcut: "u", onSelect: () => h.run({ type: "read", read: item.unreadCount > 0 }, ids) },
     { id: "snooze", label: "Snooze…", shortcut: "h", onSelect: () => h.snooze(ids) },

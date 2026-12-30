@@ -21,6 +21,7 @@ final class ServiceCore: Sendable {
     let threadActions: ThreadActions
     let receipts: ReceiptsClient
     let serverDrafts: ServerDrafts
+    let draftDeletes: DraftDeletes
     let sendQueue: SendQueue
     let sendJob: SendJob
     let scheduler: MailScheduler
@@ -48,15 +49,22 @@ final class ServiceCore: Sendable {
         config.session.apply(to: &sessionConfig)
         let sync = SyncManager(SyncManager.Dependencies(
             store: store, transport: config.transport, credentials: { try await auth.credential(for: $0) }, emit: emit,
-            configuration: sessionConfig, network: config.network, now: now, runs: config.autoSync))
+            configuration: sessionConfig, network: config.network, beforeSync: { await hooks.sendWaiting($0) }, now: now, runs: config.autoSync))
         hooks.bind(sync: sync, emit: emit, cacheDirectory: config.cacheDirectory)
 
         let undo = UndoRegistry(now: now)
-        let optimistic = OptimisticActions(store: store, emit: emit, undo: undo, actionsFor: { sync.session(for: $0).serverActions }, now: now)
+        let retrySoon: @Sendable (AccountID) -> Void = { id in Task { await sync.session(for: id).nudge() } }
+        let optimistic = OptimisticActions(
+            store: store, emit: emit, undo: undo, actionsFor: { sync.session(for: $0).serverActions }, retrySoon: retrySoon, now: now)
+        let draftDeletes = DraftDeletes(store: store, runner: { sync.session(for: $0) }, emit: emit, retrySoon: retrySoon, now: now)
+        hooks.bindWaiting { id in
+            _ = await optimistic.replayPending(accountId: id)
+            await draftDeletes.replay(accountId: id)
+        }
         let receipts = ReceiptsClient(
             store: store, secrets: config.secrets, receiptsSettings: { (try? await store.settings().receipts) ?? Settings.default.receipts },
             transport: config.receiptsTransport, now: now, emit: emit)
-        let serverDrafts = ServerDrafts(store: store, runner: { sync.session(for: $0) }, emit: emit)
+        let serverDrafts = ServerDrafts(store: store, runner: { sync.session(for: $0) }, deletes: draftDeletes, emit: emit)
         let pump = SchedulerPump(now: now)
         let draftsDirectory = config.draftsDirectory
 
@@ -84,6 +92,7 @@ final class ServiceCore: Sendable {
         self.threadActions = ThreadActions(store: store, pipeline: optimistic)
         self.receipts = receipts
         self.serverDrafts = serverDrafts
+        self.draftDeletes = draftDeletes
         self.sendQueue = SendQueue(store: store, emit: emit, poke: { pump.poke() }, now: now)
         self.sendJob = sendJob
         self.scheduler = scheduler

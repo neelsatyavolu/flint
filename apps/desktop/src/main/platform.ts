@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CODE_CLIPBOARD_CLEAR_MS } from "@flint/core/codes/contract";
 import { logger } from "@flint/core/log";
 import type { Platform } from "@flint/core/platform";
@@ -16,6 +18,20 @@ export type PlatformHooks = {
   /** Called when the user presses Archive, Move to Trash or Mark as read on a notification (macOS). */
   onNotificationAction: NotifierHooks["onAction"];
 };
+
+/** FlintIntelligence: Resources/ai when packaged, apps/ai-helper/dist in development. */
+function aiHelperPath(): string | null {
+  if (process.platform !== "darwin") return null;
+  const path = app.isPackaged ? join(process.resourcesPath, "ai/FlintIntelligence") : fileURLToPath(new URL("../../../ai-helper/dist/FlintIntelligence", import.meta.url));
+  return existsSync(path) ? path : null;
+}
+
+/** FlintCalendars: Resources/calendar when packaged, apps/calendar-helper/dist in development. */
+function calendarHelperPath(): string | null {
+  if (process.platform !== "darwin") return null;
+  const path = app.isPackaged ? join(process.resourcesPath, "calendar/FlintCalendars") : fileURLToPath(new URL("../../../calendar-helper/dist/FlintCalendars", import.meta.url));
+  return existsSync(path) ? path : null;
+}
 
 export function resolveDataDir(): string {
   return process.env.FLINT_DATA_DIR?.trim() || app.getPath("userData");
@@ -49,6 +65,8 @@ export function createPlatform(dataDir: string, hooks: PlatformHooks): Platform 
       onMemoryOnly: warnKeychainUnavailable,
     }),
     appVersion: app.getVersion(),
+    aiHelperPath: aiHelperPath(),
+    calendarHelperPath: calendarHelperPath(),
     async openExternal(url) {
       if (!isSafeExternalUrl(url)) throw new Error("Only http, https and mailto links can be opened.");
       await shell.openExternal(url);

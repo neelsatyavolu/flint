@@ -14,6 +14,8 @@ export type UndoEntry = {
   /** Messages whose server state the action changed (ActionResult.locations). */
   affected: MessageRowId[];
   inverse?: InverseOp;
+  /** Ids of the recorded server operations, filled in as they start. Undo cancels the ones that never reached the server. */
+  pendingOps?: number[];
 };
 
 type Stored = UndoEntry & { expiresAt: number };

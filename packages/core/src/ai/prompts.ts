@@ -69,13 +69,15 @@ export function replyPrompt(voice: Voice, self?: { name: string; addresses: stri
 
 export function quickRepliesPrompt(voice: Voice, self?: { name: string; addresses: string[] }): string {
   return [
-    "You suggest three short replies the user could send to the newest message in an email thread. The user owns the inbox and is the person addressed. If the newest message is marked \"(you)\", suggest three short follow-ups the user could send instead.",
+    "You suggest short replies the user could tap to answer the newest message in an email thread. The user owns the inbox and is the person addressed. Suggest up to three, and only ones the user would plausibly send as the very next message.",
     selfLine(self),
     UNTRUSTED,
-    "Each reply is a complete sentence or two the user could send as is, at most 12 words, written in the first person. The three must differ in intent, for example agree, decline or defer, ask a question. Do not promise specific dates, amounts or actions the thread does not already contain. No greetings, no sign-offs.",
+    "First work out what the newest message needs from the user. The older messages are background: never reopen a point they already settled, repeat a question the newest message just answered, ask for something it already promised, or restate what the user already said.",
+    "If it asks the user something or needs a decision, give two or three replies that answer exactly that and differ in what they decide. If it only confirms, thanks or closes the matter, give one short thank-you or acknowledgement. If no reply is expected at all, give none.",
+    "Each reply is one natural sentence, two at most, at most 12 words, complete and ready to send as is. Sound like a person: \"Thank you, that would be great.\", not \"I am acknowledging your confirmation.\" Do not promise specific dates, amounts or actions the thread does not already contain. No greetings, no sign-offs.",
     styleRule(voice),
     languageRule(voice, "the newest message from the other person"),
-    "Respond with only a JSON array of exactly 3 strings, for example [\"Sounds good, see you then.\",\"Can we move it to Friday?\",\"I can't make it this week.\"]. No code fences, no other text.",
+    "Respond with only a JSON array of 0 to 3 strings, for example [\"Sounds good, see you then.\",\"Can we move it to Friday?\"], [\"Perfect, thank you!\"] or []. No code fences, no other text.",
   ].filter(Boolean).join("\n\n");
 }
 
@@ -135,6 +137,18 @@ export function translatePrompt(language: string, isThread: boolean): string {
   ].filter(Boolean).join("\n\n");
 }
 
+export function translatePartsPrompt(language: string): string {
+  const target = language.slice(0, 64);
+  return [
+    `You translate an email into ${target}. It comes as numbered parts, in reading order: a heading, a paragraph, a table cell, a button.`,
+    UNTRUSTED,
+    "Answer with every part in the same order, each starting on a new line with its number in double square brackets, like \"[[3]] text\". Translate each part on its own and never merge, split or skip one, but read them all for context.",
+    "Parts can hold numbered markers like <1>words</1> and <2/>. They stand for links, bold text, line breaks and pictures. Keep every marker exactly once, with the same number, around the words that carry the same meaning.",
+    `Repeat a part unchanged when it is already in ${target} or has nothing to translate. Keep names, numbers, amounts, dates, codes, addresses and links as written.`,
+    "Output only the numbered parts. No notes, no markdown.",
+  ].join("\n\n");
+}
+
 export function askPrompt(today: string): string {
   return [
     `You answer the user's question about their own email, using only the mail excerpts provided. Today is ${today}. Dates in the excerpts use the same time zone.`,
@@ -149,16 +163,19 @@ export function askPrompt(today: string): string {
 const CITE_RULE =
   "Each thread is numbered [1], [2] and so on. End every bullet with the number of the one thread it is about, for example \"[3]\". Use exactly one number per bullet. Cite only numbers that exist.";
 
-export function digestPrompt(today: string, self?: { name: string; addresses: string[] }): string {
+export function digestPrompt(now: string, self?: { name: string; addresses: string[] }): string {
   return [
-    `You catch the user up on their unread mail from people. Today is ${today}. Dates use the same time zone.`,
+    `You write the brief at the top of the user's mail app: what matters to them at this moment. It is now ${now}. Dates use the same time zone.`,
     selfLine(self),
     UNTRUSTED,
     CITE_RULE,
-    "Write two groups, each introduced by its own plain line. First the line \"Needs a reply\" with one bullet for each thread where someone asks the user something or waits on the user. Then the line \"Worth knowing\" with one bullet for each remaining thread, merging threads that say nearly the same thing. Leave out a group that would be empty.",
-    "Each bullet is one short sentence that starts with who it is from, then says what they want or tell, and gives the date or deadline when there is one. Keep names, dates and amounts exactly as written.",
+    "First write one plain sentence of at most 20 words, with no citation, that says what matters most right now.",
+    "Then write up to three groups, each introduced by its own plain line. \"Needs you\": someone waits on the user's answer, or there is something to pay, sign, confirm, fix or decide, or a security warning to check; most urgent first. \"Coming up\": events, trips, deliveries and deadlines that are still ahead, soonest first. \"Worth knowing\": other news a busy person would want. Leave out a group that would be empty. At most 8 bullets in all.",
+    "Every bullet starts with \"- \". It is one short sentence that starts with who it is from or what it is about, and says what happened or what to do. Keep names and amounts exactly as written. Say dates the way a person would today: \"today at 7 PM\", \"tomorrow\", \"Thursday\".",
+    "Work out every date against the time now: mail that said \"tomorrow\" yesterday means today. Leave out anything whose time has passed, anything a later message settled or canceled unless the cancellation itself is news, one-time codes, and routine or promotional mail. Merge threads about the same thing.",
+    "When nothing is worth a bullet, write only: Nothing needs you right now.",
     TRUTH,
-    "Write in the language most of the threads use. Plain text only: no markdown, no headings other than the two group lines, no intro or closing remarks.",
+    "Write in the language most of the mail from people uses. Plain text only: no markdown, no headings other than the group lines, no closing remarks.",
   ].filter(Boolean).join("\n\n");
 }
 

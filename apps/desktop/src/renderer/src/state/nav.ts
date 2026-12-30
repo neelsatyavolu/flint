@@ -35,6 +35,8 @@ export function pushRecent(list: Recent[], item: Recent, max: number = MAX_RECEN
 export type NavState = NavTarget & {
   search: string;
   searchOpen: boolean;
+  /** Goes up each time search is asked for, so an open field takes focus again. */
+  searchAsked: number;
   settingsOpen: boolean;
   settingsSection: string | undefined;
   /** The thread shown in the reader. */
@@ -42,6 +44,10 @@ export type NavState = NavTarget & {
   /** Keyboard cursor: a row key ("t12" or "b:newsletters"). */
   cursorKey: string | null;
   selected: ThreadId[];
+  /** Where a Shift selection starts: the last row picked without Shift. */
+  anchorKey: string | null;
+  /** What the last Shift selection added, so the next one from the same start replaces it. */
+  range: ThreadId[];
   sidebarCollapsed: boolean;
   narrowExpanded: boolean;
   expanded: Record<string, boolean>;
@@ -62,6 +68,10 @@ export type NavState = NavTarget & {
   openThread(id: ThreadId | null, opts?: { fromOutside?: boolean }): void;
   setCursor(key: string | null): void;
   toggleSelected(id: ThreadId): void;
+  /** Checks or unchecks one row, and starts any Shift selection there. */
+  check(id: ThreadId): void;
+  /** Shift: selects from the starting row to this one, keeping rows picked one by one. `between` lists the ids from a key to a key. */
+  extendTo(key: string, between: (from: string | null, to: string) => ThreadId[]): void;
   setSelected(ids: ThreadId[]): void;
   clearSelected(): void;
   toggleSidebar(narrow: boolean): void;
@@ -84,11 +94,14 @@ export function createNavStore(): NavStore {
     category: undefined,
     search: "",
     searchOpen: false,
+    searchAsked: 0,
     settingsOpen: false,
     settingsSection: undefined,
     openId: null,
     cursorKey: null,
     selected: [],
+    anchorKey: null,
+    range: [],
     sidebarCollapsed: readStored(COLLAPSED_KEY) === "1",
     narrowExpanded: false,
     expanded: { inbox: true },
@@ -103,7 +116,7 @@ export function createNavStore(): NavStore {
       if (recents !== get().recents) writeStored(RECENTS_KEY, JSON.stringify(recents));
       set({
         view: target.view, accountId: target.accountId, folderId: target.folderId, projectId: target.projectId, category: target.category,
-        search: "", searchOpen: false, settingsOpen: false, openId: null, cursorKey: null, selected: [], recents, listFilter: "all",
+        search: "", searchOpen: false, settingsOpen: false, openId: null, cursorKey: null, selected: [], anchorKey: null, range: [], recents, listFilter: "all",
       });
     },
     openCategory(category) {
@@ -116,7 +129,7 @@ export function createNavStore(): NavStore {
       set({ search, openId: null, cursorKey: null, selected: [] });
     },
     openSearch() {
-      set({ searchOpen: true, settingsOpen: false });
+      set({ searchOpen: true, settingsOpen: false, searchAsked: get().searchAsked + 1 });
     },
     closeSearch() {
       set({ searchOpen: false, search: "", openId: null, cursorKey: null, selected: [] });
@@ -132,7 +145,7 @@ export function createNavStore(): NavStore {
         set({ view: "inbox", accountId: undefined, folderId: undefined, projectId: undefined, category: undefined, search: "", searchOpen: false, settingsOpen: false, openId: id, cursorKey: threadKey(id), selected: [], listFilter: "all" });
         return;
       }
-      set({ openId: id, cursorKey: id === null ? get().cursorKey : threadKey(id), selected: [] });
+      set({ openId: id, cursorKey: id === null ? get().cursorKey : threadKey(id), selected: [], anchorKey: null, range: [] });
     },
     setCursor(key) {
       set({ cursorKey: key });
@@ -140,13 +153,24 @@ export function createNavStore(): NavStore {
     toggleSelected(id) {
       const { selected, openId } = get();
       const base = selected.length === 0 && openId !== null && openId !== id ? [openId] : selected;
-      set({ selected: base.includes(id) ? base.filter((x) => x !== id) : [...base, id] });
+      set({ selected: base.includes(id) ? base.filter((x) => x !== id) : [...base, id], anchorKey: threadKey(id), range: [] });
+    },
+    check(id) {
+      const { selected } = get();
+      set({ selected: selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id], cursorKey: threadKey(id), anchorKey: threadKey(id), range: [] });
+    },
+    extendTo(key, between) {
+      const { selected, range, anchorKey, cursorKey, openId } = get();
+      const from = anchorKey ?? cursorKey ?? (openId !== null ? threadKey(openId) : null) ?? key;
+      const next = between(from, key);
+      const kept = selected.filter((id) => !range.includes(id) && !next.includes(id));
+      set({ selected: [...kept, ...next], range: next, anchorKey: from, cursorKey: key });
     },
     setSelected(ids) {
-      set({ selected: ids });
+      set({ selected: ids, anchorKey: null, range: [] });
     },
     clearSelected() {
-      if (get().selected.length) set({ selected: [] });
+      if (get().selected.length) set({ selected: [], anchorKey: null, range: [] });
     },
     toggleSidebar(narrow) {
       if (narrow) {
@@ -187,6 +211,13 @@ export function useNav<T>(selector: (s: NavState) => T): T {
 
 type QueryNav = Pick<NavState, "view" | "accountId" | "folderId" | "projectId" | "category" | "search" | "searchOpen"> & { listFilter?: ListFilter };
 
+/** Views where archiving changes nothing the user can see. */
+const NO_ARCHIVE_VIEWS = new Set(["archive", "trash", "spam", "folder"]);
+/** Whether archiving does something in the list on screen. Search spans every folder, so it does there. */
+export function canArchiveIn(nav: Pick<NavState, "view" | "searchOpen" | "search">): boolean {
+  return (nav.searchOpen && nav.search.trim() !== "") || !NO_ARCHIVE_VIEWS.has(nav.view);
+}
+
 /** Views that offer the quick filter (account views are the inbox scoped to one account). */
 export function filterable(nav: Pick<NavState, "view" | "searchOpen" | "search">): boolean {
   return (nav.view === "inbox" || nav.view === "folder" || nav.view === "project") && !(nav.searchOpen && nav.search.trim());
@@ -215,6 +246,7 @@ export function buildQuery(nav: QueryNav, settings: Pick<Settings, "inbox"> | un
 function viewQuery(nav: QueryNav, settings: Pick<Settings, "inbox"> | undefined, sort: "newest" | "oldest"): ThreadQuery | null {
   switch (nav.view) {
     case "home":
+    case "calendar":
     case "receipts":
     case "agent_activity":
     case "scheduled":

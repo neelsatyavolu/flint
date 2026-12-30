@@ -21,7 +21,7 @@ const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g,
 const textToHtml = (text: string): string => text.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
 
 export type DraftsApi = Pick<FlintApi,
-  "createDraft" | "getDraft" | "updateDraft" | "deleteDraft" | "listDrafts" | "openServerDraft" | "addAttachment" | "removeAttachment">;
+  "createDraft" | "getDraft" | "updateDraft" | "deleteDraft" | "listDrafts" | "openServerDraft" | "deleteServerDraft" | "addAttachment" | "removeAttachment">;
 
 const address = z.object({
   name: z.string().max(300),
@@ -222,6 +222,19 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     return result;
   }
 
+  async function deleteDraft(id: number): Promise<void> {
+    const draft = store.getDraft(parse(z.number().int().positive(), id));
+    if (!draft) return;
+    assertAgentMayChange(draft, true);
+    if (store.findOpenScheduledForDraft(draft.id)?.status === "sending") {
+      throw new FlintError("conflict", "This message is being sent right now.");
+    }
+    await serverDrafts.remove(draft.id);
+    await removeDraftDir(draftDir(ctx.platform.dataDir, draft.id));
+    ctx.scheduler.poke();
+    changed(draft);
+  }
+
   /** The account a patch moves the draft to, and the address it sends from. */
   function resolveSender(draft: Draft, patch: z.infer<typeof patchSchema>): { account: Account; from: string } {
     const wanted = patch.from?.toLowerCase();
@@ -253,6 +266,16 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
 
     openServerDraft,
 
+    async deleteServerDraft(rawId) {
+      if (ctx.caller()) throw new FlintError("permission", "Agents can't delete drafts they didn't write.");
+      const msg = store.getMessage(parse(z.number().int().positive(), rawId));
+      if (!msg) return;
+      const linked = store.findDraftByServerCopy(msg.accountId, msg.messageId, msg.folderId, msg.uid);
+      if (linked) return deleteDraft(linked.id);
+      if (!msg.draft && store.getFolderByRole(msg.accountId, "drafts")?.id !== msg.folderId) throw new FlintError("invalid", "That message isn't a draft.");
+      await ctx.draftDeletes.discard(msg.accountId, { messageId: msg.messageId, path: store.requireFolder(msg.folderId).path, uid: msg.uid });
+    },
+
     async updateDraft(id, rawPatch) {
       const patch = parse(patchSchema, rawPatch);
       const draft = store.requireDraft(parse(z.number().int().positive(), id));
@@ -279,19 +302,7 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
       return updated;
     },
 
-    async deleteDraft(id) {
-      const draft = store.getDraft(parse(z.number().int().positive(), id));
-      if (!draft) return;
-      assertAgentMayChange(draft, true);
-      if (store.findOpenScheduledForDraft(draft.id)?.status === "sending") {
-        throw new FlintError("conflict", "This message is being sent right now.");
-      }
-      await serverDrafts.remove(draft.id);
-      store.deleteDraft(draft.id);
-      await removeDraftDir(draftDir(ctx.platform.dataDir, draft.id));
-      ctx.scheduler.poke();
-      changed(draft);
-    },
+    deleteDraft,
 
     async addAttachment(draftId, filePath) {
       if (ctx.caller()) throw new FlintError("permission", "Agents can't attach files from this computer.");

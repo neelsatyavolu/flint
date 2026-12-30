@@ -17,8 +17,10 @@ public protocol TransportRunner: Sendable {
 
 extension MailTransport {
     /// Selects `path` (read-write unless asked) and runs `body` against it.
-    func withMailbox<T: Sendable>(_ path: String, readOnly: Bool = false, _ body: () async throws -> T) async throws -> T {
-        _ = try await select(path, readOnly: readOnly, qresync: nil)
+    /// Throws when the mailbox was rebuilt since `uidValidity` was read: its UIDs mean other messages now.
+    func withMailbox<T: Sendable>(_ path: String, readOnly: Bool = false, uidValidity: Int? = nil, _ body: () async throws -> T) async throws -> T {
+        let open = try await select(path, readOnly: readOnly, qresync: nil).mailbox
+        if let uidValidity, uidValidity != open.uidValidity { throw FlintError(.invalid, "The folder was rebuilt on the server.") }
         return try await body()
     }
 }
@@ -29,6 +31,8 @@ public struct ActionError: Hashable, Sendable {
     public var folderPath: String
     public var uid: Int
     public var message: String
+    /// The server was not reached, or may be half done, so the operation can be sent again later.
+    public var unreachable = false
 }
 
 public struct ActionReport: Hashable, Sendable {
@@ -45,6 +49,9 @@ public struct ActionReport: Hashable, Sendable {
     }
 
     public static let success = ActionReport()
+
+    /// Failed messages whose operation never got an answer.
+    var unreached: Set<MessageRowID> { Set(errors.filter(\.unreachable).map(\.messageRowId)) }
 
     public static func merged(_ reports: [ActionReport]) -> ActionReport { ActionReport(errors: reports.flatMap(\.errors)) }
 }
@@ -113,6 +120,10 @@ public struct ServerActions: Sendable {
         case .trash, .spam: return await toRole(locs, folder.role!)
         case .archive, .all: return await archive(locs)
         case .inbox: return await moveToInbox(locs)
+        case .drafts:
+            var errors: [ActionError] = []
+            await move(locs, to: Target(id: folder.id, path: folder.path), op: "moveToFolder", errors: &errors)
+            return ActionReport(errors: errors)
         default: break
         }
         var errors: [ActionError] = []
@@ -166,7 +177,7 @@ public struct ServerActions: Sendable {
                     }
                 }
             } catch {
-                Self.pushAll(&local, group.locs, op: op, message: Self.describe(error))
+                Self.pushAll(&local, group.locs, op: op, message: Self.describe(error), unreachable: Self.isUnreachable(error))
             }
         }
         errors += local
@@ -186,9 +197,9 @@ public struct ServerActions: Sendable {
             }
             do {
                 let moved: [Int: Int] = try await runner.run { t in
-                    try await t.withMailbox(group.path) { try await t.move(.uids(group.locs.map(\.uid)), to: inbox) }
+                    try await t.withMailbox(group.path, uidValidity: group.locs.first?.uidValidity) { try await t.move(.uids(group.locs.map(\.uid)), to: inbox) }
                 }
-                guard !moved.isEmpty else { throw FlintError(.network, "The server restored the message to the inbox but did not report where it went.") }
+                guard !moved.isEmpty else { throw FlintError(.invalid, "The server restored the message to the inbox but did not report where it went.") }
                 let fresh = Array(moved.values).sorted()
                 try await runner.run { t in
                     try await t.withMailbox(inbox) {
@@ -197,7 +208,7 @@ public struct ServerActions: Sendable {
                     }
                 }
             } catch {
-                Self.pushAll(&errors, group.locs, op: op, message: Self.describe(error))
+                Self.pushAll(&errors, group.locs, op: op, message: Self.describe(error), unreachable: Self.isUnreachable(error))
             }
         }
     }
@@ -249,9 +260,9 @@ public struct ServerActions: Sendable {
                 continue
             }
             do {
-                try await runner.run { t in try await t.withMailbox(group.path) { try await body(t, group) } }
+                try await runner.run { t in try await t.withMailbox(group.path, uidValidity: group.locs.first?.uidValidity) { try await body(t, group) } }
             } catch {
-                Self.pushAll(&errors, group.locs, op: op, message: Self.describe(error))
+                Self.pushAll(&errors, group.locs, op: op, message: Self.describe(error), unreachable: Self.isUnreachable(error))
             }
         }
     }
@@ -278,13 +289,19 @@ public struct ServerActions: Sendable {
     private static func inTrashOrSpam(_ l: MessageLocation) -> Bool { l.folderRole == .trash || l.folderRole == .spam }
     private static func staysPut(_ l: MessageLocation) -> Bool { l.folderRole == .sent || l.folderRole == .drafts }
 
+    /// True when the server was never reached, the connection dropped or a move ended half way, as opposed to a server that said no.
+    static func isUnreachable(_ error: Error) -> Bool {
+        guard let flint = error as? FlintError else { return error is CancellationError }
+        return flint.code == .network || flint.code == .auth || flint.code == .conflict
+    }
+
     private static func describe(_ error: Error) -> String {
         if let flint = error as? FlintError { return flint.message }
         return "The server refused the change."
     }
 
-    private static func pushAll(_ errors: inout [ActionError], _ locs: [MessageLocation], op: String, message: String) {
-        errors += locs.map { ActionError(op: op, messageRowId: $0.messageRowId, folderPath: $0.folderPath, uid: $0.uid, message: message) }
+    private static func pushAll(_ errors: inout [ActionError], _ locs: [MessageLocation], op: String, message: String, unreachable: Bool = false) {
+        errors += locs.map { ActionError(op: op, messageRowId: $0.messageRowId, folderPath: $0.folderPath, uid: $0.uid, message: message, unreachable: unreachable) }
     }
 
     private static func failAll(_ locs: [MessageLocation], op: String, message: String) -> ActionReport {

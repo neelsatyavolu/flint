@@ -6,7 +6,7 @@ import { openSettings } from "./events";
 export function NotConnected({ compact = false }: { compact?: boolean }): JSX.Element {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: compact ? "8px 0" : "12px 0" }}>
-      <span className="t-body" style={{ color: "var(--fg-2)" }}>Connect ChatGPT or Grok in Settings → +AI</span>
+      <span className="t-body" style={{ color: "var(--fg-2)" }}>Set up +AI to use this</span>
       <Button size="sm" variant="ghost" onClick={() => openSettings("ai")}>Open settings</Button>
     </div>
   );

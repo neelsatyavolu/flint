@@ -71,7 +71,7 @@ describe("connect via the engine", () => {
 describe("run", () => {
   it("throws ai_not_connected before doing anything", async () => {
     const { engine, f } = await setup({}, { connected: false });
-    await expect(engine.run({ kind: "summarize", threadId: 1 }, () => {})).rejects.toMatchObject({ code: "ai_not_connected", message: "Connect ChatGPT or Grok in Settings → +AI" });
+    await expect(engine.run({ kind: "summarize", threadId: 1 }, () => {})).rejects.toMatchObject({ code: "ai_not_connected", message: "Set up +AI in Settings → +AI" });
     await expect(engine.runToText({ kind: "summarize", threadId: 1 })).rejects.toMatchObject({ code: "ai_not_connected" });
     expect(f.calls).toHaveLength(0);
   });

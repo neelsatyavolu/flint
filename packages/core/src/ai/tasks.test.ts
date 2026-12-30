@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FlintError } from "../types";
-import { OutputRejected, parseQuickReplies, parseTask, planTask } from "./tasks";
+import { OutputRejected, partsComplete, parseQuickReplies, parseTask, planTask } from "./tasks";
 import { baseSettings, makeContext } from "./testing";
 
 const a = { name: "Ana", address: "ana@x.com" };
@@ -21,6 +21,14 @@ describe("parseTask", () => {
   });
 });
 
+describe("partsComplete", () => {
+  it("wants every part back with its markers", () => {
+    expect(partsComplete(["a <1>b</1>", "c"], "[[1]] x <1>y</1>\n[[2]] z")).toBe(true);
+    expect(partsComplete(["a <1>b</1>", "c"], "[[1]] x <1>y\n[[2]] z")).toBe(false);
+    expect(partsComplete(["a", "c"], "[[1]] x")).toBe(false);
+  });
+});
+
 describe("parseQuickReplies", () => {
   it("parses a plain array and fenced output", () => {
     expect(parseQuickReplies('["Yes.","No.","Later."]')).toEqual(["Yes.", "No.", "Later."]);
@@ -28,8 +36,12 @@ describe("parseQuickReplies", () => {
     expect(parseQuickReplies('Here you go: ["a","b","c"] hope it helps')).toEqual(["a", "b", "c"]);
     expect(parseQuickReplies('{"replies":["a","b","c"]}')).toEqual(["a", "b", "c"]);
   });
-  it("rejects wrong counts, long replies and junk", () => {
-    expect(() => parseQuickReplies('["a","b"]')).toThrow(OutputRejected);
+  it("takes fewer than three, or none", () => {
+    expect(parseQuickReplies('["Perfect, thank you!"]')).toEqual(["Perfect, thank you!"]);
+    expect(parseQuickReplies("[]")).toEqual([]);
+  });
+  it("rejects too many, long replies and junk", () => {
+    expect(() => parseQuickReplies('["a","b","c","d"]')).toThrow(OutputRejected);
     expect(() => parseQuickReplies('["a","b","one two three four five six seven eight nine ten eleven twelve thirteen"]')).toThrow(OutputRejected);
     expect(() => parseQuickReplies("sure!")).toThrow(OutputRejected);
     expect(() => parseQuickReplies('[1,2,3]')).toThrow(OutputRejected);

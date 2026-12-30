@@ -79,8 +79,7 @@ enum DraftCleanup {
         _ sent: ScheduledSend, store: any Store, serverDrafts: ServerDrafts, draftsDirectory: URL, emit: @Sendable (FlintEvent) -> Void
     ) async {
         guard let draft = try? await store.draft(id: sent.draftId) else { return }
-        await serverDrafts.remove(draft.id)
-        try? await store.deleteDraft(draft.id)
+        try? await serverDrafts.remove(draft.id)
         DraftFiles.removeDirectory(DraftFiles.directory(draftsDirectory, draftId: draft.id))
         emit(.mailChanged(accountId: draft.accountId, threadIds: draft.threadId.map { [$0] } ?? []))
     }

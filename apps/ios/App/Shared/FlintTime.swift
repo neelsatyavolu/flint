@@ -1,5 +1,6 @@
 import FlintModel
 import Foundation
+import Synchronization
 
 /// Date and time text, ported from `lib/format.ts` of the desktop app so a thread reads the same on both. Construct it with
 /// a calendar and locale to test; the app uses `FlintTime.current`.
@@ -13,16 +14,23 @@ struct FlintTime: Sendable {
     }
 
     static var current: FlintTime { FlintTime() }
+    /// Making a formatter is slow and every row needs one.
+    private static let formatters = Mutex<[String: DateFormatter]>([:])
 
     private var usesEnglishPatterns: Bool { locale.language.languageCode?.identifier == "en" }
 
     private func format(_ pattern: String, template: String, _ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        if usesEnglishPatterns { formatter.dateFormat = pattern } else { formatter.setLocalizedDateFormatFromTemplate(template) }
-        return formatter.string(from: date)
+        let key = "\(pattern)|\(locale.identifier)|\(calendar.identifier)|\(calendar.timeZone.identifier)"
+        return Self.formatters.withLock { made in
+            if let formatter = made[key] { return formatter.string(from: date) }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            if usesEnglishPatterns { formatter.dateFormat = pattern } else { formatter.setLocalizedDateFormatFromTemplate(template) }
+            made[key] = formatter
+            return formatter.string(from: date)
+        }
     }
 
     private func date(_ ms: EpochMs) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }

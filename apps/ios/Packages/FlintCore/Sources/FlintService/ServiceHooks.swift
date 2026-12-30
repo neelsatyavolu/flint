@@ -14,6 +14,11 @@ final class ServiceHooks: AccountLifecycle, AuthFailureSink, Sendable {
     }
 
     private let bound = Mutex<Bound?>(nil)
+    private let waiting = Mutex<(@Sendable (AccountID) async -> Void)?>(nil)
+
+    /// What to run on an account before each of its syncs: actions and draft deletes the server has not got yet.
+    func bindWaiting(_ send: @escaping @Sendable (AccountID) async -> Void) { waiting.withLock { $0 = send } }
+    func sendWaiting(_ id: AccountID) async { await waiting.withLock { $0 }?(id) }
 
     func bind(sync: SyncManager, emit: @escaping @Sendable (FlintEvent) -> Void, cacheDirectory: URL) {
         bound.withLock { $0 = Bound(sync: sync, emit: emit, cacheDirectory: cacheDirectory) }

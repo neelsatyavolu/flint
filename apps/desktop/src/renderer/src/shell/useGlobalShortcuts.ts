@@ -3,7 +3,9 @@ import { undoLatestSend } from "../features/compose/useSendFlow";
 import { parseCombo, shortcuts } from "../lib/shortcuts";
 import { readStored, writeStored } from "../lib/storage";
 import { listStore } from "../state/listStore";
+import { moveInThread } from "../features/mail/threadMoves";
 import { navStore } from "../state/nav";
+import { travel } from "../state/navHistory";
 import type { AppCommands } from "./useAppCommands";
 
 /** Whether a key press should be left to a menu or dialog that is open. */
@@ -123,6 +125,7 @@ export function useGlobalShortcuts(cmds: AppCommands): void {
     const mail = () => !surfaceOpen() && c().inMailView();
     const act = () => mail() && actionTargetReady();
     const rows = () => mail() && rowsReady();
+    const reading = () => mail() && nav().openId !== null;
     const any = () => !surfaceOpen();
     const nav = () => navStore.getState();
     // Each combo is registered on its own so the single-key toggle can turn off "e" but keep "ArrowDown".
@@ -150,6 +153,8 @@ export function useGlobalShortcuts(cmds: AppCommands): void {
       reg("x", () => c().toggleSelect(), rows),
       reg(["j", "ArrowDown"], () => c().step(1), rows),
       reg(["k", "ArrowUp"], () => c().step(-1), rows),
+      reg(["shift+j", "shift+ArrowDown"], () => c().step(1, true), rows),
+      reg(["shift+k", "shift+ArrowUp"], () => c().step(-1, true), rows),
       reg(["Enter", "o"], () => c().openCursor(), () => rows() && idleFocus()),
       reg("Escape", () => (escapeStep() ? undefined : false), () => true),
       reg(["/", "mod+f"], () => nav().openSearch(), () => !surfaceOpen() && !nav().settingsOpen, { allowInInput: false }),
@@ -160,6 +165,16 @@ export function useGlobalShortcuts(cmds: AppCommands): void {
       reg("g d", () => nav().go({ view: "drafts" }), any),
       reg("g p", () => nav().go({ view: "pinned" }), any),
       reg("g h", () => nav().go({ view: "home" }), any),
+      reg("g c", () => nav().go({ view: "calendar" }), any),
+      reg("g a", () => nav().go({ view: "archive" }), any),
+      reg("g t", () => nav().go({ view: "trash" }), any),
+      reg("g z", () => nav().go({ view: "snoozed" }), any),
+      reg("mod+[", () => (travel("back") ? undefined : false), any),
+      reg("mod+]", () => (travel("forward") ? undefined : false), any),
+      reg("n", () => moveInThread("next"), reading),
+      reg("p", () => moveInThread("previous"), reading),
+      reg(";", () => moveInThread("expand"), reading),
+      reg(":", () => moveInThread("collapse"), reading),
       reg("mod+,", () => nav().openSettings(), () => true, { allowInInput: true }),
       reg("mod+\\", () => c().toggleSidebar(), () => true, { allowInInput: true }),
       reg("?", () => nav().showOverlay("shortcuts"), any),

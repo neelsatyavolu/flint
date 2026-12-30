@@ -1,0 +1,16 @@
+.lists { display: flex; flex-direction: column; gap: 14px; }
+.source { margin: 0 0 2px; padding: 0 8px; font: 400 12px / 20px var(--font-ui); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row { display: flex; align-items: center; height: 30px; border-radius: var(--r-control); }
+.row:hover { background: var(--hover); }
+.label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 100%; padding-left: 8px; }
+.label input { position: absolute; opacity: 0; width: 15px; height: 15px; }
+.box { flex: none; display: grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid var(--c); border-radius: 4px; color: transparent; transition: background-color var(--dur-fast) var(--ease); }
+.label input:checked + .box { background: var(--c); color: #ffffff; }
+.label input:focus-visible + .box { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--text-body) / 20px var(--font-ui); color: var(--fg); }
+.swatch { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; background: transparent; border-radius: var(--r-control); opacity: 0; }
+.row:hover .swatch, .swatch:focus-visible, .swatch[aria-expanded="true"] { opacity: 1; }
+.swatch i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.palette { min-width: 0; display: grid; grid-template-columns: repeat(5, 28px); gap: 4px; padding: 8px; }
+.pick { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--c); color: #ffffff; transition: scale var(--dur-spring) var(--spring); }
+.pick:hover { scale: 1.1; }

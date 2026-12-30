@@ -9,7 +9,7 @@ export {
 } from "./google-oauth";
 export { buildMime, buildReplyDraft, prefixedSubject, extractDataImages, newMessageId, type MimeInput, type ReplySource, type ReplyDraft, type ReplyOptions } from "./compose";
 export {
-  createSmtp, sendMessage, sendTracked, sendUntracked, fileSentCopy, appendDraft, deleteDraftByUid, replaceDraft, allRecipients,
+  createSmtp, sendMessage, sendTracked, sendUntracked, fileSentCopy, appendDraft, purgeDraft, replaceDraft, allRecipients,
   type Smtp, type Envelope, type SentFolders, type SendInput, type SendTrackedInput, type SendOutcome, type TrackedRecipient,
 } from "./send";
 export { ServerActions, type ActionError, type ActionReport } from "./actions";

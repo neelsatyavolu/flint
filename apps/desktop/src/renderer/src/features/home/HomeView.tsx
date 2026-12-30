@@ -1,10 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Eye, Paperclip, Search, SquarePen } from "lucide-react";
 import clsx from "clsx";
-import type { FlintApi, ThreadListItem, TrackedMessage } from "@flint/core";
+import type { FlintApi, HomeData, ThreadListItem, TrackedMessage } from "@flint/core";
 import { useFlintQuery } from "../../lib/hooks";
 import { formatListTime, formatParticipants } from "../../lib/format";
-import { useResolvedTheme } from "../../lib/theme";
 import { Avatar, Button, IconButton, Skeleton } from "../../ui";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { useApp } from "../../state/AppContext";
@@ -12,18 +11,22 @@ import { navStore } from "../../state/nav";
 import { compose } from "../mail/mailCommands";
 import { rowAvatar } from "../mail/rowText";
 import { receiptMarker } from "../../state/receiptText";
+import { useBrief } from "./brief";
 import { greeting } from "./greeting";
 import { CatchMeUp } from "./CatchMeUp";
-import { HomeBlock } from "./HomeBlock";
+import { HomeBlock, homeOpened } from "./HomeBlock";
 import { NeedsReplyList, useNeedsReply } from "./NeedsReply";
 import { bumpSceneOffset, parseSceneOffset, pickScene, readSceneMode, readSceneOffsetRaw, writeSceneMode, type SceneMode } from "./scene";
 import { SCENES } from "./scenes";
 import { useNow } from "./useNow";
 import { Backdrop, useSceneLayers } from "./widgets/Backdrop";
 import { Hero, SceneMenu } from "./widgets/Hero";
+import { Nothing } from "./widgets/Nothing";
 import { RecentDrafts, useDrafts } from "./widgets/RecentDrafts";
 import { Today } from "./widgets/Today";
-import { todayRows } from "./widgets/todayRows";
+import { showInCalendar } from "../calendar/calendarStore";
+import { at, dayOf, timeText } from "../calendar/dates";
+import { eventRows, todayRows } from "./widgets/todayRows";
 import { WaitingForOk } from "./widgets/WaitingForOk";
 import styles from "./HomeView.module.css";
 
@@ -71,15 +74,15 @@ function Block({ title, children, empty }: { title: string; children: ReactNode;
   return <HomeBlock title={title}>{children}</HomeBlock>;
 }
 
-/** Photo or Plain, and today's "Next photo" shift. Per device; works without storage for the session. */
-function useSceneChoice(now: number) {
-  const theme = useResolvedTheme();
-  const [mode, setModeState] = useState<SceneMode>(readSceneMode);
+/** Photo or Plain (`usual` until one was chosen), and today's "Next photo" shift. Per device; works without storage for the session. */
+function useSceneChoice(now: number, usual: SceneMode) {
+  const [chosen, setChosen] = useState<SceneMode | null>(readSceneMode);
+  const mode = chosen ?? usual;
   const [offsetRaw, setOffsetRaw] = useState(readSceneOffsetRaw);
-  const scene = mode === "photo" ? pickScene(now, SCENES, parseSceneOffset(offsetRaw, now), theme === "light" ? "light" : undefined) : null;
+  const scene = mode === "photo" ? pickScene(now, SCENES, parseSceneOffset(offsetRaw, now)) : null;
   const setMode = (next: SceneMode) => {
     writeSceneMode(next);
-    setModeState(next);
+    setChosen(next);
   };
   const next = () => setOffsetRaw((raw) => bumpSceneOffset(raw, Date.now()));
   return { mode, scene, setMode, next };
@@ -115,39 +118,74 @@ export function waitingLine(names: readonly string[]): string | null {
 /** Still loading for the first time: its block may be about to appear. */
 const pending = (q: { data: unknown; error: Error | undefined }) => q.data === undefined && !q.error;
 
+let lastHome: HomeData | undefined;
+
+/** True once `on` has lasted long enough to be worth a loading page. */
+function useSlow(on: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!on) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 140);
+    return () => clearTimeout(t);
+  }, [on]);
+  return on && slow;
+}
+
 export function HomeView() {
+  useState(homeOpened);
   const now = useNow(60_000);
   const { sidebar } = useApp();
-  const { data, loading, error, refetch } = useFlintQuery((api) => api.getHome(), [], { refetchOn: ["receipt"] });
+  const home = useFlintQuery((api) => api.getHome(), [], { refetchOn: ["receipt"] });
+  const { loading, error, refetch } = home;
+  // What Home showed last time stands in while it is read again, so coming back never flashes a loading page.
+  if (home.data) lastHome = home.data;
+  const data = home.data ?? (error ? undefined : lastHome);
+  const slow = useSlow(loading && !data);
   const scheduledQ = useFlintQuery((api) => api.listScheduled(), [], { refetchOn: ["send"] });
   const scheduled = scheduledQ.data ?? [];
-  const snoozed = useFlintQuery(listSnoozed, []).data ?? [];
+  const snoozedQ = useFlintQuery(listSnoozed, []);
+  const snoozed = snoozedQ.data ?? [];
+  const today = dayOf(now);
+  const eventsQ = useFlintQuery((api) => api.listEvents({ from: at(today), to: at(today, 1440) }), [today], { refetchOn: ["calendar"], mail: false });
+  const events = eventsQ.data?.events ?? [];
   const needsReply = useNeedsReply();
+  const brief = useBrief();
   const drafts = useDrafts();
-  const choice = useSceneChoice(now);
-  const { layers, shown, onLoad } = useSceneLayers(choice.scene);
-
   const firstSync = sidebar?.accounts.some((a) => a.sync.state === "syncing" && !a.sync.lastSyncAt) ?? false;
   const waiting = scheduled.some((s) => s.status === "awaiting_approval");
-  const others = !pending(needsReply) && !pending(drafts) && !needsReply.data?.length && !drafts.data?.length && !todayRows(snoozed, scheduled, now).length;
-  const nothing = data && !data.unreadPeople.length && !data.pinned.length && !data.awaitingReply.length && !data.recentReceipts.length && !waiting && others;
-  // Someone waiting on a reply is already listed above.
-  const waitingIds = new Set(needsReply.data?.map((r) => r.threadId));
-  const unread = (data?.unreadPeople ?? []).filter((i) => !waitingIds.has(i.id));
+  const settled = !pending(home) && !pending(needsReply) && !pending(drafts) && !pending(scheduledQ) && !pending(snoozedQ) && !pending(eventsQ);
+  const clear = Boolean(data) && settled && !firstSync && !waiting && !data?.unreadPeople.length && !needsReply.data?.length
+    && !todayRows(snoozed, scheduled, now).length && !brief?.digest.groups.some((g) => g.items.length);
+  const rest = Boolean(data?.pinned.length || data?.awaitingReply.length || data?.recentReceipts.length || drafts.data?.length);
+  const [restOpen, setRestOpen] = useState(false);
+  const nothing = clear && !(rest && restOpen);
+  const choice = useSceneChoice(now, nothing ? "photo" : "plain");
+  const { layers, shown, onLoad } = useSceneLayers(choice.scene);
+  // Each conversation shows once: in the brief, else as waiting on a reply, else as unread.
+  const cited = brief?.cited ?? new Set<number>();
+  const replies = (needsReply.data ?? []).filter((r) => !cited.has(r.threadId));
+  const waitingIds = new Set(replies.map((r) => r.threadId));
+  const unread = (data?.unreadPeople ?? []).filter((i) => !waitingIds.has(i.id) && !cited.has(i.id));
+  const [soon] = nothing ? eventRows(events, now).filter((e) => !e.allDay) : [];
+  const next = soon ? { text: `${soon.at <= now ? "Now" : `Next, ${timeText(soon.at)}`}: ${soon.subject}`, onOpen: () => showInCalendar(today, soon.eventId) } : null;
+  const lead = brief?.lead ?? waitingLine((needsReply.data ?? []).map((r) => r.from.name || r.from.address));
   const sceneStyle = shown ? ({ "--photo-scrim": shown.scrim } as CSSProperties) : undefined;
 
   return (
-    <div className={clsx(styles.home, choice.scene && styles.photoOn, shown && styles.scenic)} style={sceneStyle}>
+    <div className={clsx(styles.home, choice.scene && styles.photoOn, shown && styles.scenic)} style={sceneStyle} data-ink={shown?.ink} data-foot-ink={shown?.footInk}>
       <Backdrop layers={layers} onLoad={onLoad} ready={shown !== null} />
       <PaneHeader className={styles.header}>
         <SceneMenu mode={choice.mode} onMode={choice.setMode} onNext={choice.next} />
         <IconButton label="Search" shortcut="/" className={styles.sceneButton} onClick={openSearch}><Search size={17} strokeWidth={1.6} /></IconButton>
         <Button variant="primary" size="sm" icon={<SquarePen size={15} strokeWidth={1.6} />} onClick={compose} data-compose-origin="">Compose</Button>
       </PaneHeader>
+      {nothing && data ? (
+        <Nothing greeting={greeting(now, data.greetingName)} now={now} next={next} scene={shown} onRest={rest ? () => setRestOpen(true) : null} />
+      ) : (
       <div className={styles.scroll}>
-        <Hero title={data ? greeting(now, data.greetingName) : "Home"} now={now} lead={waitingLine((needsReply.data ?? []).map((r) => r.from.name || r.from.address))} scene={shown} />
+        <Hero title={greeting(now, data?.greetingName ?? "")} now={now} lead={lead} scene={shown} />
         <div className={styles.sheet}>
-          {loading && !data && !error ? (
+          {slow ? (
             <div className={styles.skeletons}><Skeleton width="30%" /><Skeleton width="90%" height={24} /><Skeleton width="85%" height={24} /><Skeleton width="88%" height={24} /></div>
           ) : null}
 
@@ -162,9 +200,9 @@ export function HomeView() {
           {data ? (
             <>
               <WaitingForOk scheduled={scheduled} onStale={scheduledQ.refetch} />
-              <NeedsReplyList rows={needsReply.data ?? []} now={now} />
               <CatchMeUp />
-              <Today snoozed={snoozed} scheduled={scheduled} now={now} />
+              <Today events={events} snoozed={snoozed} scheduled={scheduled} now={now} />
+              <NeedsReplyList rows={replies} now={now} />
               <Block title="Unread from people" empty={!unread.length}>
                 {unread.map((i) => <ThreadLine key={i.id} item={i} now={now} />)}
               </Block>
@@ -178,13 +216,12 @@ export function HomeView() {
                 {data.recentReceipts.map((r) => <ReceiptLine key={r.trackedId} item={r} now={now} />)}
               </Block>
               <RecentDrafts all={drafts.data ?? []} now={now} />
-              {nothing ? (
-                <p className={clsx("t-headline-sm", styles.quiet)} role="status">{firstSync ? "Getting your mail…" : "Nothing needs you right now."}</p>
-              ) : null}
+              {firstSync && !unread.length ? <p className={clsx("t-headline-sm", styles.quiet)} role="status">Getting your mail…</p> : null}
             </>
           ) : null}
         </div>
       </div>
+      )}
     </div>
   );
 }

@@ -5,8 +5,8 @@ import { flint } from "../../../lib/api";
 import * as host from "../../../lib/host";
 import { useAiConnect } from "./useAiConnect";
 
-const connected = (provider: "codex" | "grok"): AiStatus => ({ provider, connected: true, model: "m", models: [], enabled: true });
-const idle: AiStatus = { provider: null, connected: false, model: null, models: [], enabled: true };
+const connected = (provider: "codex" | "grok"): AiStatus => ({ provider, connected: true, model: "m", models: [], enabled: true, onDevice: "ready", signedIn: provider });
+const idle: AiStatus = { provider: null, connected: false, model: null, models: [], enabled: true, onDevice: "ready", signedIn: null };
 
 beforeEach(() => {
   vi.useFakeTimers();

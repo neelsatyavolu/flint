@@ -124,6 +124,10 @@ enum SearchSQL {
             parts.append("\(f.negated ? "NOT " : "")m.account_id IN (SELECT id FROM accounts WHERE lower(email) = ? OR id = ?)")
             params.append(contentsOf: [.text(f.value), .text(f.value)])
         }
+        for f in p.filename {
+            parts.append("\(f.negated ? "NOT " : "")EXISTS (SELECT 1 FROM attachments xt WHERE xt.message_id = m.id AND xt.filename LIKE ? ESCAPE '\\')")
+            params.append(.text("%\(SQL.escapeLike(f.value))%"))
+        }
         if let v = p.hasAttachment { parts.append("m.has_attachments = \(v ? 1 : 0)") }
         if let v = p.unread { parts.append("m.seen = \(v ? 0 : 1)") }
         if let v = p.pinned { parts.append(v ? "t.pinned = 1" : "t.pinned = 0") }
@@ -131,6 +135,9 @@ enum SearchSQL {
             parts.append(v ? "(t.snoozed_until IS NOT NULL AND t.snoozed_until > ?)" : "(t.snoozed_until IS NULL OR t.snoozed_until <= ?)")
             params.append(.int(now))
         }
+        if let v = p.muted { parts.append(v ? "t.muted = 1" : "t.muted = 0") }
+        if let v = p.larger { parts.append("m.size > ?"); params.append(.int(v)) }
+        if let v = p.smaller { parts.append("m.size < ?"); params.append(.int(v)) }
         if let v = p.before { parts.append("m.date < ?"); params.append(.int(v)) }
         if let v = p.after { parts.append("m.date >= ?"); params.append(.int(v)) }
 
@@ -141,7 +148,7 @@ enum SearchSQL {
     /// True when the search has nothing to match on, so the caller can return an empty page.
     static func isEmpty(_ p: ParsedSearch) -> Bool {
         !p.terms.contains { !words($0.text).isEmpty }
-            && p.from.count + p.to.count + p.cc.count + p.subject.count + p.in.count + p.account.count == 0
-            && p.hasAttachment == nil && p.unread == nil && p.pinned == nil && p.snoozed == nil && p.before == nil && p.after == nil
+            && p.from.count + p.to.count + p.cc.count + p.subject.count + p.in.count + p.account.count + p.filename.count == 0
+            && p.hasAttachment == nil && p.unread == nil && p.pinned == nil && p.snoozed == nil && p.muted == nil && p.larger == nil && p.smaller == nil && p.before == nil && p.after == nil
     }
 }

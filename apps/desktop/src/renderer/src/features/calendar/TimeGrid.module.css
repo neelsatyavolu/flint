@@ -1,0 +1,66 @@
+/* Calendar colors (DESIGN.md §5 "Calendar"): --c is the calendar's own color. It tints a fill and never colors text. */
+.grid { --gutter: 64px; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.head, .bars { flex: none; display: flex; }
+.head { height: 40px; }
+.corner { flex: none; width: var(--gutter); display: flex; align-items: flex-start; justify-content: flex-end; padding: 5px 10px 0 0; }
+.zone { font: 400 11px / 16px var(--font-ui); color: var(--fg-3); white-space: nowrap; }
+.day { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 1px; border: 0; border-radius: var(--r-control); background: transparent; font: 400 13px / 20px var(--font-ui); color: var(--fg-3); }
+.day:hover { background: var(--hover); }
+.num { min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px; font-weight: 500; line-height: 24px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.today { color: var(--fg); }
+.today .num { background: var(--primary); color: var(--primary-fg); }
+.bars { border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+.lanes { position: relative; flex: 1; min-width: 0; display: grid; grid-auto-rows: 22px; row-gap: 2px; min-height: 22px; }
+.barCell { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; border-radius: 5px; }
+.barCell:hover { background: var(--hover); }
+.fold { height: 20px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; font: 500 11px / 20px var(--font-ui); color: var(--fg-3); }
+.fold:hover { background: var(--hover); color: var(--fg); }
+.bar { position: relative; z-index: 1; min-width: 0; margin: 0 3px 0 1px; padding: 0 7px; height: 22px; border: 1px solid transparent; border-radius: 5px; font: 500 12px / 20px var(--font-ui); color: var(--fg); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--fill); transition: background-color var(--dur-fast) var(--ease); }
+.before { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.after { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+.bar, .event { --fill: color-mix(in srgb, var(--c) 22%, var(--plane-2)); --fill-strong: color-mix(in srgb, var(--c) 36%, var(--plane-2)); }
+.due { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; padding-right: 3px; }
+.reminder { display: flex; align-items: center; gap: 6px; min-width: 0; height: 20px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; font: 400 12px / 20px var(--font-ui); color: var(--fg-2); text-align: left; }
+.reminder span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminder i { flex: none; width: 11px; height: 11px; border: 1.5px solid var(--c); border-radius: 50%; }
+.reminder:hover { background: var(--hover); }
+.reminder:hover i { background: var(--c); }
+.more { padding-left: 6px; font: 400 11px / 18px var(--font-ui); color: var(--fg-3); }
+
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; overscroll-behavior: contain; }
+.hours { position: relative; flex: none; width: var(--gutter); }
+.hour { position: absolute; right: 10px; translate: 0 -50%; display: flex; flex-direction: column; align-items: flex-end; font: 400 11px / 14px var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hour small { font-size: 10px; line-height: 12px; }
+.hidden { visibility: hidden; }
+.nowText { color: var(--danger); font-weight: 500; }
+.body { position: relative; flex: 1; min-width: 0; display: grid; user-select: none; background: repeating-linear-gradient(to bottom, transparent 0 51px, var(--line) 51px 52px); }
+.column { position: relative; min-width: 0; border-left: 1px solid var(--line); }
+.columnToday { background: var(--hover); }
+.dragging, .dragging * { cursor: grabbing; }
+
+.event { container-type: inline-size; position: absolute; z-index: 1; overflow: hidden; display: flex; flex-direction: column; padding: 3px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--fill); color: var(--fg); text-align: left; cursor: default; touch-action: none; outline-offset: 1px; transition: background-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease); animation: appear 200ms var(--ease); }
+@keyframes appear { from { opacity: 0; } }
+.event:hover { background: var(--fill-strong); }
+.bar:hover { background: var(--fill-strong); }
+.title { flex: none; font: 500 12px / 16px var(--font-ui); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.when { flex: none; font: 400 11px / 15px var(--font-ui); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.short { flex-direction: row; gap: 6px; align-items: center; padding: 0 7px; }
+.short .title { flex: 0 1 auto; min-width: 0; display: block; white-space: nowrap; text-overflow: ellipsis; line-height: 15px; }
+.short .when { flex: 0 1 auto; min-width: 0; }
+/* Side by side there is no room to wrap: one line each. */
+.beside { padding-inline: 5px 2px; }
+.beside .title { display: block; white-space: nowrap; }
+.past { --fill: color-mix(in srgb, var(--c) 11%, var(--plane-2)); }
+.past .title { color: var(--fg-2); }
+.ask { --fill: var(--plane-2); border: 1px dashed color-mix(in srgb, var(--c) 75%, var(--fg)); }
+.maybe { --fill: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c) 20%, var(--plane-2)) 0 5px, color-mix(in srgb, var(--c) 10%, var(--plane-2)) 5px 10px); }
+.no { --fill: transparent; border-color: var(--line-strong); }
+.no, .no .title { color: var(--fg-3); text-decoration: line-through; }
+.open { --fill: var(--fill-strong); border: 1px solid color-mix(in srgb, var(--c) 80%, var(--fg)); z-index: 3; }
+.held { opacity: 0.35; }
+.foot { position: absolute; inset: auto 0 0; height: 7px; cursor: ns-resize; }
+.ghost { z-index: 4; pointer-events: none; animation: none; border: 1px solid color-mix(in srgb, var(--c) 80%, var(--fg)); background: color-mix(in srgb, var(--c) 34%, var(--plane-2)); }
+.live { box-shadow: var(--shadow); }
+.now { position: absolute; z-index: 5; left: 0; right: 0; height: 0; border-top: 1.5px solid var(--danger); pointer-events: none; translate: 0 -0.75px; }
+.now::before { content: ""; position: absolute; left: -4px; top: -4.75px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+@container (max-width: 104px) { .short .when { display: none; } }

@@ -18,6 +18,8 @@ final class ToastCenter {
     }
 
     private(set) var current: Toast?
+    /// A send still in its undo window, put aside while another toast shows and brought back after it.
+    private var parked: Toast?
     private let duration: Duration
     private var dismissTask: Task<Void, Never>?
 
@@ -31,9 +33,15 @@ final class ToastCenter {
         guard !message.isEmpty else { return }
         dismissTask?.cancel()
         let toast = Toast(message: message, kind: kind, undo: undo, countdown: countdown)
+        if let shown = current, let window = shown.countdown, window.remaining(at: now) > 0 { parked = countdown == nil ? shown : nil }
+        if countdown != nil { parked = nil }
         current = toast
         AccessibilityNotification.Announcement(message).post()
-        let duration = countdown.map { Duration.milliseconds(Int($0.remaining(at: now) * 1000)) } ?? duration
+        expire(toast, after: countdown.map { Duration.milliseconds(Int($0.remaining(at: now) * 1000)) } ?? duration)
+    }
+
+    private func expire(_ toast: Toast, after duration: Duration) {
+        dismissTask?.cancel()
         dismissTask = Task { [weak self, duration] in
             try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
@@ -44,11 +52,21 @@ final class ToastCenter {
     func dismiss() {
         dismissTask?.cancel()
         current = nil
+        unpark()
+    }
+
+    private func unpark() {
+        guard let toast = parked, let left = toast.countdown?.remaining(at: Date()) else { return }
+        parked = nil
+        guard left > 0.5 else { return }
+        current = toast
+        expire(toast, after: .milliseconds(Int(left * 1000)))
     }
 
     private func dismiss(id: UUID) {
         guard current?.id == id else { return }
         current = nil
+        unpark()
     }
 
     /// Runs the current toast's undo and closes it.

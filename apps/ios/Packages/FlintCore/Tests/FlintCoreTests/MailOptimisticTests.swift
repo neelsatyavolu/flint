@@ -105,13 +105,42 @@ struct MailOptimisticTests {
         let a = await r.result(thread: 10, row: 1, uid: 1)
         let b = await r.result(thread: 20, row: 2, uid: 2)
         let both = ActionResult(snapshot: ThreadSnapshot(threads: a.snapshot.threads + b.snapshot.threads), locations: a.locations + b.locations)
-        await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped")) // INBOX group fails as a whole
+        await r.fake.failNext("storeFlags", with: FlintError(.invalid, "refused")) // INBOX group fails as a whole
         let token = try await r.pipeline.run(markReadSpec(r, both))
         let restored = await r.store.restoredSnapshots
         #expect(restored.count == 1 && Set(restored[0].threads.map(\.id)) == [10, 20])
         #expect(r.log.toasts == ["Couldn't mark as read. The change was undone."])
         #expect(await r.store.pendingOps.isEmpty)
         await #expect(throws: FlintError.self) { try await r.pipeline.undo(token) } // token discarded
+    }
+
+    @Test func aLostConnectionKeepsTheChangeAndSendsItLater() async throws {
+        let r = try await PipelineRig.make()
+        let result = await r.result(thread: 10, row: 1, uid: 1)
+        await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped"))
+        _ = try await r.pipeline.run(markReadSpec(r, result))
+        #expect(await r.store.restoredSnapshots.isEmpty && r.log.toasts.isEmpty)
+        #expect(await r.store.pendingOps.map(\.messageIds) == [[1]])
+        for _ in 1...5 {
+            await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped"))
+            _ = await r.pipeline.replayPending(accountId: "a1")
+        }
+        #expect(await r.store.pendingOps.map(\.attempts) == [0]) // being offline never counts against it
+        #expect(await r.pipeline.replayPending(accountId: "a1") == 1)
+        #expect(await r.flags(1) == [IMAPFlag.seen])
+        #expect(await r.store.pendingOps.isEmpty)
+    }
+
+    @Test func undoingAChangeThatNeverReachedTheServerCancelsIt() async throws {
+        let r = try await PipelineRig.make()
+        let result = await r.result(thread: 10, row: 1, uid: 1)
+        await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped"))
+        let token = try await r.pipeline.run(markReadSpec(r, result))
+        let before = await r.fake.calls.count
+        try await r.pipeline.undo(token)
+        #expect(await r.store.pendingOps.isEmpty)
+        #expect(await r.pipeline.replayPending() == 0)
+        #expect(await r.fake.calls.count == before && r.log.toasts.isEmpty)
     }
 
     @Test func aPartialFailureKeepsThreadsThatReachedTheServer() async throws {
@@ -125,7 +154,7 @@ struct MailOptimisticTests {
         p.locations[0].folderId = folderB.id
         p.locations[0].folderPath = "Projects"
         let both = ActionResult(snapshot: ThreadSnapshot(threads: a.snapshot.threads + p.snapshot.threads), locations: a.locations + p.locations)
-        await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped")) // first group (INBOX) fails, Projects succeeds
+        await r.fake.failNext("storeFlags", with: FlintError(.invalid, "refused")) // first group (INBOX) fails, Projects succeeds
         _ = try await r.pipeline.run(markReadSpec(r, both))
         let restored = await r.store.restoredSnapshots
         #expect(restored.count == 1 && restored[0].threads.map(\.id) == [10])
@@ -198,13 +227,13 @@ struct MailOptimisticTests {
         let r = try await PipelineRig.make()
         let id = try await r.store.addPendingOp(accountId: "a1", PendingOpSpec(kind: .seen, arg: .flag(true)), messageIds: [1], now: mailTestNow)
         for attempt in 1...2 {
-            await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped"))
+            await r.fake.failNext("storeFlags", with: FlintError(.invalid, "refused"))
             _ = await r.pipeline.replayPending()
             let pending = await r.store.pendingOps
             #expect(pending.first?.attempts == attempt)
             #expect(pending.first?.id == id)
         }
-        await r.fake.failNext("storeFlags", with: FlintError(.network, "dropped"))
+        await r.fake.failNext("storeFlags", with: FlintError(.invalid, "refused"))
         _ = await r.pipeline.replayPending()
         #expect(await r.store.pendingOps.isEmpty)
 

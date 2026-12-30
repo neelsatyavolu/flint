@@ -71,7 +71,7 @@ export function BundleSummary({ category }: { category: BundleCategory }): JSX.E
           </div>
           {state.status === "error" ? (
             <div className={`t-body ${styles.error}`}>
-              <span>{state.notConnected ? "Connect ChatGPT or Grok in Settings to use this." : "Couldn't summarize this bundle."}</span>
+              <span>{state.notConnected ? "Set up +AI in Settings to use this." : "Couldn't summarize this bundle."}</span>
               {state.notConnected ? null : <Button size="sm" variant="ghost" onClick={refresh}>Try again</Button>}
             </div>
           ) : state.text ? (

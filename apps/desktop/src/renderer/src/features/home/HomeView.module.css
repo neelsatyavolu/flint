@@ -1,13 +1,11 @@
 /*
- * Home scene (DESIGN.md §5 "Home scene"): Home is the one photographic surface. The photo sits fixed behind the pane
- * under one flat scrim; only the top band puts text on it, in --on-scene. Everything else reads on the solid sheet.
- * --scene-scrim's alpha is the theme floor; a photo with a brighter top band raises it through --photo-scrim.
+ * Home scene (DESIGN.md §5 "Home scene"): Home is the one photographic surface. The photo sits fixed behind the pane,
+ * with words over its top and one line at its foot. Each photo says which ink its top and foot carry; a wash of the
+ * opposite tone, as strong as that photo needs, sits behind the words and fades out so the rest stays untouched.
  */
 .home {
-  /* Scene-only tokens: white ink on the photo, and a warm off-black scrim (the --scrim base, #090908). */
-  --on-scene: #ffffff;
-  --scene-scrim-alpha: 0.3;
-  --scene-scrim: rgba(9, 9, 8, max(var(--scene-scrim-alpha), var(--photo-scrim, 0)));
+  --wash: #090908;
+  --foot-wash: #090908;
   --band-fg: var(--fg);
   --band-fg-2: var(--fg-3);
   position: relative;
@@ -19,12 +17,16 @@
   overflow: hidden;
   background: var(--plane-2);
 }
-:root[data-theme="light"] .home { --scene-scrim-alpha: 0.18; }
-.scenic { --band-fg: var(--on-scene); --band-fg-2: var(--on-scene); }
+.scenic { --band-fg: #ffffff; --band-fg-2: rgba(255, 255, 255, 0.88); --foot-fg: #ffffff; }
+.scenic[data-ink="black"] { --band-fg: #0e0e0d; --band-fg-2: rgba(14, 14, 13, 0.82); --wash: #ffffff; }
+.scenic[data-foot-ink="black"] { --foot-fg: #0e0e0d; --foot-wash: #ffffff; }
 
 .photo, .scrim { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity var(--dur-panel) var(--ease); }
 .photo { width: 100%; height: 100%; object-fit: cover; user-select: none; }
-.scrim { background: var(--scene-scrim); }
+.scrim {
+  --top-wash: color-mix(in srgb, var(--wash) calc(var(--photo-scrim, 0) * 100%), transparent);
+  background: linear-gradient(to bottom, var(--top-wash) 36%, transparent 66%), linear-gradient(to top, color-mix(in srgb, var(--foot-wash) 42%, transparent), transparent 18%);
+}
 .shown { opacity: 1; }
 
 /* PaneHeader paints `background: inherit`, which would repeat the photo's plane over it. */
@@ -48,9 +50,21 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .photo, .scrim, .credit { display: none; }
   .photoOn .band { min-height: 0; }
-  .scenic { --band-fg: var(--fg); --band-fg-2: var(--fg-3); }
+  .scenic, .scenic[data-ink], .scenic[data-foot-ink] { --band-fg: var(--fg); --band-fg-2: var(--fg-3); --foot-fg: var(--fg-3); }
   .scenic .sheet { border-color: transparent; }
 }
+
+.nothing { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 0 32px calc(var(--bottom-clearance, 16px) + 8px); }
+.nothingText { padding-top: clamp(4px, 4vh, 56px); text-align: center; color: var(--band-fg); animation: arrive var(--dur-spring) var(--spring) backwards; }
+.nothingWhen { margin: 0; font: 500 13px / 20px var(--font-ui); color: var(--band-fg-2); font-variant-numeric: tabular-nums; }
+.nothingTitle { margin: 10px 0 0; font: 600 clamp(32px, 4.4vw, 52px) / 1.12 var(--font-ui); letter-spacing: -0.03em; text-wrap: balance; }
+.nothingLine { margin: 12px 0 0; font: 400 17px / 26px var(--font-ui); color: var(--band-fg-2); }
+.nothingFoot { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; color: var(--foot-fg, var(--fg-3)); }
+.nothingFoot .credit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nothingRest { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-control); background: transparent; color: inherit; font: inherit; }
+.nothingNext { max-width: 100%; margin-top: 8px; overflow: hidden; font: 500 15px / 32px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
+.nothingRest:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.nothingRest:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 .failed { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 32px; }
 .failedTitle { margin: 0; color: var(--fg-2); }
@@ -58,6 +72,7 @@
 
 .skeletons { display: flex; flex-direction: column; gap: 12px; margin-top: 32px; }
 .block { margin-top: 32px; }
+.sheet > .block:first-child { margin-top: 8px; }
 /* The page arrives top to bottom, once; blocks that load later come in on their own. */
 .band, .sheet > * { animation: arrive var(--dur-spring) var(--spring) backwards; }
 .sheet > :nth-child(1) { animation-delay: 50ms; }
@@ -84,7 +99,7 @@
 .to { color: var(--fg-3); }
 .marker { display: inline-flex; align-items: center; gap: 4px; min-width: 128px; color: var(--fg-3); flex: none; }
 .ok { color: var(--ok); }
-.time { flex: none; width: 64px; text-align: right; color: var(--fg-3); }
+.time { flex: none; min-width: 64px; text-align: right; white-space: nowrap; color: var(--fg-3); }
 .ago { flex: none; text-align: right; color: var(--fg-3); }
 .when { flex: none; width: 64px; color: var(--fg); }
 .kind { flex: none; width: 44px; color: var(--fg-3); }

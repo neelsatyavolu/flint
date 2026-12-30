@@ -1,0 +1,25 @@
+.panel, .page { height: 100vh; display: flex; flex-direction: column; background: var(--plane-2); }
+.page { overflow-y: auto; padding-top: 6px; }
+.page > * { animation: page var(--dur-spring) var(--spring); }
+@keyframes page { from { opacity: 0; translate: 16px 0; } 50% { opacity: 1; } }
+.panel > .page { flex: 1; min-height: 0; height: auto; }
+.head { flex: none; display: flex; align-items: center; gap: 2px; min-height: 58px; padding: 10px 10px 4px 18px; }
+.hello { flex: 1; min-width: 0; margin-right: 6px; }
+.hello h1 { margin: 0; font: 600 15px / 20px var(--font-ui); letter-spacing: -0.01em; color: var(--fg); }
+.hello p { margin: 0; font: 400 12px / 17px var(--font-ui); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search { flex: 1; display: flex; align-items: center; gap: 8px; height: 34px; margin-left: -8px; padding: 0 2px 0 10px; border: 1px solid var(--field); border-radius: var(--r-control); color: var(--fg-3); }
+.search:focus-within { border-color: var(--fg-3); }
+.search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: 400 var(--text-body) / 20px var(--font-ui); color: var(--fg); }
+.search input::placeholder { color: var(--fg-3); }
+.month { position: relative; flex: none; padding: 0 10px 14px; border-bottom: 1px solid var(--line); }
+.fold { position: absolute; left: 50%; bottom: -10px; z-index: 2; translate: -50% 0; display: grid; place-items: center; width: 32px; height: 20px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--plane-2); color: var(--fg-3); }
+.fold:hover { color: var(--fg); border-color: var(--fg-4); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 8px 14px; }
+.filter { align-self: stretch; margin: 0 6px; }
+.filter > * { flex: 1; justify-content: center; }
+.none { margin: 0; padding: 8px 10px; font: 400 var(--text-body) / 20px var(--font-ui); color: var(--fg-3); }
+.jump { flex: none; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: var(--active); font: 500 var(--text-body) / 20px var(--font-ui); color: var(--fg); text-align: left; }
+.inFlint { align-self: flex-start; height: 28px; margin: 0 8px 16px; padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; font: 400 12.5px / 1 var(--font-ui); color: var(--fg-3); }
+.inFlint:hover { background: var(--hover); color: var(--fg); }
+.empty { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--fg-3); background: var(--plane-2); }
+.empty p { margin: 0 0 6px; font: 400 var(--text-body) / 20px var(--font-ui); color: var(--fg-2); }

@@ -5,8 +5,8 @@ export type Autosaver<P extends object> = {
   push(part: Partial<P>): void;
   /** Saves any pending patch now and resolves once every save has finished. Rejects if the last save failed. */
   flush(): Promise<void>;
-  /** Drops the pending patch and the timer. */
-  cancel(): void;
+  /** Drops the timer and the pending patch, and returns what was dropped. */
+  cancel(): Partial<P> | null;
   hasPending(): boolean;
 };
 
@@ -124,8 +124,10 @@ export function createAutosaver<P extends object>({ save, delayMs = AUTOSAVE_MS,
     cancel() {
       clearTimer();
       clearRetry();
+      const dropped = pending;
       pending = null;
       if (!running) unsaved.delete(saver);
+      return dropped;
     },
     hasPending: () => pending !== null || running !== null,
   };

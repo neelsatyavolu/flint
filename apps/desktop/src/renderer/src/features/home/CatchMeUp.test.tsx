@@ -48,12 +48,12 @@ describe("CatchMeUp", () => {
     const opened = vi.fn();
     window.addEventListener(OPEN_SETTINGS_EVENT, opened);
     const { unmount } = render(<CatchMeUp />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Catch me up" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Right now" })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Maria wrote" }));
     expect(navStore.getState().view).toBe("inbox");
     expect(screen.getByRole("button", { name: "3 unread notifications" })).toBeTruthy();
     expect(screen.queryByText("+AI")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     expect(opened).toHaveBeenCalled();
     window.removeEventListener(OPEN_SETTINGS_EVENT, opened);
     unmount();
@@ -64,7 +64,7 @@ describe("CatchMeUp", () => {
     aiStatus.mockResolvedValue({ connected: false, enabled: true, provider: null, model: null, models: [] });
     window.localStorage.setItem(HOME_SEEN_KEY, String(NOW - 3_600_000));
     const { unmount } = render(<CatchMeUp />);
-    await screen.findByRole("heading", { level: 2, name: "Catch me up" });
+    await screen.findByRole("heading", { level: 2, name: "Right now" });
     window.dispatchEvent(new Event("pagehide"));
     expect(Number(window.localStorage.getItem(HOME_SEEN_KEY))).toBeGreaterThanOrEqual(NOW);
     window.localStorage.setItem(HOME_SEEN_KEY, "1");
@@ -75,17 +75,17 @@ describe("CatchMeUp", () => {
 
   it("with +AI, runs automatically, streams a digest from the store and announces when it is ready", async () => {
     render(<CatchMeUp />);
-    await screen.findByRole("heading", { level: 2, name: "Catch me up" });
+    await screen.findByRole("heading", { level: 2, name: "Right now" });
     const stop = catchUp.start();
     await waitFor(() => expect(aiRun).toHaveBeenCalledWith({ kind: "digest" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Writing your catch-up…"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Writing your brief…"));
     emit({ type: "ai", chunk: { runId: "r1", type: "text", text: "Needs a reply\n- Maria asks about lunch. [1]" } });
     emit({ type: "ai", chunk: { runId: "r1", type: "citations", threads: [{ threadId: 9, subject: "Lunch" }] } });
     emit({ type: "ai", chunk: { runId: "r1", type: "done", text: "Needs a reply\n- Maria asks about lunch. [1]" } });
     expect(screen.getByRole("heading", { level: 3, name: "Needs a reply" })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("Catch-up ready, 1 item");
+    expect(screen.getByRole("status").textContent).toBe("Brief ready, 1 item");
     expect(screen.getByText(/^Updated /)).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Refresh automatically every 3 hours" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: "Keep up to date" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
     stop();
   });

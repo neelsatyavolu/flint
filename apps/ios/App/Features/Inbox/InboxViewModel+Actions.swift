@@ -26,7 +26,7 @@ extension InboxViewModel {
     }
 
     func selectAll() {
-        selection = Set(items.filter { $0.draft == nil || $0.id > 0 }.map(\.id))
+        selection = Set(shown.filter { $0.draft == nil || $0.id > 0 }.map(\.id))
         selectMode = true
     }
 
@@ -71,14 +71,18 @@ extension InboxViewModel {
         if !selection.isDisjoint(with: handled) { endSelecting() }
     }
 
-    /// Local drafts are deleted; server-only drafts go to the Trash like any conversation.
+    /// Deletes local drafts with their server copies, and server drafts that have no local one.
     private func deleteDrafts(_ rows: [ThreadListItem]) async -> Bool {
-        let local = rows.compactMap(\.draft?.draftId)
-        for id in local { await model.deleteDraft(id: id) }
-        let threadIds = rows.filter { $0.draft?.draftId == nil }.map(\.id).filter { $0 > 0 }
-        if !threadIds.isEmpty { return await model.trash(threadIds) }
-        if !local.isEmpty { model.toasts.show(String(localized: "Draft deleted", table: "Inbox")) }
-        return !local.isEmpty
+        let drafts = rows.compactMap(\.draft)
+        if drafts.isEmpty { return false }
+        var failed = false
+        for draft in drafts {
+            if let id = draft.draftId { failed = await !model.deleteDraft(id: id) || failed }
+            else if let id = draft.messageId { failed = await !model.deleteServerDraft(messageId: id) || failed }
+        }
+        if failed { return false }
+        model.toasts.show(String(localized: "Draft deleted", table: "Inbox"))
+        return true
     }
 
     func snooze(_ ids: [ThreadID], until date: Date) async {

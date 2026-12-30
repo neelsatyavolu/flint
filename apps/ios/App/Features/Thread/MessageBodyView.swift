@@ -11,11 +11,13 @@ struct MessageBodyView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var quotedOpen = false
     @State private var working = false
+    /// The text has not come for so long that waiting quietly would look broken.
+    @State private var overdue = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: FlintMetrics.Space.s3) {
-            if !hasBody || (message.html != nil && vm.cachedSplit(for: message) == nil) {
-                loading
+            if !hasBody || (message.html != nil && vm.shownSplit(for: message) == nil) {
+                if overdue { overdueNote } else { loading }
             } else {
                 if blocked { imageNotice }
                 else if message.hasTrackers { trackerNote }
@@ -25,6 +27,12 @@ struct MessageBodyView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: SplitKey(id: message.id, htmlHash: message.html?.hashValue)) { await vm.prepareSplit(for: message) }
+        .task(id: hasBody) {
+            overdue = false
+            guard !hasBody else { return }
+            try? await Task.sleep(for: .seconds(9))
+            if !Task.isCancelled { overdue = true }
+        }
     }
 
     private struct SplitKey: Equatable {
@@ -42,7 +50,7 @@ struct MessageBodyView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let parts = vm.cachedSplit(for: message) {
+        if let parts = vm.shownSplit(for: message) {
             frame(parts.body, id: "thread.body.\(message.id)", verdict: true)
             if let quoted = parts.quoted {
                 QuotePill(open: $quotedOpen, identifier: "thread.quoted.\(message.id)")
@@ -131,6 +139,24 @@ struct MessageBodyView: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+
+    private var overdueNote: some View {
+        VStack(alignment: .leading, spacing: FlintMetrics.Space.s2) {
+            Text(String(localized: "This message hasn't downloaded yet.", table: "Thread")).flintText(.body, color: FlintColor.fg2)
+            Button(working ? String(localized: "Trying…", table: "Thread") : String(localized: "Try again", table: "Thread")) { Task { await fetch() } }
+                .buttonStyle(FlintButtonStyle(kind: .ghost))
+                .disabled(working)
+                .accessibilityIdentifier("thread.retryBody.\(message.id)")
+        }
+    }
+
+    private func fetch() async {
+        working = true
+        defer { working = false }
+        if let found = try? await app.message(message.id), found.bodyLoaded { vm.setOverride(found) } else {
+            app.toasts.show(String(localized: "Couldn't download this message. Check your connection.", table: "Thread"), kind: .error)
+        }
     }
 
     private var loading: some View {

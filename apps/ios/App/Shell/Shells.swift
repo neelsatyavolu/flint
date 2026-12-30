@@ -32,6 +32,7 @@ struct PadShell: View {
             .onChange(of: model.mailbox) { _, _ in
                 if !wide { model.columnVisibility = .doubleColumn }
             }
+            .onChange(of: wide) { _, wide in model.columnVisibility = wide ? .all : .doubleColumn }
             .onAppear {
                 if !wide, model.columnVisibility == .all { model.columnVisibility = .doubleColumn }
             }

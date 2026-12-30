@@ -3,7 +3,8 @@ import type { Account, DeepPartial, Settings, SidebarData } from "@flint/core";
 
 export type AppData = {
   settings: Settings;
-  updateSettings: (patch: DeepPartial<Settings>) => Promise<unknown>;
+  /** Resolves to null when it could not be saved; the user has been told then. */
+  updateSettings: (patch: DeepPartial<Settings>) => Promise<Settings | null>;
   accounts: Account[];
   /** Reload the account list after one is added or removed. */
   refreshAccounts: () => void;

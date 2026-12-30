@@ -60,7 +60,9 @@ struct RootView: View {
         case .launching:
             LaunchView()
         case .failed(let message):
-            FlintEmptyState(icon: .alert, title: String(localized: "Flint couldn't start", table: "Shell"), message: message, identifier: "shell.failed")
+            FlintEmptyState(icon: .alert, title: String(localized: "Flint couldn't start", table: "Shell"), message: message, actionTitle: String(localized: "Try again", table: "Shell"), identifier: "shell.failed") {
+                Task { await model.bootstrap() }
+            }
         case .ready:
             if sizeClass == .regular { PadShell() } else { PhoneShell() }
         }

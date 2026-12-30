@@ -139,6 +139,8 @@ export type MessageLocation = {
   folderId: FolderId;
   folderPath: string;
   folderRole: MailboxRole | null;
+  /** UIDVALIDITY the uid belongs to: with another one, the uid means another message. Null until the folder has synced. */
+  uidValidity: number | null;
   uid: number;
   gmMsgid: string | null;
   messageId: string | null;

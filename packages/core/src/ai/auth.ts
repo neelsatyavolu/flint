@@ -14,7 +14,7 @@ export const PENDING_TTL_MS = 10 * 60_000;
 export const CODEX_CALLBACK_PORT = 1455;
 export const CODEX_CALLBACK_PATH = "/auth/callback";
 const REFRESH_AHEAD_MS = 30_000;
-const NOT_CONNECTED = "Connect ChatGPT or Grok in Settings → +AI";
+const NOT_CONNECTED = "Set up +AI in Settings → +AI";
 
 const storedSchema = z.object({
   provider: z.enum(["codex", "grok"]),
@@ -34,6 +34,8 @@ export type AuthOptions = {
   port?: number;
   pendingTtlMs?: number;
   onChange?: () => void;
+  /** A sign-in finished; runs before anyone is told. */
+  onConnected?: () => Promise<void>;
 };
 
 type Pending = { pkce: PKCE; expiresAt: number };
@@ -81,6 +83,7 @@ export function createAuth(ctx: AiContext, options: AuthOptions = {}) {
 
   /** `fromListener`: the loopback server closes itself once it has answered the browser. */
   async function complete(provider: Provider, code: string, verifier: string, fromListener = false): Promise<StoredAuth> {
+    const attempt = pending.get(provider);
     let tokens: Tokens;
     try {
       tokens = await exchangeCode(provider, code, verifier, fetchOpt());
@@ -88,8 +91,16 @@ export function createAuth(ctx: AiContext, options: AuthOptions = {}) {
       log.warn("code exchange failed", { provider, error: err instanceof Error ? err.message : String(err) });
       throw new FlintError("auth", "Couldn't finish signing in. Start again from Settings → +AI.");
     }
+    // The user picked something else while the browser was finishing.
+    if (pending.get(provider) !== attempt) throw new FlintError("auth", "That sign-in was replaced by another choice.");
     const auth = { provider, tokens };
+    const before = await ctx.secrets.get(TOKENS_KEY);
     await save(auth);
+    if (pending.get(provider) !== attempt) {
+      await (before ? ctx.secrets.set(TOKENS_KEY, before) : ctx.secrets.delete(TOKENS_KEY));
+      throw new FlintError("auth", "That sign-in was replaced by another choice.");
+    }
+    await options.onConnected?.();
     pending.delete(provider);
     if (!fromListener) stopListener();
     options.onChange?.();
@@ -146,7 +157,8 @@ export function createAuth(ctx: AiContext, options: AuthOptions = {}) {
       try {
         const tokens = await refreshTokens(current.provider, current.tokens.refreshToken, { ...fetchOpt(), previous: current.tokens });
         const next = { provider: current.provider, tokens };
-        await save(next);
+        // Signed out, or in somewhere else, while it was refreshing: leave that alone.
+        if ((await stored())?.tokens.refreshToken === current.tokens.refreshToken) await save(next);
         return next;
       } catch (err) {
         log.warn("token refresh failed", { provider: current.provider, error: err instanceof Error ? err.message : String(err) });
@@ -175,15 +187,20 @@ export function createAuth(ctx: AiContext, options: AuthOptions = {}) {
     return refresh(current);
   }
 
-  async function disconnect(): Promise<void> {
+  /** Forgets sign-ins that are still open in the browser. */
+  function cancelPending(): void {
     pending.clear();
     stopListener();
+  }
+
+  async function disconnect(): Promise<void> {
+    cancelPending();
     await ctx.secrets.delete(TOKENS_KEY);
     options.onChange?.();
   }
 
   return {
-    stored, startConnect, finishConnect, active, forceRefresh, disconnect,
+    stored, startConnect, finishConnect, active, forceRefresh, disconnect, cancelPending,
     dispose: () => { pending.clear(); stopListener(); },
     listenerPort: () => listener?.port ?? null,
   };

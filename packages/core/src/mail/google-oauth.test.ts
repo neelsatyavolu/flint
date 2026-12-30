@@ -28,7 +28,7 @@ describe("PKCE and URLs", () => {
   it("asks for offline access with the Gmail scope", () => {
     const u = new URL(buildAuthUrl({ clientId: "cid", redirectUri: "http://127.0.0.1:1/oauth2callback", challenge: "ch", state: "st" }));
     expect(u.origin + u.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
-    expect(u.searchParams.get("scope")).toBe("https://mail.google.com/ openid email profile https://www.googleapis.com/auth/calendar.events");
+    expect(u.searchParams.get("scope")).toBe("https://mail.google.com/ openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly");
     expect(u.searchParams.get("include_granted_scopes")).toBeNull();
     expect(u.searchParams.get("access_type")).toBe("offline");
     expect(u.searchParams.get("prompt")).toBe("consent");
@@ -48,7 +48,7 @@ describe("PKCE and URLs", () => {
     }));
     expect(u.searchParams.get("login_hint")).toBe("neel@xanom.co");
     expect(u.searchParams.get("include_granted_scopes")).toBeNull();
-    expect(u.searchParams.get("scope")).toBe("openid email profile https://www.googleapis.com/auth/calendar.events");
+    expect(u.searchParams.get("scope")).toBe("openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly");
   });
 
   it("detects the calendar scope in a granted-scope string", () => {

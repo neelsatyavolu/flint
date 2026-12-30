@@ -8,23 +8,36 @@ struct ThreadRoot: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var vm = ThreadModel()
+    @State private var assist = ThreadAssist()
     @State private var error: (any Error)?
     @State private var previewURL: URL?
     @State private var confirmUnsubscribe: MessageView?
     @State private var showsEarlier = false
+    /// The attachment being downloaded for Quick Look.
+    @State private var opening: Int?
+    /// False while a conversation with several open messages finds its place, so it never opens at one spot and jumps to another.
+    @State private var placed = false
 
     var body: some View {
         VStack(spacing: 0) {
             bar
             if let error { ErrorBanner(error: error, identifier: "thread.error") }
-            if let detail = vm.detail { content(detail) } else { Spacer() }
+            if let detail = vm.detail { content(detail).opacity(placed ? 1 : 0).animation(.easeOut(duration: 0.14), value: placed) } else { DelayedAppear { ThreadSkeleton() } }
             if let target = ThreadLogic.replyTarget(vm.messages) {
-                ReplyDock(target: target, selfAddresses: selfAddresses, onCompose: compose)
+                VStack(spacing: 0) {
+                    if !assist.replies.isEmpty {
+                        QuickRepliesRow(replies: assist.replies) { model.startCompose(ThreadLogic.quickReply($0, to: target, selfAddresses: selfAddresses)) }
+                            .transition(.opacity)
+                    }
+                    ReplyDock(target: target, selfAddresses: selfAddresses, onCompose: compose)
+                }
+                .flintSpring(value: assist.replies)
             }
         }
         .background(FlintColor.plane1)
         .task(id: model.openThread) { await watch() }
         .task(id: model.openThread) { if let id = model.openThread { await vm.watchQueued(model, threadId: id) } }
+        .task(id: assistKey) { await assist.update(assistKey, subject: vm.detail?.subject ?? "", messages: vm.messages, selves: selfAddresses) }
         .onChange(of: previewURL) { _, url in
             // Quick Look comes from the lazily loaded web framework (LazyWeb), which presents it itself.
             guard let url else { return }
@@ -72,6 +85,7 @@ struct ThreadRoot: View {
                     ThreadHeaderView(
                         detail: detail, accounts: model.accounts, unsubscribeFrom: vm.messages.last { $0.unsubscribe != nil },
                         onUnsubscribe: { confirmUnsubscribe = vm.messages.last { $0.unsubscribe != nil } })
+                    if let summary = assist.summary { ThreadSummaryView(summary: summary).transition(.opacity) }
                     let folded = showsEarlier ? 0 : ThreadLogic.foldedCount(vm.messages.map(\.id), expanded: vm.expanded)
                     if folded > 0 { EarlierMessagesRow(count: folded) { showsEarlier = true } }
                     ForEach(vm.messages.dropFirst(folded)) { message in
@@ -87,6 +101,7 @@ struct ThreadRoot: View {
                 .frame(maxWidth: .infinity)
             }
             .flintSpring(value: showsEarlier)
+            .flintSpring(value: assist.summary)
             .flintSpring(value: vm.expanded)
             .accessibilityIdentifier("thread.scroll")
             .task(id: detail.id) { await showNewest(proxy, detail) }
@@ -95,8 +110,9 @@ struct ThreadRoot: View {
 
     private func card(_ message: MessageView) -> some View {
         MessageCardView(
-            message: message, vm: vm, selfAddresses: selfAddresses, onCompose: compose,
+            message: message, vm: vm, selfAddresses: selfAddresses, opening: opening, onCompose: compose,
             onOpenAttachment: { attachment in Task { await open(attachment) } },
+            onShareAttachments: { attachments in Task { await share(attachments) } },
             onUnsubscribe: { confirmUnsubscribe = $0 },
             onBlock: { address in Task { await model.blockSender(address) } },
             onMarkUnread: { Task { _ = await model.markRead([message.threadId], read: false) } })
@@ -105,6 +121,8 @@ struct ThreadRoot: View {
 
     // MARK: Behaviour
 
+    private var assistKey: ThreadAssist.Key? { ThreadAssist.key(vm.detail, vm.messages, settings: model.settings) }
+
     private var selfAddresses: [String] { model.accounts.flatMap { [$0.email] + $0.aliases } }
 
     private func compose(_ mode: ComposeMode, _ message: MessageView) {
@@ -112,10 +130,12 @@ struct ThreadRoot: View {
     }
 
     private func watch() async {
+        // Going back: the conversation stays drawn while it slides away.
+        guard let id = model.openThread else { return }
         vm.reset()
         error = nil
         showsEarlier = false
-        guard let id = model.openThread else { return }
+        placed = false
         var scheduledRead = false
         do {
             for try await value in model.threadStream(id) {
@@ -139,14 +159,33 @@ struct ThreadRoot: View {
 
     /// Opens on the newest message when several are open above it.
     private func showNewest(_ proxy: ScrollViewProxy, _ detail: ThreadDetail) async {
+        defer { placed = true }
         guard vm.expanded.count > 1, let last = detail.messages.last else { return }
-        try? await Task.sleep(for: .milliseconds(120))
+        for _ in 0..<40 where !vm.isLaidOut { try? await Task.sleep(for: .milliseconds(16)) }
         proxy.scrollTo(last.id, anchor: .top)
     }
 
     private func open(_ attachment: AttachmentInfo) async {
+        guard opening == nil else { return }
+        opening = attachment.id
+        defer { opening = nil }
         do { previewURL = try await model.attachmentFile(attachment.id) } catch {
             model.toasts.show(String(localized: "Couldn't open that file. Try again.", table: "Thread"), kind: .error)
+        }
+    }
+
+    private func share(_ attachments: [AttachmentInfo]) async {
+        guard opening == nil else { return }
+        defer { opening = nil }
+        do {
+            var files: [URL] = []
+            for attachment in attachments {
+                opening = attachment.id
+                files.append(try await model.attachmentFile(attachment.id))
+            }
+            ShareSheet.present(files)
+        } catch {
+            model.toasts.show(String(localized: "Couldn't get every file. Try again.", table: "Thread"), kind: .error)
         }
     }
 

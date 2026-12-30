@@ -79,7 +79,13 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 **Composer.** Titled header; To, Subject, text; tools at the bottom left, account and Send at the bottom right. The inline reply uses the same toolbar.
 
-**Home.** Greeting and who is waiting, then approvals, Needs reply, Catch me up, Today, unread mail from people, pinned, awaiting reply, receipts and drafts. Blocks with nothing in them don't show, and nobody is listed under both Needs reply and Unread. A photo background is optional; text sits on it only in the band at the top, over a scrim.
+**Home.** Greeting, date, and the brief's opening sentence (without AI: who is waiting). Then approvals, Right now (the brief: Needs you, Coming up, Worth knowing, each line with its sender's picture), Today, Needs reply, unread mail from people, pinned, awaiting reply, receipts and drafts. Blocks with nothing in them don't show, and a conversation shows once: in the brief, else under Needs reply, else under Unread. An automatic update replaces the brief when it is whole; only a refresh by hand shows it being written.
+
+**Nothing to do.** When nothing needs the user, Home is a full photo with the date, the greeting and "Nothing needs you right now." centered near its top, and the credit at its foot. Photos are calm, wide and 3840px, three each for dawn, day, dusk and night, and ship with the app. Each says which ink (black or white) its top and foot carry; a wash of the opposite tone sits behind the words only as strong as 4.5:1 needs. Pinned mail and drafts wait behind one quiet button. The same photos are an optional background for the usual Home.
+
+**Update card.** Bottom right, 328px, over everything but dialogs: mark, "Downloading Flint 1.4.0", amount and percent in tabular figures, a 4px bar. Then "is ready" with What's new and Restart now. It can always be closed. Toasts move up to make room.
+
+**Translation.** Translated words replace the originals in the message itself, piece by piece, coming into focus as they land; layout, links, pictures and buttons stay. One quiet line under the subject says "Translated from Japanese" with a button to show the original.
 
 **Settings and lists.** The section list is grouped: App, Mail, Connections, Flint. A 720–760px column. A page's one main action sits at the right of its title. Long explanations and rarely used options fold behind a line with a chevron. Settings rows: icon, title, one-line explanation, control. Row lines are `--line`; groups are separated by space.
 
@@ -88,6 +94,10 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 **Empty and error states.** One plain line in `--fg-3` and at most one ghost button.
 
 **Clean view.** Formatted mail is shown as its content in Flint's own type: headings 20/26 and 15.5/22 at 600, text 14.5/22, tables with hairlines only, amounts right-aligned in tabular figures, one filled button per message and the rest outlined, pictures at 6px radius and at most 420px tall. The sender's fonts, fills, banners, logos and icons go. Legal text folds under "Unsubscribe and sender details". Nothing readable may go missing: if a word with a digit, a link, or more than one word in a hundred would, the message keeps its own design, as do picture mail, image maps and charts. "Show original" sits under every designed message and is remembered per sender. Replies, forwards and printing use the original.
+
+**Calendar.** Month, week, day and list, with the calendars and a small month at the side. Each calendar has one of ten colors (`CalendarList.tsx`). The color tints an event's fill and its dot, and never colors text. The fill also says where the event stands: solid when you go, a dashed edge while an invitation waits, stripes for maybe, struck through once declined. Today is a filled `--primary` number; the time now is one thin line. Hours are tabular. A click on empty time opens the event form in place, and a drag moves or stretches an event in 15-minute steps. When a column is too narrow for the time, the time goes and the title stays.
+
+**Menu bar panel.** 344px, in the app's own type and planes: the next meeting with Join, a month with a dot on busy days, the day's events, invitations with Yes / Maybe / No, and world clocks. The menu bar itself shows only an icon, or the next title and a countdown. The full-screen meeting alert is one card: title, time, Join, Later. All of it is off until chosen in Settings → Calendars.
 
 **Project categories.** A sorted project groups its list by category in place of dates. A subcategory follows its category in the same label, "Dining / Kyoto", the category one step darker. Mail the AI has not read yet comes first under "Not sorted yet". One quiet line under the header says when sorting runs or is stuck.
 
@@ -126,6 +136,8 @@ Plain and short, sentence case, no exclamation marks. Buttons are verbs. Errors 
 ## 10. iPhone and iPad
 
 Same rules, larger and closer to the thumb. The code is in `apps/ios/App/Theme`.
+
+**On-device AI.** The summary is a `--plane-0` card under the subject that folds to its label. Suggested replies are outlined pills in one scrolling row above the reply bar; a tap opens the draft, never sends. Both show only once the answer is there: no placeholder.
 
 - **Type.** Body 15, sender and message 16, bar title 17, list and conversation title 24, setup title 30, labels and times 13. Every size follows the system text size.
 - **Space.** 20pt gutter, 44pt touch targets, 68pt rows (54 compact), corners 10 for controls and 14 for wells. Buttons at the bottom of a screen are capsules.

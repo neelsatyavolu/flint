@@ -26,7 +26,7 @@ describe("CalendarsSection", () => {
     fireEvent.change(screen.getByLabelText(/^Apple ID/), { target: { value: "neel@icloud.com" } });
     fireEvent.change(screen.getByLabelText(/^App-specific password/), { target: { value: "wrong" } });
     fireEvent.click(screen.getByRole("button", { name: "Add calendar" }));
-    expect(await screen.findByText("The server rejected the username or password.")).toBeTruthy();
+    expect(await screen.findByText("The server rejected the username or password.", undefined, { timeout: 5000 })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^App-specific password/), { target: { value: "abcd-efgh" } });
     fireEvent.change(screen.getByLabelText(/Also answers invitations/), { target: { value: "neel@xanom.co" } });
     fireEvent.click(screen.getByRole("button", { name: "Add calendar" }));

@@ -17,8 +17,15 @@ extension AppModel {
         try await requireService().removeAttachment(draftId: draftId, attachmentId: attachmentId)
     }
 
-    func deleteDraft(id: Int) async {
-        do { try await requireService().deleteDraft(id: id) } catch { report(error) }
+    /// False when it could not be deleted; the person has been told.
+    @discardableResult
+    func deleteDraft(id: Int) async -> Bool {
+        do { try await requireService().deleteDraft(id: id); return true } catch { report(error); return false }
+    }
+
+    @discardableResult
+    func deleteServerDraft(messageId: MessageRowID) async -> Bool {
+        do { try await requireService().deleteServerDraft(messageId: messageId); return true } catch { report(error); return false }
     }
 
     /// Saves the server copy of the draft. Call it when the composer closes.

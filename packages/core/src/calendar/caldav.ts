@@ -308,3 +308,37 @@ export async function eventsBetween(client: CalDavClient, calendarUrl: string, f
     `<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range ${range}/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`;
   return (await report(client, calendarUrl, body)).filter((e) => e.status < 400).map((e) => icsText(e.props.get("calendar-data"))).filter(Boolean);
 }
+
+/** The files with an event in the range, each whole: a series comes with its rule and its changed occurrences. */
+export async function resourcesBetween(client: CalDavClient, calendarUrl: string, from: number, to: number): Promise<{ url: string; etag: string | null; ics: string }[]> {
+  const body = `${XML_HEAD}<c:calendar-query ${NS}><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">` +
+    `<c:time-range start="${calStamp(from)}" end="${calStamp(to)}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`;
+  const entries = (await report(client, calendarUrl, body)).filter((e) => e.status < 400 && !e.href.endsWith("/"));
+  const files: { url: string; etag: string | null; ics: string }[] = [];
+  for (const e of entries) {
+    // Some servers answer with names only.
+    const ics = icsText(e.props.get("calendar-data")) || (await client.call("GET", e.href, {}, [404])).text;
+    if (/BEGIN:VEVENT/i.test(ics)) files.push({ url: e.href, etag: strongEtag(textOf(e.props.get("getetag"))), ics });
+  }
+  return files;
+}
+
+export type DavCalendar = DiscoveredCalendar & { color: string | null; writable: boolean; version: string | null };
+
+/** Every calendar in the home that holds events, with what the list shows about it. */
+export async function listCalendars(client: CalDavClient, homeUrl: string): Promise<DavCalendar[]> {
+  const props = `<d:resourcetype/><d:displayname/><c:supported-calendar-component-set/><d:current-user-privilege-set/><d:sync-token/>` +
+    `<cs:getctag xmlns:cs="http://calendarserver.org/ns/"/><a:calendar-color xmlns:a="http://apple.com/ns/ical/"/>`;
+  const r = await client.call("PROPFIND", homeUrl, { depth: "1", body: propfind(props) });
+  return multistatus(r.text, r.url).flatMap((e): DavCalendar[] => {
+    const types = e.props.get("resourcetype")?.children.map((c) => c.name) ?? [];
+    if (!types.includes("calendar") || types.includes("schedule-inbox") || types.includes("schedule-outbox")) return [];
+    if (!hasComponent(e.props.get("supported-calendar-component-set"), "VEVENT")) return [];
+    const rights = descendants(e.props.get("current-user-privilege-set") ?? { name: "", attrs: {}, children: [], text: "" }, "privilege").flatMap((p) => p.children.map((c) => c.name));
+    const color = /^#[0-9a-f]{6}/i.exec(textOf(e.props.get("calendar-color")).trim())?.[0].toLowerCase() ?? null;
+    return [{
+      url: e.href, name: textOf(e.props.get("displayname")) || "Calendar", color, version: textOf(e.props.get("getctag")) || textOf(e.props.get("sync-token")) || null,
+      writable: !types.includes("subscribed") && (rights.length === 0 || rights.some((x) => x === "all" || x === "write" || x === "write-content" || x === "bind")),
+    }];
+  });
+}

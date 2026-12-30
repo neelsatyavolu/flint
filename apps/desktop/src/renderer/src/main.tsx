@@ -6,6 +6,7 @@ import { startThemeSync } from "./lib/theme";
 import { shortcuts } from "./lib/shortcuts";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ToastProvider } from "./ui/Toast";
+import { UpdateCard } from "./shell/UpdateCard";
 import { App } from "./App";
 
 startThemeSync(flint);
@@ -24,7 +25,7 @@ async function boot() {
   root.render(
     <StrictMode>
       <ErrorBoundary>
-        <ToastProvider>{view}</ToastProvider>
+        <ToastProvider corner={<UpdateCard />}>{view}</ToastProvider>
       </ErrorBoundary>
     </StrictMode>,
   );

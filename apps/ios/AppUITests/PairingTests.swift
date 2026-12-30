@@ -109,6 +109,8 @@ final class PairingTests: XCTestCase {
         element(app, "settings.section.devices").tap()
         element(app, "devices.setup").tap()
         element(app, "pairing.scan").tap()
+        // Both screens have the demo button; the one sliding away takes no tap.
+        XCTAssertTrue(element(app, "pairing.scan.unavailable").waitForExistence(timeout: 10))
         element(app, "pairing.demo").tap()
         XCTAssertTrue(element(app, "pairing.code").waitForExistence(timeout: 15))
         element(app, "pairing.cancel").tap()

@@ -30,6 +30,10 @@ export interface Platform {
   /** Puts text on the clipboard, and clears the clipboard after `clearAfterMs` only if it still holds exactly that text. Absent in tests. */
   copyText?(text: string, clearAfterMs: number): void;
   appVersion: string;
+  /** The helper that reaches the model built into macOS. Absent where there is none. */
+  aiHelperPath?: string | null;
+  /** FlintCalendars (apps/calendar-helper), which reads the calendars set up in macOS. Null when this build has none. */
+  calendarHelperPath?: string | null;
 }
 
 /** In-memory secrets for tests and the web preview. */

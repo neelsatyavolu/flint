@@ -89,12 +89,17 @@ public protocol DraftsRepository: Sendable {
     func createDraft(_ input: NewDraft, now: EpochMs) async throws -> Draft
     func draft(id: Int) async throws -> Draft?
     func updateDraft(_ id: Int, _ patch: DraftPatch, now: EpochMs) async throws -> Draft
-    func deleteDraft(_ id: Int) async throws
+    /// Returns the account it was in and its server copy as they were at that moment. Nil when it was already gone.
+    @discardableResult func deleteDraft(_ id: Int) async throws -> (accountId: AccountID, meta: DraftMeta)?
     func listDrafts() async throws -> [Draft]
     func findDraft(accountId: AccountID, serverMessageId: String?, folderId: FolderID, uid: Int) async throws -> Draft?
     func listDrafts(threadId: ThreadID) async throws -> [Draft]
     func draftMeta(_ id: Int) async throws -> DraftMeta
     func setDraftMeta(_ id: Int, _ meta: DraftMeta) async throws
+    /// Records where a draft was saved on the server. False, and nothing recorded, when it is gone or has moved to another account.
+    func setServerCopy(_ id: Int, accountId: AccountID, uid: Int?, messageId: String) async throws -> Bool
+    /// Moves a draft to another account and forgets its server copy in one step. Returns what was forgotten.
+    func moveDraft(_ id: Int, to accountId: AccountID) async throws -> DraftMeta
 }
 
 public protocol ScheduledSendRepository: Sendable {
@@ -164,12 +169,51 @@ public protocol KeyValueRepository: Sendable {
     func kvPurgeExpired(now: EpochMs) async throws -> Int
 }
 
+/// Where the server copy of a deleted draft can be found: by Message-ID in the Drafts folder, or at a folder and UID.
+public struct DraftCopy: Codable, Hashable, Sendable {
+    public var messageId: String?
+    public var path: String?
+    public var uid: Int?
+    /// The folder's UIDVALIDITY `uid` belongs to: once the folder is renumbered it means another message.
+    public var uidValidity: Int?
+    public init(messageId: String?, path: String?, uid: Int?, uidValidity: Int? = nil) {
+        self.messageId = messageId
+        self.path = path
+        self.uid = uid
+        self.uidValidity = uidValidity
+    }
+}
+
+public struct PendingDraftDelete: Hashable, Sendable {
+    public var id: Int
+    public var copy: DraftCopy
+    public init(id: Int, copy: DraftCopy) { self.id = id; self.copy = copy }
+}
+
+/// Messages taken out of a waiting operation because a newer one decides for them.
+public struct SupersededOp: Hashable, Sendable {
+    public var spec: PendingOpSpec
+    public var messageIds: [MessageRowID]
+    public init(spec: PendingOpSpec, messageIds: [MessageRowID]) { self.spec = spec; self.messageIds = messageIds }
+}
+
 public protocol PendingOpsRepository: Sendable {
     func addPendingOp(accountId: AccountID, _ op: PendingOpSpec, messageIds: [MessageRowID], now: EpochMs) async throws -> Int
     func removePendingOp(_ id: Int) async throws
     /// Records a failed replay and returns the attempts so far.
     func bumpPendingOp(_ id: Int, error: String) async throws -> Int
+    /// Thread actions waiting for the server. Deleted drafts are listed by `listDraftDeletes`.
     func listPendingOps() async throws -> [PendingOp]
+    func pendingOp(_ id: Int) async throws -> PendingOp?
+    /// The newest operation decides: earlier moves of its messages (or earlier values of the same flag) that still wait are
+    /// forgotten. On Gmail an earlier label stays, as filing under a label and then archiving keeps both.
+    func supersede(_ newer: PendingOp) async throws -> [SupersededOp]
+    /// Leaves only these messages in an operation, the rest having reached the server. Messages it no longer holds stay out.
+    func narrowPendingOp(_ id: Int, messageIds: [MessageRowID]) async throws
+    /// An operation the server never took: shows the messages the way the server has them again. Returns the affected threads.
+    func settle(_ kind: PendingKind, _ messageIds: [MessageRowID]) async throws -> [ThreadID]
+    func addDraftDelete(accountId: AccountID, _ copy: DraftCopy, now: EpochMs) async throws -> Int
+    func listDraftDeletes(accountId: AccountID) async throws -> [PendingDraftDelete]
 }
 
 public protocol ReceiptsRepository: Sendable {

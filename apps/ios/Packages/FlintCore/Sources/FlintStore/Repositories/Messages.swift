@@ -39,7 +39,7 @@ enum MessagesSQL {
             let args: [SQLArg] = part
             let rows = try db.all(
                 """
-                SELECT m.id, m.thread_id, m.account_id, a.provider, m.folder_id, f.path, f.role, m.uid, m.gm_msgid, m.message_id, m.seen, m.flagged, m.answered
+                SELECT m.id, m.thread_id, m.account_id, a.provider, m.folder_id, f.path, f.role, f.uid_validity, m.uid, m.gm_msgid, m.message_id, m.seen, m.flagged, m.answered
                 FROM messages m JOIN folders f ON f.id = m.folder_id JOIN accounts a ON a.id = m.account_id
                 WHERE \(column) IN (\(SQL.marks(part.count))) ORDER BY m.thread_id, m.date, m.id
                 """, args: args)
@@ -55,7 +55,7 @@ enum MessagesSQL {
                 out.append(MessageLocation(
                     messageRowId: id, threadId: r["thread_id"], accountId: r["account_id"],
                     provider: MailProvider(rawValue: r["provider"]) ?? .imap, folderId: r["folder_id"], folderPath: r["path"],
-                    folderRole: (r["role"] as String?).flatMap(MailboxRole.init(rawValue:)), uid: r["uid"], gmMsgid: r["gm_msgid"],
+                    folderRole: (r["role"] as String?).flatMap(MailboxRole.init(rawValue:)), uid: r["uid"], uidValidity: r["uid_validity"], gmMsgid: r["gm_msgid"],
                     messageId: r["message_id"], seen: r.bool("seen"), flagged: r.bool("flagged"), answered: r.bool("answered"),
                     memberFolderIds: members[id] ?? []))
             }

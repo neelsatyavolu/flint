@@ -1,8 +1,11 @@
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { createUpdateController, type UpdaterLike } from "./updater";
+import type { UpdateSnapshot } from "../preload/update-status";
+import { createUpdateController, type UpdateMode, type UpdaterLike } from "./updater";
 
-function fakeUpdater(result: () => Promise<unknown> = async () => null) {
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function setup(over: Partial<Parameters<typeof createUpdateController>[0]> = {}, result: () => Promise<unknown> = async () => null) {
   const events = new EventEmitter();
   const updater = {
     autoDownload: false,
@@ -11,176 +14,158 @@ function fakeUpdater(result: () => Promise<unknown> = async () => null) {
     quitAndInstall: vi.fn(),
     on: (e: string, cb: (arg: never) => void) => events.on(e, cb as (...args: unknown[]) => void),
   } satisfies UpdaterLike;
-  return { updater, emit: (e: string, arg?: unknown) => events.emit(e, arg) };
+  const seen: UpdateSnapshot[] = [];
+  const announce = vi.fn();
+  const c = createUpdateController({ updater, currentVersion: "0.1.0", onStatus: (s) => seen.push(s), announce, ...over });
+  return { updater, c, seen, announce, emit: (e: string, arg?: unknown) => events.emit(e, arg), phases: () => seen.map((s) => s.phase) };
 }
-
-const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("createUpdateController", () => {
   it("downloads automatically and installs on quit", () => {
-    const { updater } = fakeUpdater();
-    createUpdateController({ updater, ask: vi.fn(), currentVersion: "0.1.0" });
-    expect(updater.autoDownload).toBe(true);
-    expect(updater.autoInstallOnAppQuit).toBe(true);
+    const { updater } = setup();
+    expect(updater).toMatchObject({ autoDownload: true, autoInstallOnAppQuit: true });
   });
 
-  it("stays quiet on a background check with no update", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 0);
-    const c = createUpdateController({ updater, ask, currentVersion: "0.1.0" });
-    c.check(false);
-    emit("update-not-available");
-    emit("error", new Error("getaddrinfo ENOTFOUND api.github.com"));
-    await flush();
-    expect(ask).not.toHaveBeenCalled();
+  it("shows a background update from the first byte to ready", () => {
+    const t = setup();
+    t.c.check(false);
+    expect(t.seen).toEqual([]);
+    t.emit("update-available", { version: "0.2.0" });
+    t.emit("download-progress", { percent: 40.4, transferred: 40, total: 99 });
+    expect(t.c.status()).toEqual({ phase: "downloading", version: "0.2.0", percent: 40.4, transferred: 40, total: 99, asked: 0 });
+    t.emit("update-downloaded", { version: "0.2.0" });
+    expect(t.c.status()).toMatchObject({ phase: "ready", version: "0.2.0" });
+    expect(t.announce).toHaveBeenCalledWith("0.2.0");
+    expect(t.updater.quitAndInstall).not.toHaveBeenCalled();
   });
 
-  it("tells the user they're up to date after a menu check", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 0);
-    const c = createUpdateController({ updater, ask, currentVersion: "0.1.0" });
-    c.check(true);
-    emit("update-not-available");
-    await flush();
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: "You're up to date", detail: "Flint 0.1.0 is the newest version." }));
+  it("stays quiet on a background check with no update or no network", () => {
+    const t = setup();
+    t.c.check(false);
+    t.emit("update-not-available");
+    t.emit("error", new Error("getaddrinfo ENOTFOUND api.github.com"));
+    expect(t.seen).toEqual([]);
   });
 
-  it("offers a restart once the update is downloaded, and installs on Restart Now", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 0);
-    createUpdateController({ updater, ask, currentVersion: "0.1.0" });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush();
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: "Flint 0.2.0 is ready to install", buttons: ["Restart Now", "Later"] }));
-    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+  it("reports every outcome of a check the user started", () => {
+    const t = setup();
+    t.c.check(true);
+    t.emit("update-not-available");
+    expect(t.seen).toEqual([{ phase: "checking", asked: 1 }, { phase: "current", version: "0.1.0", asked: 1 }]);
+    t.c.check(true);
+    t.emit("error", new Error("net::ERR_INTERNET_DISCONNECTED"));
+    expect(t.c.status()).toEqual({ phase: "error", message: "Flint couldn't reach GitHub. Check your connection and try again.", asked: 2 });
   });
 
-  it("lets the app shut down before handing over to the installer", async () => {
-    const { updater, emit } = fakeUpdater();
+  it("says so when a download it was showing fails", () => {
+    const t = setup();
+    t.emit("update-available", { version: "0.2.0" });
+    t.emit("error", new Error("sha512 checksum mismatch\nstack"));
+    expect(t.c.status()).toMatchObject({ phase: "error", message: "sha512 checksum mismatch" });
+  });
+
+  it("lets the app shut down before handing over to the installer, once", async () => {
     const order: string[] = [];
-    updater.quitAndInstall.mockImplementation(() => { order.push("install"); });
-    createUpdateController({ updater, ask: async () => 0, currentVersion: "0.1.0", beforeInstall: async () => { order.push("stop"); } });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush(); await flush();
+    const t = setup({ beforeInstall: async () => { order.push("stop"); } });
+    t.updater.quitAndInstall.mockImplementation(() => { order.push("install"); });
+    await t.c.install();
+    expect(order).toEqual([]);
+    t.emit("update-downloaded", { version: "0.2.0" });
+    await Promise.all([t.c.install(), t.c.install()]);
     expect(order).toEqual(["stop", "install"]);
+    expect(t.c.status().phase).toBe("installing");
   });
 
-  it("leaves the update for the next quit on Later, and offers it again from the menu", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 1);
-    const c = createUpdateController({ updater, ask, currentVersion: "0.1.0" });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush();
-    expect(updater.quitAndInstall).not.toHaveBeenCalled();
-    c.check(true);
-    await flush();
-    expect(ask).toHaveBeenCalledTimes(2);
-    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+  it("starts the app again when the installer gives up after the service has stopped", async () => {
+    const installFailed = vi.fn();
+    const t = setup({ installFailed });
+    t.emit("update-downloaded", { version: "0.2.0" });
+    await t.c.install();
+    t.emit("error", new Error("code signature did not pass validation"));
+    t.emit("error", new Error("again"));
+    expect(installFailed).toHaveBeenCalledOnce();
+    t.c.stop();
+    expect(setup({ problem: "No luck." }).c.status()).toMatchObject({ phase: "error", message: "No luck." });
   });
 
-  it("explains a failed menu check in plain words", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 0);
-    const c = createUpdateController({ updater, ask, currentVersion: "0.1.0" });
-    c.check(true);
-    emit("error", new Error("net::ERR_INTERNET_DISCONNECTED"));
+  it("takes back a ready update macOS turns down, but not for a failed hourly check", async () => {
+    let fail!: (e: Error) => void;
+    const t = setup({}, () => new Promise((_, reject) => (fail = reject)));
+    t.emit("update-downloaded", { version: "0.2.0" });
+    t.c.check(false);
+    t.emit("error", new Error("offline"));
+    fail(new Error("offline"));
     await flush();
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: "Couldn't check for updates", detail: "Flint couldn't reach GitHub. Check your connection and try again." }));
+    expect(t.c.status().phase).toBe("ready");
+    t.emit("error", new Error("code signature did not pass validation"));
+    expect(t.c.status().phase).toBe("error");
   });
 
-  it("does not start a second check while one is running", async () => {
+  it("leaves a waiting update's card alone on the hourly check, and brings it back when the user asks", () => {
+    const t = setup();
+    t.emit("update-downloaded", { version: "0.2.0" });
+    t.emit("update-available", { version: "0.2.0" });
+    t.emit("download-progress", { percent: 1, transferred: 1, total: 100 });
+    t.emit("update-downloaded", { version: "0.2.0" });
+    expect(t.phases()).toEqual(["ready"]);
+    expect(t.announce).toHaveBeenCalledOnce();
+    t.c.check(true);
+    expect(t.c.status()).toEqual({ phase: "ready", version: "0.2.0", asked: 1 });
+    expect(t.updater.checkForUpdates).not.toHaveBeenCalled();
+  });
+
+  it("moves on to a newer version than the one waiting", () => {
+    const t = setup();
+    t.emit("update-downloaded", { version: "0.2.0" });
+    t.emit("update-available", { version: "0.3.0" });
+    expect(t.c.status()).toMatchObject({ phase: "downloading", version: "0.3.0" });
+  });
+
+  it("does not start a second check while one runs or a version downloads", async () => {
     let finish!: () => void;
-    const { updater } = fakeUpdater(() => new Promise<void>((r) => (finish = r)));
-    const c = createUpdateController({ updater, ask: vi.fn(), currentVersion: "0.1.0" });
-    c.check(false);
-    c.check(true);
-    expect(updater.checkForUpdates).toHaveBeenCalledOnce();
+    const t = setup({}, () => new Promise<void>((r) => (finish = r)));
+    t.c.check(false);
+    t.c.check(true);
+    expect(t.updater.checkForUpdates).toHaveBeenCalledOnce();
+    t.emit("update-available", { version: "0.2.0" });
     finish();
     await flush();
-    c.check(false);
-    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+    t.c.check(true);
+    expect(t.updater.checkForUpdates).toHaveBeenCalledOnce();
+    expect(t.c.status()).toMatchObject({ phase: "downloading", asked: 2 });
   });
 
-  it("installs on quit without asking in auto mode, and only announces it", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 0);
-    const announce = vi.fn();
-    createUpdateController({ updater, ask, currentVersion: "0.1.0", getMode: () => "auto", announce });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush();
-    expect(announce).toHaveBeenCalledWith("0.2.0");
-    expect(ask).not.toHaveBeenCalled();
-    expect(updater.quitAndInstall).not.toHaveBeenCalled();
-    expect(updater.autoInstallOnAppQuit).toBe(true);
+  it("skips background checks in manual mode but checks when asked", () => {
+    const t = setup({ getMode: () => "manual" });
+    t.c.check(false);
+    expect(t.updater.checkForUpdates).not.toHaveBeenCalled();
+    t.c.check(true);
+    expect(t.updater.checkForUpdates).toHaveBeenCalledOnce();
   });
 
-  it("still offers a restart in auto mode when the user checked from the menu", async () => {
-    const { updater, emit } = fakeUpdater();
-    const ask = vi.fn(async () => 1);
-    const announce = vi.fn();
-    const c = createUpdateController({ updater, ask, currentVersion: "0.1.0", getMode: () => "auto", announce });
-    c.check(true);
-    emit("update-available", { version: "0.2.0" });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush();
-    expect(announce).not.toHaveBeenCalled();
-    expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Flint 0.2.0 is ready to install" }));
-  });
-
-  it("skips background checks in manual mode but checks from the menu", async () => {
-    const { updater } = fakeUpdater();
-    let m: "manual" | "ask" = "manual";
-    const c = createUpdateController({ updater, ask: vi.fn(async () => 0), currentVersion: "0.1.0", getMode: () => m });
-    c.check(false);
-    expect(updater.checkForUpdates).not.toHaveBeenCalled();
-    c.check(true);
-    expect(updater.checkForUpdates).toHaveBeenCalledOnce();
-    await flush();
-    m = "ask";
-    c.check(false);
-    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
-  });
-
-  it("restarts into the update without asking in restart mode", async () => {
-    const { updater, emit } = fakeUpdater();
+  it("restarts into the update without asking in restart mode, only once", async () => {
     const order: string[] = [];
-    updater.quitAndInstall.mockImplementation(() => { order.push("install"); });
-    const ask = vi.fn(async () => 1);
-    const restarting = vi.fn((v: string) => { order.push(`notice ${v}`); });
-    createUpdateController({ updater, ask, currentVersion: "0.1.0", getMode: () => "restart", restarting, beforeInstall: async () => { order.push("stop"); } });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush(); await flush();
-    expect(ask).not.toHaveBeenCalled();
+    const t = setup({ getMode: () => "restart", restarting: (v) => order.push(`notice ${v}`), beforeInstall: async () => { order.push("stop"); } });
+    t.updater.quitAndInstall.mockImplementation(() => { order.push("install"); });
+    t.emit("update-downloaded", { version: "0.2.0" });
+    t.emit("update-downloaded", { version: "0.2.0" });
+    await flush();
     expect(order).toEqual(["notice 0.2.0", "stop", "install"]);
+    expect(t.announce).not.toHaveBeenCalled();
   });
 
-  it("restarts straight away when switched to restart mode with an update already downloaded", async () => {
-    const { updater, emit } = fakeUpdater();
-    let m: "ask" | "restart" = "ask";
-    const c = createUpdateController({ updater, ask: vi.fn(async () => 1), currentVersion: "0.1.0", getMode: () => m });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush();
-    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+  it("restarts when switched to restart mode, but only with an update waiting", async () => {
+    let m: UpdateMode = "ask";
+    const t = setup({ getMode: () => m });
     m = "restart";
-    c.modeChanged();
-    await flush(); await flush();
-    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
-  });
-
-  it("does nothing on a mode change when no update is waiting", async () => {
-    const { updater } = fakeUpdater();
-    const c = createUpdateController({ updater, ask: vi.fn(), currentVersion: "0.1.0", getMode: () => "restart" });
-    c.modeChanged();
+    t.c.modeChanged();
     await flush();
-    expect(updater.quitAndInstall).not.toHaveBeenCalled();
-  });
-
-  it("installs only once even if the download event repeats", async () => {
-    const { updater, emit } = fakeUpdater();
-    createUpdateController({ updater, ask: vi.fn(), currentVersion: "0.1.0", getMode: () => "restart" });
-    emit("update-downloaded", { version: "0.2.0" });
-    emit("update-downloaded", { version: "0.2.0" });
-    await flush(); await flush();
-    expect(updater.quitAndInstall).toHaveBeenCalledOnce();
+    expect(t.updater.quitAndInstall).not.toHaveBeenCalled();
+    m = "ask";
+    t.emit("update-downloaded", { version: "0.2.0" });
+    m = "restart";
+    t.c.modeChanged();
+    await flush();
+    expect(t.updater.quitAndInstall).toHaveBeenCalledOnce();
   });
 });

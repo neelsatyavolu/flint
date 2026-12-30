@@ -49,6 +49,13 @@ struct ThreadToolbar: View {
 
     private var more: some View {
         Menu {
+            if let next = ThreadStepper.target(in: app.visibleThreadIds, from: detail.id, delta: 1) {
+                Button(String(localized: "Next conversation", table: "Thread"), systemImage: "chevron.down") { app.navigate(to: .thread(next)) }
+            }
+            if let previous = ThreadStepper.target(in: app.visibleThreadIds, from: detail.id, delta: -1) {
+                Button(String(localized: "Previous conversation", table: "Thread"), systemImage: "chevron.up") { app.navigate(to: .thread(previous)) }
+            }
+            Divider()
             Button(detail.pinned ? String(localized: "Unpin", table: "Thread") : String(localized: "Pin", table: "Thread")) {
                 Task { _ = await app.setPinned([detail.id], pinned: !detail.pinned) }
             }

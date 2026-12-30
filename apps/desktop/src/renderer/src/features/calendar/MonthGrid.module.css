@@ -1,0 +1,33 @@
+.month { container-type: inline-size; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding-left: 12px; }
+.numbered { padding-left: 34px; }
+.names { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 28px; }
+.names span { padding: 4px 10px; font: 400 12px / 20px var(--font-ui); color: var(--fg-3); }
+.weeks { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.week { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.weekNumber { position: absolute; left: -28px; top: 5px; width: 22px; text-align: right; font: 400 11px / 20px var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.cell { min-width: 0; padding: 3px; border-left: 1px solid var(--line); transition: background-color var(--dur-fast) var(--ease); }
+.cell:first-of-type { border-left: 0; }
+.over { background: var(--active); }
+.date { min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; font: 500 12.5px / 24px var(--font-ui); color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.date:hover { background: var(--active); }
+.outside .date { color: var(--fg-3); font-weight: 400; }
+.date.today { background: var(--primary); color: var(--primary-fg); }
+.item { --fill: transparent; position: absolute; display: flex; align-items: center; gap: 6px; height: 20px; margin: 0; padding: 0 7px; border: 1px solid transparent; border-radius: 5px; background: var(--fill); background-clip: padding-box; font: 400 12px / 18px var(--font-ui); color: var(--fg); text-align: left; transition: background-color var(--dur-fast) var(--ease); box-shadow: inset 0 0 0 0 transparent; }
+/* Room to the cell's edges without breaking the percentages. */
+.item { border-left: 4px solid transparent; border-right: 4px solid transparent; background-clip: padding-box; padding: 0 4px; }
+.item i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.item:hover { --fill: var(--active); }
+.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.time { flex: none; font-size: 11px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.bar { --fill: color-mix(in srgb, var(--c) 24%, var(--plane-2)); font-weight: 500; }
+.bar:hover, .bar.open { --fill: color-mix(in srgb, var(--c) 38%, var(--plane-2)); }
+.open { --fill: var(--active); }
+.before { border-left-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 8px; }
+.after { border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ask i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+.maybe .title { color: var(--fg-2); font-style: normal; }
+.no .title { text-decoration: line-through; color: var(--fg-3); }
+.more { position: absolute; height: 20px; padding: 0 8px; border: 0; background: transparent; font: 500 11.5px / 20px var(--font-ui); color: var(--fg-3); text-align: left; }
+.more:hover { color: var(--fg); }
+/* A title says more than a start time when a day is this narrow. */
+@container (max-width: 940px) { .time { display: none; } }

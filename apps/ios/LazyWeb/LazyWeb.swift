@@ -56,10 +56,14 @@ public final class LazyWeb: NSObject, ASWebAuthenticationPresentationContextProv
         controller.dataSource = source
         controller.delegate = source
         previewSource = source
+        topController()?.present(controller, animated: true)
+    }
+
+    @MainActor static func topController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
         var top = scene?.keyWindow?.rootViewController
         while let presented = top?.presentedViewController { top = presented }
-        top?.present(controller, animated: true)
+        return top
     }
 
     @MainActor private static var previewSource: PreviewSource?

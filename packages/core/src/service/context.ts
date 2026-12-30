@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { InviteHooks } from "../calendar/contracts";
 import { createCodeRegistry, type CodeRegistry } from "../codes/registry";
-import { createAiEngine, type AiEngine } from "../ai";
+import { createAiEngine, createOnDeviceModel, type AiEngine } from "../ai";
 import type { ProjectSorter } from "../ai";
 import { startCategorizer } from "./categorizerWiring";
 import { startProjectSorter } from "./projectSortWiring";
@@ -18,6 +18,8 @@ import type { Address, AccountId, DeepPartial, FlintEvent, MessageRowId, Setting
 import { buildAiContext } from "./aiContext";
 import { ensureBodies, type EnsureBodiesOptions } from "./bodies";
 import { EventBus } from "./events";
+import { purgeDraft } from "../mail/send";
+import { createDraftDeletes, type DraftDeletes } from "./draftDeletes";
 import { createOptimistic, type Optimistic } from "./optimistic";
 import { notifyUser } from "./scheduler-wiring";
 import type { ServiceOptions } from "./index";
@@ -62,6 +64,7 @@ export type ServiceContext = {
   readonly syncs: SyncManager;
   readonly undo: UndoRegistry;
   readonly optimistic: Optimistic;
+  readonly draftDeletes: DraftDeletes;
   // Slots. Constructed here; their FlintApi methods live in the files of the engineers who own them.
   readonly scheduler: Scheduler;
   readonly receipts: ReceiptsClient;
@@ -96,10 +99,18 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
   const secretsReady = googleSecret.load();
 
   const syncs = new SyncManager({
-    store, platform, getSettings, googleClient, emit: bus.emit, fetch: fetchImpl, ...(options.sync ? { tuning: options.sync } : {}),
+    store, platform, getSettings, googleClient, emit: bus.emit, fetch: fetchImpl,
+    beforeSync: async (id) => { await optimistic.replayPending(id); await draftDeletes.replay(id); }, ...(options.sync ? { tuning: options.sync } : {}),
   });
   const undo = new UndoRegistry({ now });
   const optimistic = createOptimistic({ store, emit: bus.emit, undo, actionsFor: (id) => syncs.get(id).actions, caller: currentAgent, now });
+  const draftDeletes = createDraftDeletes({
+    store, emit: bus.emit, now,
+    purge: (id, copy) => purgeDraft(syncs.get(id), {
+      draftsPath: store.getFolderByRole(id, "drafts")?.path ?? null,
+      gmailTrash: store.requireAccount(id).provider === "gmail" ? (store.getFolderByRole(id, "trash")?.path ?? null) : null,
+    }, copy),
+  });
 
   const compose: ComposeHooks = {};
   const receipts = new ReceiptsClient({ store, secrets: platform.secrets, getSettings, fetch: (input, init) => fetchImpl(input, init as RequestInit), now, emit: bus.emit, timeoutMs: RECEIPTS_TIMEOUT_MS });
@@ -134,6 +145,7 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
 
   const aiContext = buildAiContext({ store, syncs, platform, getSettings, now, fetch: fetchImpl });
   const engine = createAiEngine(aiContext, {
+    onDevice: createOnDeviceModel({ helperPath: platform.aiHelperPath ?? null }),
     onChange: () => bus.emit({ type: "settings", settings: getSettings() }),
   });
   // Background AI categorization: runs only with settings.ai.autoCategorize on and a connected provider.
@@ -148,12 +160,13 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
     updateSettings(patch) {
       store.updateSettings(googleSecret.intercept(patch));
       const settings = getSettings();
+      if (!settings.ai.enabled) ai.stopCloud();
       bus.emit({ type: "settings", settings });
       return settings;
     },
     googleClient, secretsReady,
     ensureBodies: (ids, opts) => ensureBodies(store, syncs, ids, opts),
-    syncs, undo, optimistic, scheduler, receipts, ai, projectSorter, compose, agent: { handle: null }, codes: createCodeRegistry(now),
+    syncs, undo, optimistic, draftDeletes, scheduler, receipts, ai, projectSorter, compose, agent: { handle: null }, codes: createCodeRegistry(now),
     invites: { ...options.calendar },
     inviteState: createInviteState(),
   };

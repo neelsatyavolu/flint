@@ -6,7 +6,7 @@ type MetaInput = Pick<NavState, "view" | "accountId" | "folderId" | "projectId" 
 export const CATEGORY_TITLES: Record<Category, string> = { people: "People", notifications: "Notifications", newsletters: "Newsletters" };
 
 const TITLES: Record<string, string> = {
-  home: "Home", inbox: "Inbox", pinned: "Pins", drafts: "Drafts", sent: "Sent", trash: "Trash", spam: "Spam", archive: "Archive",
+  home: "Home", calendar: "Calendar", inbox: "Inbox", pinned: "Pins", drafts: "Drafts", sent: "Sent", trash: "Trash", spam: "Spam", archive: "Archive",
   snoozed: "Snoozed", scheduled: "Scheduled", blocked: "Blocked", receipts: "Read receipts", agent_activity: "Agent activity",
 };
 
@@ -45,5 +45,5 @@ export function emptyCopy(nav: MetaInput): { title: string; description?: string
 
 /** Views where the thread list and reader are shown. Others render one wide column. */
 export function isMailView(view: NavState["view"]): boolean {
-  return !["home", "receipts", "agent_activity", "scheduled"].includes(view);
+  return !["home", "calendar", "receipts", "agent_activity", "scheduled"].includes(view);
 }

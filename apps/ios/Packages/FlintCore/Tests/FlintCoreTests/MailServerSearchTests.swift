@@ -40,6 +40,7 @@ enum MailFixtures {
 }
 
 private func string(_ value: JSONValue?) -> String? { if case .string(let s)? = value { return s } else { return nil } }
+private func int(_ value: JSONValue?) -> Int? { if case .number(let n)? = value { return Int(n) } else { return nil } }
 private func bool(_ value: JSONValue?) -> Bool? { if case .bool(let b)? = value { return b } else { return nil } }
 private func strings(_ value: JSONValue?) -> [String] {
     guard case .array(let list)? = value else { return [] }
@@ -50,7 +51,7 @@ private func strings(_ value: JSONValue?) -> [String] {
 struct MailServerSearchTests {
     @Test func theFixtureFileIsFound() {
         // A parameterized test over an empty list passes silently, so prove the cases were loaded.
-        #expect(MailFixtures.cases("search", fn: "buildImapCriteria").count == 6)
+        #expect(MailFixtures.cases("search", fn: "buildImapCriteria").count == 7)
         #expect(MailFixtures.cases("search", fn: "inTargets").count == 3)
     }
 
@@ -63,7 +64,7 @@ struct MailServerSearchTests {
         let query = ServerSearchQuery(
             from: string(expected["from"]), to: string(expected["to"]), cc: string(expected["cc"]), subject: string(expected["subject"]), text: string(expected["text"]),
             seen: bool(expected["seen"]), flagged: bool(expected["flagged"]), since: string(expected["since"]).flatMap(MailFixtures.date),
-            before: string(expected["before"]).flatMap(MailFixtures.date))
+            before: string(expected["before"]).flatMap(MailFixtures.date), larger: int(expected["larger"]), smaller: int(expected["smaller"]))
         let criteria = try #require(query.criteria())
         var parts: [SearchCriteria]
         if case .and(let list) = criteria { parts = list } else { parts = [criteria] }
@@ -81,6 +82,8 @@ struct MailServerSearchTests {
         if bool(expected["flagged"]) == true { #expect(take { $0 == .flagged }) }
         if let day = string(expected["since"]) { #expect(take { if case .since(let d) = $0 { return MailFixtures.day(d) == day } else { return false } }) }
         if let day = string(expected["before"]) { #expect(take { if case .before(let d) = $0 { return MailFixtures.day(d) == day } else { return false } }) }
+        if let bytes = int(expected["larger"]) { #expect(take { $0 == .larger(bytes) }) }
+        if let bytes = int(expected["smaller"]) { #expect(take { $0 == .smaller(bytes) }) }
         #expect(parts.isEmpty, "unexpected extra criteria \(parts)")
     }
 

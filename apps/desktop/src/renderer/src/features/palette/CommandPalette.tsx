@@ -73,7 +73,7 @@ export function CommandPalette({ cmds }: { cmds: AppCommands }): JSX.Element {
       count: cmds.inMailView() && ids.length ? ids.length : 0,
       moveFolders: moveTargets(sidebar, first?.accountId ?? accounts[0]?.id),
       run: (action) => void run(action, ids),
-      update: (patch, message) => { void updateSettings(patch); toast.show({ message }); },
+      update: (patch, message) => void updateSettings(patch).then((saved) => { if (saved) toast.show({ message }); }),
       templates: templates.data ?? [],
       fromOptions: fromOptionsOf(accounts),
     };

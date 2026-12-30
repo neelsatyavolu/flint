@@ -192,6 +192,13 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
   const filing = action.type === "project" && action.projectId !== null && navState.view === "inbox" && !filingResult;
   const gone = removes ? ids : filing ? ids.filter((id) => originals.get(id)?.unreadCount === 0) : [];
   const patch = optimisticPatch(action);
+  /** Where the reader went when the open thread left the list; undefined when it did not. */
+  let movedTo: ThreadId | null | undefined;
+  /** Opens the thread again after the action failed or was undone, unless the user has gone elsewhere since. */
+  const reopen = () => {
+    const now = nav.getState();
+    if (movedTo !== undefined && now.view === navState.view && now.openId === movedTo) now.openThread(navState.openId);
+  };
 
   if (gone.length > 0) {
     const open = navState.openId;
@@ -199,6 +206,7 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
       const mode = deps.getSettings()?.inbox.afterArchive ?? "next";
       const next = pickAdvance(before.items, open, gone, mode);
       nav.getState().openThread(next);
+      movedTo = next;
       if (next === null) nav.getState().setCursor(null);
     } else if (navState.cursorKey && gone.some((id) => threadKey(id) === navState.cursorKey)) {
       // The cursor steps to the row that takes its place, so the list never loses its active row.
@@ -229,7 +237,7 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
         action: {
           label: "Undo",
           onClick: () => {
-            void api.undo(undoToken).then(() => list.getState().refresh(), () => notify({ message: "Too late to undo that.", level: "error" }));
+            void api.undo(undoToken).then(() => list.getState().refresh().then(reopen), () => notify({ message: "Too late to undo that.", level: "error" }));
           },
         },
         ...(sender && action.type === "category" ? {
@@ -243,6 +251,7 @@ export async function performAction(deps: ActionDeps, action: ThreadAction, allI
     await list.getState().refresh();
   } catch {
     if (!removes && patch) list.getState().patchItems(ids, (i) => originals.get(i.id) ?? i);
+    reopen();
     notify({ message: FAILURE[action.type], level: "error" });
   } finally {
     if (gone.length > 0) list.getState().unhide(gone);

@@ -1,6 +1,6 @@
 import type { AiChunk } from "@flint/core";
 
-export type Citation = { threadId: number; subject: string };
+export type Citation = { threadId: number; subject: string; from?: { name: string; address: string } };
 
 export type RunState = {
   status: "idle" | "starting" | "running" | "done" | "error";
@@ -35,7 +35,7 @@ function applyChunk(state: RunState, chunk: AiChunk): RunState {
     case "status":
       return { ...state, note: chunk.text };
     case "citations":
-      return { ...state, citations: chunk.threads.map((t) => ({ threadId: t.threadId, subject: t.subject })) };
+      return { ...state, citations: chunk.threads.map((t) => ({ threadId: t.threadId, subject: t.subject, ...(t.from ? { from: t.from } : {}) })) };
     case "done":
       return { ...state, status: "done", text: chunk.text || state.text, note: "" };
     case "error":

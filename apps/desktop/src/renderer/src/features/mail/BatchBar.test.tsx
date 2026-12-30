@@ -51,9 +51,9 @@ describe("BatchBar", () => {
     expect(moveToInbox).toHaveBeenCalledWith([1, 2, 3]);
   });
 
-  it("in Drafts offers only Trash, which deletes local drafts and trashes server ones", async () => {
+  it("in Drafts offers only Trash, which deletes local and server drafts together", async () => {
     const deleteDraft = vi.spyOn(flint, "deleteDraft").mockResolvedValue(undefined);
-    const trash = vi.spyOn(flint, "trash").mockResolvedValue({ undoToken: "u" });
+    const deleteServerDraft = vi.spyOn(flint, "deleteServerDraft").mockResolvedValue(undefined);
     await mount("drafts");
     const drafts = [item(-4, { draft: { draftId: 4, messageId: null } }), item(5, { draft: { draftId: null, messageId: 50 } })];
     act(() => {
@@ -63,13 +63,13 @@ describe("BatchBar", () => {
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Snooze" })).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Trash" })); });
-    expect(trash).toHaveBeenCalledWith([5]);
-    expect(listStore.getState().items.map((i) => i.id)).not.toContain(-4);
-    expect(await screen.findByText("Draft deleted")).toBeTruthy();
+    expect(listStore.getState().items).toEqual([]);
+    expect(await screen.findByText("Deleted 2 drafts")).toBeTruthy();
     expect(deleteDraft).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByText("Draft deleted").parentElement!).getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(within(screen.getByText("Deleted 2 drafts").parentElement!).getByRole("button", { name: "Dismiss" }));
     await act(async () => undefined);
     expect(deleteDraft).toHaveBeenCalledWith(4);
+    expect(deleteServerDraft).toHaveBeenCalledWith(50);
   });
 
   it("offers Not spam in Spam", async () => {

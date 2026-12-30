@@ -325,5 +325,40 @@ enum Migrations {
   ALTER TABLE signatures ADD COLUMN account_ids TEXT NOT NULL DEFAULT '[]';
   UPDATE signatures SET account_ids = json_array(account_id) WHERE account_id IS NOT NULL;
 """#),
+        // Ids of waiting operations, messages and drafts are looked up long after they were made, so none may come to mean another.
+        ("v9_ids_never_reused", #"""
+
+  ALTER TABLE pending_ops RENAME TO pending_ops_old;
+  CREATE TABLE pending_ops (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                  -- 'seen' | 'flagged' | 'archive' | 'trash' | 'spam' | 'unspam' | 'move_inbox' | 'move_folder' | 'delete_draft'
+    arg TEXT,                            -- JSON: boolean for seen/flagged, folder id for move_folder, the server copy for delete_draft
+    message_ids TEXT NOT NULL,           -- JSON number[] of messages.id
+    created_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
+  );
+  INSERT INTO pending_ops (id, account_id, kind, arg, message_ids, created_at, attempts, last_error)
+    SELECT id, account_id, kind, arg, message_ids, created_at, attempts, last_error FROM pending_ops_old;
+  DROP TABLE pending_ops_old;
+
+  CREATE TRIGGER pending_ops_forget_message AFTER DELETE ON messages
+  WHEN EXISTS (SELECT 1 FROM pending_ops) BEGIN
+    UPDATE pending_ops SET message_ids = (SELECT json_group_array(value) FROM json_each(message_ids) WHERE value <> OLD.id)
+      WHERE EXISTS (SELECT 1 FROM json_each(message_ids) WHERE value = OLD.id);
+  END;
+
+  CREATE TABLE draft_ids (id INTEGER PRIMARY KEY AUTOINCREMENT);
+  INSERT INTO draft_ids (id) SELECT MAX(id) FROM drafts HAVING MAX(id) IS NOT NULL;
+  DELETE FROM draft_ids;
+
+  CREATE TABLE last_message_id (id INTEGER NOT NULL);   -- one row: the highest id a deleted message had
+  INSERT INTO last_message_id (id) VALUES (0);
+  CREATE TRIGGER last_message_id_keep AFTER DELETE ON messages
+  WHEN OLD.id > (SELECT id FROM last_message_id) BEGIN
+    UPDATE last_message_id SET id = OLD.id;
+  END;
+"""#),
     ]
 }

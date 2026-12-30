@@ -131,10 +131,15 @@ export function blockedClause(patterns: ReadonlySet<string>): SqlFragment | null
   return { sql: `(${parts.join(" OR ")})`, params };
 }
 
-/** True for a server Drafts copy that a local draft stands behind (matched by Message-ID, or by UID in the Drafts folder). */
-export const COVERED_BY_LOCAL_DRAFT = `EXISTS (SELECT 1 FROM drafts xd WHERE xd.account_id = m.account_id AND (
+/** True for a server Drafts copy whose deletion has not reached the server yet. */
+const BEING_DELETED = `EXISTS (SELECT 1 FROM pending_ops xp WHERE xp.kind = 'delete_draft' AND xp.account_id = m.account_id AND (
+  json_extract(xp.arg, '$.messageId') = m.message_id
+  OR (json_extract(xp.arg, '$.uid') = m.uid AND m.folder_id IN (SELECT xpf.id FROM folders xpf WHERE xpf.account_id = m.account_id AND xpf.path = json_extract(xp.arg, '$.path') AND xpf.uid_validity IS json_extract(xp.arg, '$.uidValidity')))))`;
+
+/** True for a server Drafts copy the Drafts view leaves out: a local draft stands behind it (matched by Message-ID, or by UID in the Drafts folder), or it is being deleted. */
+export const COVERED_BY_LOCAL_DRAFT = `(EXISTS (SELECT 1 FROM drafts xd WHERE xd.account_id = m.account_id AND (
   (xd.server_message_id IS NOT NULL AND xd.server_message_id = m.message_id)
-  OR (xd.server_uid IS NOT NULL AND xd.server_uid = m.uid AND m.folder_id IN (SELECT xdf.id FROM folders xdf WHERE xdf.role = 'drafts'))))`;
+  OR (xd.server_uid IS NOT NULL AND xd.server_uid = m.uid AND m.folder_id IN (SELECT xdf.id FROM folders xdf WHERE xdf.role = 'drafts')))) OR ${BEING_DELETED})`;
 
 /** A read thread in a project stays out of the inbox. It shows there only while the inbox holds an unread message of it. */
 const NOT_FILED_IN_PROJECT = `(t.project_id IS NULL OR EXISTS (SELECT 1 FROM messages pm JOIN message_folders pf ON pf.message_id = pm.id

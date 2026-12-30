@@ -36,6 +36,10 @@ describe("cleanMail", () => {
     expect(d.querySelector(".fl-primary")?.getAttribute("href")).toBe("https://tablekeep.example/manage");
   });
 
+  it("keeps an address whole when invisible characters are hidden in it", () => {
+    expect(clean(`${filler}<p>Signed in as ana.&#8203;&#65279;&#8204;ortiz@mail.&#8203;&#8203;&#8203;example</p>`)).toContain("ana.ortiz@mail.example");
+  });
+
   it("folds legal text away and keeps Unsubscribe in it", () => {
     const foot = sample("Kikunoi").querySelector("details.fl-foot");
     expect(foot?.querySelector("summary")?.textContent).toBe("Unsubscribe and sender details");

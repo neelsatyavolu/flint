@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ScheduledSend, ThreadListItem } from "@flint/core";
+import type { CalendarEvent, ScheduledSend, ThreadListItem } from "@flint/core";
 import { todayRows } from "./todayRows";
 
 const at = (d: number, h: number, min = 0) => new Date(2026, 9, d, h, min).getTime();
@@ -30,6 +30,16 @@ describe("todayRows", () => {
       NOW,
     );
     expect(rows.map((r) => r.key)).toEqual(["s4"]);
+  });
+
+  it("adds what is left on the calendar, all-day events first", () => {
+    const event = (id: string, start: number, end: number, over: Partial<CalendarEvent> = {}) => ({ id, title: id, start, end, allDay: false, startDate: null, endDate: null, location: null, conference: null, status: "confirmed", yourResponse: null, ...over }) as CalendarEvent;
+    const rows = todayRows([thread(1, at(25, 12))], [], NOW, [
+      event("over", at(25, 8), at(25, 9)), event("now", at(25, 9, 30), at(25, 10, 30)), event("later", at(25, 14), at(25, 15), { location: "Room 4" }), event("no", at(25, 14), at(25, 15), { yourResponse: "declined" }),
+      event("tomorrow", at(26, 9), at(26, 10)), event("birthday", at(25, 0), at(26, 0), { allDay: true, startDate: "2026-10-25", endDate: "2026-10-26" }),
+    ]);
+    expect(rows.map((r) => r.key)).toEqual(["ebirthday", "enow", "t1", "elater"]);
+    expect(rows.at(-1)).toMatchObject({ place: "Room 4" });
   });
 
   it("is empty with nothing due", () => expect(todayRows([], [], NOW)).toEqual([]));

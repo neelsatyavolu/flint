@@ -2,6 +2,7 @@ import { Archive, Clock, FolderInput, Inbox, Mail, MailOpen, MoreHorizontal, Pin
 import { IconButton, Menu } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { PaneHeader } from "../../shell/PaneHeader";
+import { askDeleteForever } from "../../state/deleteForever";
 import { useList } from "../../state/listStore";
 import { navStore, useNav } from "../../state/nav";
 import { useThreadActions } from "../../state/useActions";
@@ -26,15 +27,11 @@ export function BatchBar() {
   const leaveInbox = OUT_OF_INBOX.has(view);
   const clear = <IconButton label="Clear selection" shortcut="Escape" onClick={() => navStore.getState().clearSelected()}><X {...icon} /></IconButton>;
 
-  // Drafts take only Trash, which deletes local drafts (with Undo) the way # does; server-only drafts go to Trash.
+  // Drafts take only Trash, which deletes them (with Undo) the way # does.
   if (view === "drafts") {
     const trashDrafts = () => {
-      const local = items.flatMap((i) => (i.draft?.draftId != null ? [{ row: i.id, draftId: i.draft.draftId }] : []));
-      for (const d of local) void deleteDraftRow(d.draftId, toast.show);
-      const gone = new Set(local.map((d) => d.row));
-      const rest = selected.filter((id) => !gone.has(id));
-      navStore.getState().setSelected(rest);
-      if (rest.length) void run({ type: "trash" }, rest);
+      for (const i of items) if (i.draft) deleteDraftRow(i, toast.show);
+      navStore.getState().clearSelected();
     };
     return (
       <PaneHeader title={`${selected.length} selected`}>
@@ -63,7 +60,7 @@ export function BatchBar() {
       ) : (
         <IconButton label="Archive" shortcut="e" onClick={() => void run({ type: "archive" }, selected)}><Archive {...icon} /></IconButton>
       )}
-      <IconButton label="Trash" shortcut="#" onClick={() => void run({ type: "trash" }, selected)}><Trash2 {...icon} /></IconButton>
+      <IconButton label={view === "trash" ? "Delete forever" : "Trash"} shortcut="#" onClick={() => (view === "trash" ? askDeleteForever(selected) : void run({ type: "trash" }, selected))}><Trash2 {...icon} /></IconButton>
       <IconButton label={allPinned ? "Unpin" : "Pin"} shortcut="s" onClick={() => void run({ type: "pin", pinned: !allPinned }, selected)}><Pin {...icon} /></IconButton>
       <IconButton label={anyUnread ? "Mark as read" : "Mark as unread"} shortcut="u" onClick={() => void run({ type: "read", read: anyUnread }, selected)}>
         {anyUnread ? <MailOpen {...icon} /> : <Mail {...icon} />}

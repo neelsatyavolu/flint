@@ -19,7 +19,8 @@ const FILTERS = [
   { value: "unopened" as const, label: "Not opened" },
 ];
 
-function Timeline({ data }: { data: ReceiptDetail | undefined }) {
+function Timeline({ data, failed, onRetry }: { data: ReceiptDetail | undefined; failed: boolean; onRetry: () => void }) {
+  if (!data && failed) return <p className={clsx("t-data", styles.muted)}>Couldn't load what happened. <Button size="sm" variant="ghost" onClick={onRetry}>Try again</Button></p>;
   if (!data) return <p className={clsx("t-data", styles.muted)}>Loading events</p>;
   if (data.events.length === 0) return <p className={clsx("t-data", styles.muted)}>No events yet.</p>;
   return (
@@ -37,7 +38,8 @@ function Timeline({ data }: { data: ReceiptDetail | undefined }) {
 function TrackedRow({ item, now }: { item: TrackedMessage; now: number }) {
   const [open, setOpen] = useState(false);
   const marker = receiptMarker(item.summary);
-  const detail = useFlintQuery((api) => api.getReceipt(item.trackedId), [item.trackedId], { refetchOn: ["receipt"], enabled: open, mail: false }).data ?? null;
+  const query = useFlintQuery((api) => api.getReceipt(item.trackedId), [item.trackedId], { refetchOn: ["receipt"], enabled: open, mail: false });
+  const detail = query.data ?? null;
   return (
     <li className={styles.item}>
       <div className={styles.itemHead}>
@@ -58,7 +60,7 @@ function TrackedRow({ item, now }: { item: TrackedMessage; now: number }) {
       <div className={styles.recipients}>
         <RecipientRows recipients={item.recipients} detail={detail} />
       </div>
-      {open ? <div className={styles.timelineWrap}><Timeline data={detail ?? undefined} /></div> : null}
+      {open ? <div className={styles.timelineWrap}><Timeline data={query.data} failed={query.error !== undefined} onRetry={query.refetch} /></div> : null}
     </li>
   );
 }

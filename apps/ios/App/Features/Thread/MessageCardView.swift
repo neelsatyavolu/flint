@@ -50,8 +50,10 @@ struct MessageCardView: View {
     let message: MessageView
     let vm: ThreadModel
     let selfAddresses: [String]
+    var opening: Int?
     let onCompose: (ComposeMode, MessageView) -> Void
     let onOpenAttachment: (AttachmentInfo) -> Void
+    let onShareAttachments: ([AttachmentInfo]) -> Void
     let onUnsubscribe: (MessageView) -> Void
     let onBlock: (String) -> Void
     let onMarkUnread: () -> Void
@@ -62,7 +64,7 @@ struct MessageCardView: View {
             if let badge = message.verificationCode, !badge.used { CodeBanner(badge: badge) }
             if InviteAttachments.calendarPart(of: message) != nil { InviteCardView(message: message, thread: vm.messages) }
             MessageBodyView(message: message, vm: vm)
-            AttachmentList(attachments: message.attachments.filter { !$0.inline }, onOpen: onOpenAttachment)
+            AttachmentList(attachments: message.attachments.filter { !$0.inline }, opening: opening, onOpen: onOpenAttachment, onShare: onShareAttachments)
             ReceiptPanel(message: message, selfAddresses: selfAddresses)
         }
         .padding(.vertical, FlintMetrics.Space.s4)
@@ -115,6 +117,7 @@ struct MessageCardView: View {
             Button(String(localized: "Reply all", table: "Thread")) { onCompose(.replyAll, message) }
             Button(String(localized: "Forward", table: "Thread")) { onCompose(.forward, message) }
             Divider()
+            if message.isReadable { Button(String(localized: "Translate", table: "Thread")) { LocalModel.presentTranslation(AssistText.own(message)) } }
             Button(String(localized: "Mark thread unread", table: "Thread")) { onMarkUnread() }
             if message.unsubscribe != nil {
                 Button(String(localized: "Unsubscribe", table: "Thread")) { onUnsubscribe(message) }

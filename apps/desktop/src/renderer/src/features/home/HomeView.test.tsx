@@ -18,6 +18,7 @@ function quiet() {
   vi.spyOn(flint, "listScheduled").mockResolvedValue([]);
   vi.spyOn(flint, "aiRunToText").mockResolvedValue({ text: "[]" });
   vi.spyOn(flint, "listDrafts").mockResolvedValue([]);
+  vi.spyOn(flint, "listEvents").mockResolvedValue({ events: [], reminders: [], problems: [], syncedAt: null });
   return vi.spyOn(flint, "listThreads").mockResolvedValue(EMPTY_PAGE);
 }
 
@@ -72,6 +73,7 @@ describe("HomeView", () => {
     quiet();
     await mount();
     expect(await screen.findByText("Nothing needs you right now.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pinned and recent" })).toBeNull();
     cleanup();
 
     const ask = { threadId: 5, subject: "Plan for Thursday", from: { name: "Ana Lima", address: "ana@x.com" }, date: Date.now(), unreadCount: 0, reason: "question" };
@@ -79,6 +81,28 @@ describe("HomeView", () => {
     await mount();
     expect(await screen.findByRole("region", { name: "Needs reply" })).toBeTruthy();
     expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+  });
+
+  it("keeps what can wait behind a button when nothing needs you", async () => {
+    quiet();
+    const home = await createMockApi({ now: Date.now() }).getHome();
+    expect(home.pinned.length).toBeGreaterThan(0);
+    vi.mocked(flint.getHome).mockResolvedValue({ ...EMPTY_HOME, pinned: home.pinned });
+    await mount();
+    expect(await screen.findByText("Nothing needs you right now.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Pinned and recent" }));
+    expect(await screen.findByRole("region", { name: "Pinned" })).toBeTruthy();
+    expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
+  });
+
+  it("stays quiet with an event ahead, and says which is next", async () => {
+    quiet();
+    const start = Date.now() + 60_000;
+    vi.mocked(flint.listEvents).mockResolvedValue({ events: [{ id: "e1", title: "Q1 roadmap", start: Date.now() - 1000, end: start, allDay: false, startDate: null, endDate: null, location: null, conference: null, status: "confirmed", yourResponse: null }] as never, reminders: [], problems: [], syncedAt: null });
+    await mount();
+    expect(await screen.findByText("Nothing needs you right now.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Now: Q1 roadmap" }));
+    expect(navStore.getState().view).toBe("calendar");
   });
 
   it("finds a snoozed thread due back today past the first page of snoozed mail", async () => {

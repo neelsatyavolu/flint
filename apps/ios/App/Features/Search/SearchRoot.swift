@@ -22,7 +22,14 @@ struct SearchRoot: View {
         .accessibilityIdentifier("search.root")
         .task {
             guard viewModel == nil else { return }
-            viewModel = SearchViewModel(backend: SearchBackend(model: model), text: initialQuery)
+            let query = initialQuery
+            if let kept = model.searchSession, !query.isEmpty, kept.text == query {
+                viewModel = kept
+                return
+            }
+            let made = SearchViewModel(backend: SearchBackend(model: model), text: query)
+            model.searchSession = made
+            viewModel = made
             focused = true
         }
     }
@@ -44,6 +51,7 @@ struct SearchRoot: View {
             // While the field is empty the same filters are listed below, with what they do.
             if !vm.isEmptyQuery { SearchChips(text: vm.text) { vm.text = SearchText.toggling($0, in: vm.text) } }
             if let error = vm.error { ErrorBanner(error: error, identifier: "search.error") }
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(vm.suggestions) { suggestion in
@@ -59,6 +67,7 @@ struct SearchRoot: View {
                     } else {
                         SearchResults(viewModel: vm) { item in
                             model.recordSearch(vm.text)
+                            vm.opened = item.id
                             model.openFromSearch(item.id, query: vm.text)
                         }
                     }
@@ -66,6 +75,12 @@ struct SearchRoot: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .task(id: vm.text) { await vm.refresh() }
+            .onAppear {
+                guard let id = vm.opened else { return }
+                vm.opened = nil
+                proxy.scrollTo(id, anchor: .center)
+            }
+            }
         }
     }
 }

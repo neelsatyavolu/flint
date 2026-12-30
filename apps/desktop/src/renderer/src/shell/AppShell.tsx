@@ -24,12 +24,14 @@ import styles from "./AppShell.module.css";
 // TipTap and the settings screens are large and not needed for the first inbox paint.
 const loadComposerHost = () => import("../features/compose/ComposerHost");
 const loadSettings = () => import("../features/settings/SettingsView");
+const loadCalendar = () => import("../features/calendar/CalendarView");
+const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarView })));
 const ComposerHost = lazy(() => loadComposerHost().then((m) => ({ default: m.ComposerHost })));
 const SettingsView = lazy(() => loadSettings().then((m) => ({ default: m.SettingsView })));
 
 /** Warms the lazy chunks once the first paint is done, so opening them later is instant. Returns a cancel for a shell that goes first. */
 function warmChunks(): () => void {
-  const run = () => void Promise.all([loadComposerHost(), loadSettings(), import("../features/compose/InlineReplyDock")]);
+  const run = () => void Promise.all([loadComposerHost(), loadSettings(), loadCalendar(), import("../features/compose/InlineReplyDock")]);
   if (typeof requestIdleCallback === "function") {
     const idle = requestIdleCallback(run, { timeout: 3000 });
     return () => cancelIdleCallback(idle);
@@ -49,6 +51,7 @@ function MainView() {
   const view = useNav((s) => s.view);
   switch (view) {
     case "home": return <HomeView />;
+    case "calendar": return <Suspense fallback={<div className={styles.settings} />}><CalendarView /></Suspense>;
     case "receipts": return <ReceiptsView />;
     case "agent_activity": return <AgentActivityView />;
     case "scheduled": return <ScheduledView />;
@@ -150,7 +153,7 @@ export function AppShell() {
         <AuthBanner />
         <main className={styles.main}>
           {settingsOpen ? (
-            <div className={styles.settings}>
+            <div ref={leaveRef("pane")} className={styles.settings}>
               <div className={clsx(styles.dragStrip, "drag")} />
               <Suspense fallback={null}><SettingsView section={section} onClose={() => navStore.getState().closeSettings()} onSectionRead={() => navStore.setState({ settingsSection: undefined })} /></Suspense>
             </div>

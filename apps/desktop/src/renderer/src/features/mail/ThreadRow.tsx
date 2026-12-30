@@ -1,5 +1,5 @@
 import { memo, type DragEvent, type MouseEvent } from "react";
-import { Archive, BellRing, Clock, Paperclip, Pin, PinOff, Trash2 } from "lucide-react";
+import { Archive, BellOff, Clock, Paperclip, Pin, PinOff, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import type { ThreadListItem } from "@flint/core";
 import { Avatar, Checkbox, IconButton } from "../../ui";
@@ -27,7 +27,7 @@ export type ThreadRowProps = {
   selecting?: boolean;
   now: number;
   onSelect: (item: ThreadListItem, e: MouseEvent) => void;
-  onCheck?: (item: ThreadListItem) => void;
+  onCheck?: (item: ThreadListItem, shift: boolean) => void;
   onDragStart?: (item: ThreadListItem, e: DragEvent) => void;
   onPin: (item: ThreadListItem) => void;
   onArchive: (item: ThreadListItem) => void;
@@ -43,6 +43,8 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
   const marker = item.receipt ? receiptMarker(item.receipt) : null;
   const ownLine = !compact && previewLines === 2;
   const inline = !compact && previewLines === 1 && Boolean(item.snippet);
+
+  const check = onCheck ? <Checkbox checked={checked} onChange={(_on, shift) => onCheck(item, shift)} ariaLabel={`Select ${item.subject || "(no subject)"}`} /> : null;
 
   return (
     <div
@@ -60,13 +62,9 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
         <span className={clsx(styles.lead, compact ? styles.lead24 : styles.lead36)}>
           <Avatar className={styles.avatar} address={lead.address} name={lead.name} size={compact ? 24 : 36} />
           {accountColor ? <span className={styles.acct} style={{ background: accountColor }} aria-hidden /> : null}
-          {onCheck ? (
-            <span className={styles.check} onClick={(e) => e.stopPropagation()}>
-              <Checkbox checked={checked} onChange={() => onCheck(item)} ariaLabel={`Select ${item.subject || "(no subject)"}`} />
-            </span>
-          ) : null}
+          {check ? <span className={styles.check} onClick={(e) => e.stopPropagation()}>{check}</span> : null}
         </span>
-      ) : null}
+      ) : check && (selecting || checked) ? <span className={styles.lead} onClick={(e) => e.stopPropagation()}>{check}</span> : null}
       <div className={styles.body}>
         <div className={styles.line}>
           {/* Absolutely placed at the row's left gutter; the line's centring puts it on line 1 at every density. */}
@@ -76,7 +74,7 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
             {sender.text}
           </span>
           <span className={clsx(styles.meta, "t-data")}>
-            {item.muted ? <BellRing size={12} strokeWidth={1.5} role="img" aria-label="Muted" /> : null}
+            {item.muted ? <BellOff size={12} strokeWidth={1.5} role="img" aria-label="Muted" /> : null}
             {item.pinned ? <Pin size={12} strokeWidth={1.5} className={styles.pin} role="img" aria-label="Pinned" /> : null}
             {marker ? (
               <ReceiptCheck marker={marker} className={styles.receipt} />
@@ -102,6 +100,7 @@ function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, ope
       </div>
       {/* Mouse shortcuts for actions the keyboard and the row menu already offer, so screen readers skip them. */}
       <div className={styles.actions} aria-hidden onClick={(e) => e.stopPropagation()}>
+        {!avatars && !selecting && !checked && check ? <span className={styles.pick}>{check}</span> : null}
         {item.draft ? (
           <IconButton size={24} tabIndex={-1} label="Delete draft" shortcut="#" onClick={() => onTrash(item)}><Trash2 size={14} strokeWidth={1.5} /></IconButton>
         ) : (
