@@ -1,3 +1,4 @@
+import type { Address } from "@flint/core";
 import { openComposer } from "../features/compose/composerStore";
 import { showInCalendar } from "../features/calendar/calendarStore";
 import { dayOf } from "../features/calendar/dates";
@@ -12,6 +13,13 @@ function openCalendar(arg: string | undefined): void {
   showInCalendar(dayOf(at ?? Date.now()), id ?? null);
 }
 
+type Prefilled = { to: Address[]; cc?: Address[]; bcc?: Address[]; subject: string; html?: string };
+
+/** A new message with what `arg` (JSON) fills in. */
+export function openMessage(arg: string | undefined): void {
+  if (arg) openComposer({ mode: "new", ...(JSON.parse(arg) as Prefilled) });
+}
+
 /** Handles an action string from the native menu or a mailto link. Returns false for unknown actions. */
 export function handleMenuAction(action: string, arg: string | undefined, cmds: AppCommands): boolean {
   const nav = navStore.getState();
@@ -22,8 +30,9 @@ export function handleMenuAction(action: string, arg: string | undefined, cmds: 
       if (arg) openComposer({ mode: "new", to: arg.split(",").map((address) => ({ name: "", address })) });
       else cmds.compose();
       return true;
-    // From the menu bar's event card: who to write to, and what about.
-    case "mail-guests": if (arg) openComposer({ mode: "new", ...(JSON.parse(arg) as { to: { name: string; address: string }[]; subject: string; html?: string }) }); return true;
+    // From the menu bar's event card, or an email link: who to write to, and what about.
+    case "mail-guests":
+    case "mailto": openMessage(arg); return true;
     case "toggle-sidebar": cmds.toggleSidebar(); return true;
     case "layout:split": cmds.setLayout("split"); return true;
     case "layout:full": cmds.setLayout("full"); return true;

@@ -30,6 +30,7 @@ const address = z.object({
 const initSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("new"), accountId: z.string().optional(), to: z.array(address).max(500).optional(),
+    cc: z.array(address).max(500).optional(), bcc: z.array(address).max(500).optional(),
     subject: z.string().max(998).optional(), html: z.string().max(5_000_000).optional(), templateId: z.number().int().positive().optional(),
   }),
   z.object({ mode: z.enum(["reply", "replyAll", "forward"]), messageId: z.number().int().positive(), html: z.string().max(5_000_000).optional() }),
@@ -95,7 +96,7 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     if (init.templateId !== undefined && !template) throw new FlintError("not_found", "That template no longer exists.");
     const sig = defaultSignature(store, ctx.getSettings(), account.id, "new");
     return store.createDraft({
-      accountId: account.id, from: account.email, mode: "new", to: init.to ?? [],
+      accountId: account.id, from: account.email, mode: "new", to: init.to ?? [], cc: init.cc ?? [], bcc: init.bcc ?? [],
       subject: init.subject ?? template?.subject ?? "",
       html: body(`${template?.html ?? ""}${init.html ?? ""}`, sig), signatureId: sig?.id ?? null,
       track: trackDefault(), createdBy: creator(),

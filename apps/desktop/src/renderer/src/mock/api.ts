@@ -36,6 +36,8 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
   const now = () => t0 + (Date.now() - startedAt);
   const latency = opts.latencyMs ?? 0;
   const state: MockState = buildState(t0, opts.seed);
+  // `?fresh` in the preview: no account yet, to walk through the first run.
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fresh")) Object.assign(state, { accounts: [], folders: [], threads: [], drafts: [], sync: [], settings: { ...state.settings, google: { ...state.settings.google, builtIn: true } }, ai: { ...state.ai, provider: null, connected: false, model: null, signedIn: null } });
   const listeners = new Set<(e: FlintEvent) => void>();
   const emit = (e: FlintEvent) => listeners.forEach((l) => l(e));
   const ctx: Ctx = { state, now, emit, timers: new Map() };

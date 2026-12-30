@@ -10,10 +10,16 @@ import { planeBackground } from "./theme";
 afterEach(() => vi.useRealTimers());
 
 describe("parseMailto", () => {
-  it("extracts and decodes the address", () => {
-    expect(parseMailto("mailto:a@b.co")).toBe("a@b.co");
-    expect(parseMailto("MAILTO:a%2Bx@b.co?subject=Hi")).toBe("a+x@b.co");
-    expect(parseMailto("mailto:a@b.co,c@d.co")).toBe("a@b.co");
+  const to = (...list: string[]) => list.map((address) => ({ name: "", address }));
+  it("reads every recipient, the subject and the body", () => {
+    expect(parseMailto("mailto:a@b.co")).toEqual({ to: to("a@b.co"), cc: [], bcc: [], subject: "", html: "" });
+    expect(parseMailto("MAILTO:a%2Bx@b.co,c+y@d.co?Subject=Hi%20there&to=e@f.co&cc=g@h.co&bcc=i@j.co&body=One%0D%0ATwo")).toEqual({
+      to: to("a+x@b.co", "c+y@d.co", "e@f.co"), cc: to("g@h.co"), bcc: to("i@j.co"), subject: "Hi there", html: "One<br>Two",
+    });
+    expect(parseMailto("mailto:?subject=Help")?.subject).toBe("Help");
+  });
+  it("never lets a link write HTML, and ignores attachments", () => {
+    expect(parseMailto("mailto:a@b.co?body=%3Cimg%20src=x%3E&attach=/etc/passwd")).toEqual({ to: to("a@b.co"), cc: [], bcc: [], subject: "", html: "&lt;img src=x&gt;" });
   });
   it("rejects other schemes, empty and malformed", () => {
     expect(parseMailto("https://a.co")).toBeNull();

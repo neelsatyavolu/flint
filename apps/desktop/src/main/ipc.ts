@@ -3,7 +3,7 @@ import type { FlintService } from "@flint/core/service/index";
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { CHANNELS } from "../preload/channels";
 import { createEventCoalescer, createOriginMatcher, dispatchCall, extensionFolder, isSafeExternalUrl, serializeError, type CallResult } from "./ipc-core";
-import { shell } from "electron";
+import { app, shell } from "electron";
 import { registerPairingIpc } from "./pairing-ipc";
 import type { UpdateController } from "./updater";
 import type { SecretStore } from "@flint/core/platform";
@@ -80,6 +80,16 @@ export function registerIpc(deps: IpcDeps): void {
     if (!trusted(e)) throw new Error("Not allowed");
     if (!isSafeExternalUrl(url)) throw new Error("Only http, https and mailto links can be opened.");
     await shell.openExternal(url);
+  });
+
+  // Only an installed Flint may claim email links: macOS could not start a dev build from one.
+  ipcMain.handle(CHANNELS.mailLinks, (e): boolean | null => {
+    if (!trusted(e)) throw new Error("Not allowed");
+    return app.isPackaged ? app.isDefaultProtocolClient("mailto") : null;
+  });
+  ipcMain.handle(CHANNELS.mailLinksTake, (e): void => {
+    if (!trusted(e)) throw new Error("Not allowed");
+    if (!app.isPackaged || !app.setAsDefaultProtocolClient("mailto")) throw new Error("macOS didn't change it. Choose Flint in Mail, Settings, General, Default email reader.");
   });
 
   // The renderer names only the browser family; the folder comes from the service, never from the renderer.

@@ -282,7 +282,7 @@ export type Draft = {
 };
 
 export type DraftInit =
-  | { mode: "new"; accountId?: AccountId; to?: Address[]; subject?: string; html?: string; templateId?: number }
+  | { mode: "new"; accountId?: AccountId; to?: Address[]; cc?: Address[]; bcc?: Address[]; subject?: string; html?: string; templateId?: number }
   | { mode: "reply" | "replyAll" | "forward"; messageId: MessageRowId; html?: string };
 
 export type DraftPatch = Partial<Pick<Draft, "from" | "accountId" | "to" | "cc" | "bcc" | "subject" | "html" | "signatureId" | "track" | "remindAt">>;

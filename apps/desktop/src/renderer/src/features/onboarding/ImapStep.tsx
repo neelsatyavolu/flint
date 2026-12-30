@@ -125,6 +125,8 @@ export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: P
   return (
     <form className={styles.step} onSubmit={(e) => { e.preventDefault(); void connect(); }} noValidate>
       <p className={styles.hint}>{bridge ? PROTON_BRIDGE_HINT : sendOnly && !reauth ? SEND_ONLY_HINT : preset.passwordHint}</p>
+      {preset.steps && !reauth && !sendOnly ? <ol className={styles.steps}>{preset.steps.map((s) => <li key={s}>{s}</li>)}</ol> : null}
+      {preset.helpUrl ? <div><Button variant="ghost" size="sm" icon={<ExternalLink size={14} strokeWidth={1.5} />} onClick={() => openExternal(preset.helpUrl!)}>{preset.helpLabel ?? "Open"}</Button></div> : null}
       <label className={styles.field}>
         <span className={`t-label ${styles.label}`}>Email</span>
         <Input type="email" autoComplete="email" value={email} readOnly={emailLocked} invalid={!!errors.email} placeholder="you@example.com" onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined })); }} onBlur={() => void lookup(email)} />
@@ -136,7 +138,7 @@ export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: P
         {errors.name ? <span role="alert" className={styles.err}>{errors.name}</span> : null}
       </label>
       <label className={styles.field}>
-        <span className={`t-label ${styles.label}`}>{preset.id === "gmail-app" ? "App password" : "Password"}</span>
+        <span className={`t-label ${styles.label}`}>{preset.steps && !reauth && !sendOnly && preset.id !== "proton-bridge" ? "App password" : "Password"}</span>
         <Input type="password" autoComplete="current-password" value={password} invalid={!!errors.password} onChange={(e) => setPassword(e.target.value)} />
         {errors.password ? <span role="alert" className={styles.err}>{errors.password}</span> : null}
       </label>
@@ -164,7 +166,6 @@ export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: P
         <div role="alert" className={styles.problems}>{problems.map((p) => <span key={p} className={styles.err}>{p}</span>)}</div>
       ) : null}
       <div className={styles.actions}>
-        {preset.helpUrl ? <Button variant="ghost" icon={<ExternalLink size={14} strokeWidth={1.5} />} onClick={() => openExternal(preset.helpUrl!)}>{preset.helpLabel ?? "Open"}</Button> : null}
         {googleSend ? <Button variant="ghost" disabled={busy !== null} onClick={() => void sendWithGoogle()}>Sign in with Google instead</Button> : null}
         <Button type="submit" variant="primary" className={styles.go} disabled={busy !== null}>
           {busy === "testing" ? "Checking the servers…" : busy === "adding" ? "Adding…" : "Connect"}

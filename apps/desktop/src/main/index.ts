@@ -121,10 +121,10 @@ function sendMenu(action: string, arg?: string): void {
 }
 
 function composeTo(url: string): void {
-  const address = parseMailto(url);
-  if (address) {
+  const message = parseMailto(url);
+  if (message) {
     focusWindow(mainWindow);
-    sendMenu("compose", address);
+    sendMenu("mailto", JSON.stringify(message));
   }
 }
 

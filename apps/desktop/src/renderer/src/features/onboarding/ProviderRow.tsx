@@ -16,6 +16,6 @@ export function ProviderRow({ mark, label, note, onClick }: { mark: MarkId; labe
   );
 }
 
-export function ProviderList({ children }: { children: React.ReactNode }) {
-  return <div className={styles.choices}>{children}</div>;
+export function ProviderList({ tiles, children }: { tiles?: boolean; children: React.ReactNode }) {
+  return <div className={tiles ? styles.tiles : styles.choices}>{children}</div>;
 }

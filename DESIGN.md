@@ -1,6 +1,6 @@
 # Flint design system: "Quiet"
 
-Flint is a mail client people sit in for hours. Quiet means the mail is the only thing asking for attention: one typeface, neutral planes, few lines, people's faces, and one warm spark. This file replaces the earlier "Ledger" system and wins over `~/DESIGN.md` for this project. The marketing site (`site/public`) still follows `~/DESIGN.md`.
+Flint is a mail client people sit in for hours. Quiet means the mail is the only thing asking for attention: one typeface, neutral planes, few lines, people's faces, and one warm spark. This file replaces the earlier "Ledger" system and wins over `~/DESIGN.md` for this project. The website (`site/public`) follows it too: the same planes, ink buttons and Geist at larger sizes, and every picture is the app itself (`site/scripts/shots.mjs` retakes them all; run it when a pictured screen changes).
 
 ## 1. Principles
 
@@ -108,6 +108,8 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 **Time moves sideways.** Another month or day comes in from the side it lies on, in the month, the lists and the grid. The chosen day's square glides to the next one, and a folding month slides behind the chosen week.
 
 **Project categories.** A sorted project groups its list by category in place of dates. A subcategory follows its category in the same label, "Dining / Kyoto", the category one step darker. Mail the AI has not read yet comes first under "Not sorted yet". One quiet line under the header says when sorting runs or is stuck.
+
+**First run.** Two halves until there is an inbox: the page on the left (420px column), one of Home's photos for the time of day on the right, inset 12px with a 16px radius. Welcome shows the providers as tiles, Google across the top. Sign-in steps say how to get an app password, one action per line. "You're in" shows the mail arriving and the few settings worth choosing now; every one is optional, lives in Settings too, and Open inbox stays in reach. Preview it with `?fresh`.
 
 ## 6. Icons
 

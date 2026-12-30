@@ -1,6 +1,6 @@
 # Flint
 
-A free, open-source mail client for macOS. It keeps the three-pane layout people like in Spark, has a calendar built in, runs its AI on your Mac or on the ChatGPT or Grok subscription you already pay for, has read receipts that only count real opens, and includes a `flint` command so local agents can read and act on your mail.
+A free, open-source mail and calendar app for macOS. It has a calendar built in, runs its AI on your Mac or on the ChatGPT or Grok subscription you already pay for, has read receipts that only count real opens, and includes a `flint` command so local agents can read and act on your mail.
 
 Website: [flint.xanom.co](https://flint.xanom.co)
 

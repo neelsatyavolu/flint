@@ -1,8 +1,18 @@
-.welcome { height: 100%; overflow-y: auto; background: var(--plane-2); color: var(--fg); display: grid; justify-items: center; align-items: safe center; }
-.welcomeInner { width: 100%; max-width: 440px; padding: var(--s-12) var(--s-5); }
+/* First run: the page on the left, one of Home's photos on the right. */
+.first { display: grid; grid-template-columns: minmax(500px, 1fr) minmax(0, 1.1fr); height: 100%; background: var(--plane-2); color: var(--fg); }
+.page { position: relative; display: grid; justify-items: center; align-items: safe center; min-height: 0; overflow-y: auto; padding: var(--titlebar-h) 40px var(--s-8); }
+.bar { position: absolute; inset: 0 0 auto; height: var(--titlebar-h); }
+.turn { width: 100%; max-width: 420px; animation: turn var(--dur-spring) var(--spring); }
+@keyframes turn { from { opacity: 0; translate: 16px 0; } 60% { opacity: 1; } }
+.photo { position: relative; margin: 12px 12px 12px 0; border-radius: 16px; overflow: hidden; background: var(--plane-0); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; animation: photo 700ms var(--ease); }
+@keyframes photo { from { opacity: 0; scale: 1.03; } }
+.photo figcaption { position: absolute; left: 20px; bottom: 16px; font: 400 var(--text-data) / var(--lh-data) var(--font-ui); color: #fff; }
+.photo[data-ink="black"] figcaption { color: #151514; }
+@media (prefers-reduced-motion: reduce) { .turn, .photo img { animation: none; } }
 .hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); margin-bottom: var(--s-6); }
 .hero h1 { margin: var(--s-3) 0 0; }
-.lede { color: var(--fg-2); max-width: 42ch; font: 400 var(--text-setting) / 22px var(--font-ui); }
+.lede { color: var(--fg-2); text-wrap: balance; font: 400 var(--text-setting) / 22px var(--font-ui); }
 .stepHead { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-4) -6px; }
 /* One list of providers: logo, name, arrow. The tint reaches past the text so labels line up with the title. */
 .choices { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--s-3)); }
@@ -15,6 +25,23 @@
 .choiceGo { flex: none; color: var(--fg-4); transition: translate var(--dur-spring) var(--spring); }
 .choice:hover .choiceGo { translate: 2px 0; }
 .choiceGap { height: 1px; margin: var(--s-2) var(--s-3); background: var(--line); }
+/* First run: Google across the top, the rest two by two. */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.tiles .choice { min-height: 60px; padding: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-card); }
+.tiles .choice:first-child { grid-column: 1 / -1; }
+.tiles .choiceText { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.tiles .choiceNote { font: 400 var(--text-data) / var(--lh-data) var(--font-ui); }
+.tiles .choice:not(:first-child) .choiceGo { display: none; }
+/* Get set up */
+.arriving { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-4); color: var(--fg-2); }
+.arriving progress { appearance: none; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; background: var(--active); }
+.arriving progress::-webkit-progress-bar { background: var(--active); }
+.arriving progress::-webkit-progress-value { background: var(--fg); border-radius: 2px; transition: width 300ms var(--ease); }
+.done { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-2); }
+/* Stays in reach in a short window, where the list scrolls under it. */
+.finish { position: sticky; bottom: calc(-1 * var(--s-8)); display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-2); padding: var(--s-4) 0; background: var(--plane-2); }
+.keys { display: grid; grid-template-columns: auto auto; gap: 4px var(--s-5); color: var(--fg-3); }
+.keys span { display: inline-flex; align-items: center; gap: 6px; }
 /* Provider logos keep their own colors, so they sit on white in both themes. */
 .mark { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
 .markPlain { background: var(--active); box-shadow: none; color: var(--fg-2); }
@@ -49,25 +76,3 @@
 @keyframes pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 .wait { display: flex; align-items: center; gap: var(--s-3); }
-
-@keyframes offer { from { opacity: 0; scale: 0.9; translate: 0 28px; } }
-.offer {
-  /* Bottom-right over the reader, so it never covers list rows. */
-  position: fixed;
-  right: var(--s-4);
-  bottom: max(var(--s-4), var(--bottom-clearance, 0px), var(--toast-lift, 0px));
-  z-index: var(--z-toast);
-  transition: bottom var(--dur-spring) var(--spring);
-  animation: offer var(--dur-spring) var(--spring);
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  min-height: 44px;
-  padding: 0 var(--s-3) 0 var(--s-4);
-  background: var(--plane-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow);
-  color: var(--fg);
-  white-space: nowrap;
-}

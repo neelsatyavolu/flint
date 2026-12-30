@@ -4,6 +4,9 @@ export const CHANNELS = {
   event: "flint:event",
   openExternal: "flint:open-external",
   openThread: "flint:open-thread",
+  /** Whether Flint opens mailto links, and making it so. */
+  mailLinks: "flint:mail-links",
+  mailLinksTake: "flint:mail-links-take",
   menu: "flint:menu",
   revealExtension: "flint:reveal-extension",
   /** Set up iPhone (Settings > Devices). The window invokes these; main answers events on pairingEvent. */

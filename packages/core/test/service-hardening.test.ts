@@ -34,6 +34,12 @@ describe.skipIf(!gm)("agents cannot change what the person approved", { timeout:
     expect(edited.subject).toBe("Changed");
   });
 
+  it("starts a new draft with the Cc and Bcc of an email link", async () => {
+    const d = await svc().createDraft({ mode: "new", to: to("bob"), cc: to("carol"), bcc: to("dave"), subject: "Hi" });
+    expect([d.cc, d.bcc]).toEqual([to("carol"), to("dave")]);
+    await svc().deleteDraft(d.id);
+  });
+
   it("only lets an agent cancel its own sends and delete its own drafts", async () => {
     const mine = await runAsAgent("one", () => svc().createDraft({ mode: "new", to: to("bob"), subject: "Mine" }));
     const queued = await runAsAgent("one", () => svc().sendDraft(mine.id));

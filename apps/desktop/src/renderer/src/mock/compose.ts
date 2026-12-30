@@ -47,7 +47,7 @@ export function createDraft(ctx: Ctx, init: DraftInit): Draft {
     const account = state.accounts.find((a) => a.id === accountId) ?? state.accounts[0]!;
     const tpl = init.templateId ? state.templates.find((t) => t.id === init.templateId) : undefined;
     const sig = signatureBlock(ctx, account.id, "new");
-    draft = { ...base, accountId: account.id, from: account.email, mode: "new", sourceMessageId: null, threadId: null, to: init.to ?? [], cc: [], subject: init.subject ?? tpl?.subject ?? "", html: `${init.html ?? tpl?.html ?? ""}${sig.html}`, quotedHtml: "", signatureId: sig.id };
+    draft = { ...base, accountId: account.id, from: account.email, mode: "new", sourceMessageId: null, threadId: null, to: init.to ?? [], cc: init.cc ?? [], bcc: init.bcc ?? [], subject: init.subject ?? tpl?.subject ?? "", html: `${init.html ?? tpl?.html ?? ""}${sig.html}`, quotedHtml: "", signatureId: sig.id };
   } else {
     const { thread: t, message } = findMessage(state, init.messageId);
     thread = t;

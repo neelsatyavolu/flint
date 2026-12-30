@@ -8,6 +8,8 @@ import { readStored, writeStored } from "./storage";
 export type FlintHost = {
   platform: string;
   openExternal(url: string): Promise<void> | void;
+  /** Whether Flint opens email links on this computer (null: this build cannot), and making it so. */
+  mailLinks?: { taken(): Promise<boolean | null>; take(): Promise<void> };
   onOpenThread(cb: (threadId: number) => void): () => void;
   onMenu(cb: (action: string, arg?: string) => void): () => void;
   /** Opens the bundled browser extension folder in Finder. */

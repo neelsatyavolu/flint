@@ -20,7 +20,7 @@ async function openOther() {
 describe("AddAccount", () => {
   it("shows the welcome copy", () => {
     render(<AddAccount welcome onDone={() => {}} />);
-    expect(screen.getByText(/^Add your first account\./)).toBeTruthy();
+    expect(screen.getByText(/^Which email do you use most/)).toBeTruthy();
   });
 
   it("detects servers on email blur and lets the user edit them", async () => {
