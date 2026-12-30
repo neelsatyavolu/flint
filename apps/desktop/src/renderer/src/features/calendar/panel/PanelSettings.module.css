@@ -1,0 +1,11 @@
+.settings { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: page var(--dur-spring) var(--spring); }
+@keyframes page { from { opacity: 0; translate: 16px 0; } 50% { opacity: 1; } }
+.head { flex: none; display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.head h1 { margin: 0; font: 600 15px / 20px var(--font-ui); letter-spacing: -0.01em; color: var(--fg); }
+.scroll { flex: 1; min-height: 0; overflow: clip auto; padding: 18px 18px 20px; --text-setting: 13.5px; }
+.scroll > div:not(:last-child) { margin: 0 0 30px; }
+.lists { margin: 6px -8px 0; }
+.foot { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0 -8px; }
+.foot button { height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; font: 400 var(--text-body) / 1 var(--font-ui); color: var(--fg-3); }
+.foot button:hover { background: var(--hover); color: var(--fg); }
+.scroll select { max-width: 156px; text-overflow: ellipsis; }

@@ -7,7 +7,8 @@ import { addDays, at, dayOf } from "./dates";
 
 export type CalendarMode = "day" | "week" | "month" | "agenda";
 /** What the editor works on. `id` null: a new event. */
-export type EventDraft = CalendarEventInput & { id: string | null; original: CalendarEvent | null };
+/** `chosen`: the user picked the day or time before typing, so words that name neither leave it alone. */
+export type EventDraft = CalendarEventInput & { id: string | null; original: CalendarEvent | null; chosen: boolean; /** Email the guests about a new event. */ invite: boolean; /** The list to add it to when it is a reminder. */ listId: string | null };
 type Change = { event: CalendarEvent; patch: CalendarEventPatch | null };
 
 export type CalendarState = {
@@ -118,7 +119,7 @@ export function newDraft(from: NewEvent, settings: { defaultCalendarId: string |
   next.setMinutes(next.getMinutes() < 30 ? 30 : 60, 0, 0);
   const start = from.start ?? next.getTime();
   return {
-    id: null, original: null, calendarId: from.calendarId ?? defaultCalendar(settings.defaultCalendarId)?.id ?? "", title: "", end: start + settings.defaultMinutes * 60_000, allDay: false, startDate: null, endDate: null,
+    id: null, original: null, invite: true, listId: null, chosen: from.start !== undefined || Boolean(from.startDate), calendarId: from.calendarId ?? defaultCalendar(settings.defaultCalendarId)?.id ?? "", title: "", end: start + settings.defaultMinutes * 60_000, allDay: false, startDate: null, endDate: null,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, location: "", description: "", guests: [], rrule: null, alerts: null, busy: true, meet: false, ...from, start,
   };
 }
@@ -127,7 +128,7 @@ export const editDraft = (patch: Partial<EventDraft>): void => { const { draft }
 
 export function draftOf(e: CalendarEvent): EventDraft {
   return {
-    id: e.id, original: e, calendarId: e.calendarId, title: e.title, start: e.start, end: e.end, allDay: e.allDay, startDate: e.startDate, endDate: e.endDate,
+    id: e.id, original: e, chosen: true, invite: true, listId: null, calendarId: e.calendarId, title: e.title, start: e.start, end: e.end, allDay: e.allDay, startDate: e.startDate, endDate: e.endDate,
     timeZone: e.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, location: e.location ?? "", description: e.description ?? "",
     guests: e.guests.filter((g) => !g.isYou && !g.isOrganizer).map(({ address, name, optional }) => ({ address, name, optional })), rrule: e.rrule, alerts: e.alerts, busy: e.busy, meet: e.conference?.kind === "meet",
   };
@@ -165,7 +166,7 @@ async function optimistic(id: string, look: CalendarEvent | null, job: () => Pro
   }
 }
 
-export async function createEvent({ id: _i, original: _o, ...input }: EventDraft, notify: boolean): Promise<void> {
+export async function createEvent({ id: _i, original: _o, chosen: _c, invite: _n, listId: _l, ...input }: EventDraft, notify: boolean): Promise<void> {
   const id = `new:${++made}`;
   const look: CalendarEvent = {
     id, uid: id, calendarId: input.calendarId, title: input.title || "(No title)", start: input.start, end: input.end, allDay: input.allDay, startDate: input.startDate, endDate: input.endDate, timeZone: input.timeZone,
@@ -205,6 +206,10 @@ export async function setCalendar(id: string, patch: { visible?: boolean; color?
 export async function checkReminder(r: CalendarReminder, done: boolean): Promise<void> {
   set({ reminders: get().reminders.map((x) => (x.id === r.id ? { ...x, done } : x)) });
   await flint.saveReminder({ id: r.id, done }).catch(async (error: unknown) => { await reloadCalendar(); throw error; });
+}
+export async function addReminder(input: { calendarId: string; title: string; due: number | null; dueHasTime: boolean }): Promise<void> {
+  await flint.saveReminder({ id: null, ...input });
+  await reloadCalendar();
 }
 /** Whether a change needs a question first: which occurrences, or whether to email people. */
 export const needsAsking = (e: CalendarEvent): boolean => e.repeats || e.guests.some((g) => !g.isYou);

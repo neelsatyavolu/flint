@@ -1,39 +1,43 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronsDownUp, ChevronsUpDown, Copy, ExternalLink, Pencil, Plus, Search, Settings2, Trash2, Video, X } from "lucide-react";
-import type { CalendarEvent, CalendarReminder, PendingInvitation } from "@flint/core";
-import { DEFAULT_CALENDAR_SETTINGS } from "@flint/core/calendar/types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
+import { CalendarDays, CircleDot, Copy, ExternalLink, Pencil, Plus, Search, Settings2, Trash2, Video, X } from "lucide-react";
+import type { Account, CalendarEvent, CalendarReminder, PendingInvitation } from "@flint/core";
+import { DEFAULT_CALENDAR_SETTINGS, type PanelPart } from "@flint/core/calendar/types";
 import { parseQuickEvent } from "@flint/core/calendar/quickAdd";
 import { flint } from "../../../lib/api";
 import { getHost, openExternal } from "../../../lib/host";
 import { useSettings } from "../../../lib/hooks";
 import { readStored, writeStored } from "../../../lib/storage";
-import { AnchoredMenu, Button, IconButton, SegmentedControl, useToast, type MenuItem } from "../../../ui";
+import { cascade, canAnimate, SPRING, SPRING_MS } from "../../../lib/motion";
+import { AnchoredMenu, Avatar, Button, IconButton, useToast, type MenuItem } from "../../../ui";
 import { greeting } from "../../home/greeting";
 import { useNow } from "../../home/useNow";
 import { Agenda } from "../Agenda";
 import { AskDialog } from "../AskDialog";
+import { Composer } from "../Composer";
 import { calendarStore, closeRail, draftOf, editDraft, ensureDays, goDay, newDraft, openEvent, patchOf, reloadCalendar, startCalendar, startDraft, useCalendar, type EventDraft } from "../calendarStore";
 import { addDays, addMonths, at, dayOf, dayText, firstWeekday, minutesOf, range, whenText } from "../dates";
 import { EventDetails } from "../EventDetails";
-import { EventEditor } from "../EventEditor";
 import { colorsOf, meetingId } from "../look";
 import { MiniMonth } from "../MiniMonth";
 import { Pending } from "../Pending";
 import { useCalendarActions } from "../useCalendarActions";
+import { PanelSettings } from "./PanelSettings";
 import { summary } from "./summary";
 import { WorldClocks } from "./WorldClocks";
 import styles from "./Panel.module.css";
 
 const I = { size: 15, strokeWidth: 1.5 } as const;
-const AHEAD = 21;
+const NO_EVENTS: CalendarEvent[] = [];
 const FOLD_KEY = "flint.panelFolded";
 const host = () => getHost()?.panel;
 const inFlint = (action: string, arg?: string) => void host()?.open(action, arg);
 type Show = "all" | "events" | "reminders";
+const SHOWS: { value: Show; label: string }[] = [{ value: "all", label: "All" }, { value: "events", label: "Events" }, { value: "reminders", label: "Reminders" }];
 
 /** The menu bar calendar: the month, invitations to answer, and what is coming up. Everything can be done without opening Flint. */
 export function Panel() {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const prefs = settings?.calendar ?? DEFAULT_CALENDAR_SETTINGS;
   const { day, calendars, events, reminders, pending, ready, openId, draft } = useCalendar((c) => c);
   const actions = useCalendarActions();
@@ -43,12 +47,18 @@ export function Panel() {
   const first = firstWeekday(prefs.weekStart);
   const colors = useMemo(() => colorsOf(calendars), [calendars]);
   const [folded, setFolded] = useState(() => readStored(FOLD_KEY) === "1");
-  const [show, setShow] = useState<Show>("all");
+  const [picked, setShow] = useState<Show>("all");
+  const [setting, setSetting] = useState(false);
+  const [me, setMe] = useState<Account | null>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [hits, setHits] = useState<CalendarEvent[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number; event: CalendarEvent } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
-  const days = useMemo(() => range(day, AHEAD), [day]);
+  const days = useMemo(() => range(day, prefs.panelDays), [day, prefs.panelDays]);
+  const has = (part: PanelPart) => prefs.panelParts.includes(part);
+  // Without the buttons there is no way back, so everything shows.
+  const filters = has("filters") && calendars.some((c) => c.kind === "reminders" && c.visible);
+  const show = filters ? picked : "all";
   const open = events.find((e) => e.id === openId);
   const shown = useMemo(() => events.filter((e) => prefs.showDeclined || e.yourResponse !== "declined"), [events, prefs.showDeclined]);
   const jump = useMemo(() => {
@@ -58,10 +68,22 @@ export function Panel() {
   }, [query, today, now]);
 
   useEffect(() => startCalendar(), []);
-  useEffect(() => { ensureDays(addMonths(day, -1), addDays(day, AHEAD + 31)); }, [day]);
+  useEffect(() => { void flint.listAccounts().then((all) => setMe(all.find((a) => a.enabled) ?? null), () => undefined); }, []);
+  useEffect(() => { ensureDays(addMonths(day, -1), addDays(day, prefs.panelDays + 31)); }, [day, prefs.panelDays]);
+  // The list comes in from the side the new day lies on, day after day; a filter only settles it.
+  const was = useRef({ day, show });
+  useLayoutEffect(() => {
+    const by = day === was.current.day ? 0 : day > was.current.day ? 1 : -1;
+    const filtered = show !== was.current.show;
+    was.current = { day, show };
+    if (!canAnimate() || (!by && !filtered)) return;
+    const parts = [...(scroll.current?.querySelectorAll("[data-agenda-day]") ?? [])].slice(0, 8);
+    if (filtered) return cascade(parts, { y: 8, step: 22 });
+    parts.forEach((el, i) => el.animate([{ opacity: 0, translate: `${by * 28}px 0` }, { opacity: 1, offset: 0.5 }, { opacity: 1, translate: "0 0" }], { duration: SPRING_MS, delay: i * 26, easing: SPRING, fill: "backwards" }));
+  }, [day, show]);
   // Each opening starts from today, and asks for what changed while the panel was away.
   useEffect(() => host()?.onShown(() => {
-    if (!calendarStore.getState().draft) { goDay(dayOf(Date.now())); closeRail(); setQuery(null); }
+    if (!calendarStore.getState().draft) { goDay(dayOf(Date.now())); closeRail(); setQuery(null); setSetting(false); }
     void reloadCalendar();
   }), []);
   useEffect(() => {
@@ -75,12 +97,13 @@ export function Panel() {
       if (e.key !== "Escape" || document.querySelector('[role="menu"], [role="dialog"]')) return;
       e.preventDefault();
       if (calendarStore.getState().draft || calendarStore.getState().openId) closeRail();
+      else if (setting) setSetting(false);
       else if (query !== null) setQuery(null);
       else void host()?.hide();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [query]);
+  }, [query, setting]);
 
   const pick = (d: string) => { goDay(d); scroll.current?.scrollTo({ top: 0 }); };
   const create = () => startDraft(newDraft(day === today ? {} : { start: at(day, 540) }, prefs));
@@ -112,33 +135,36 @@ export function Panel() {
   if (ready && calendars.length === 0) return (
     <div className={styles.empty}><CalendarDays size={22} strokeWidth={1.5} /><p>No calendars yet.</p><Button variant="primary" onClick={() => inFlint("settings", "calendars")}>Add a calendar</Button></div>
   );
-  if (draft) return <div className={styles.page}><EventEditor key={draft.id ?? "new"} draft={draft} calendars={calendars} defaultMinutes={prefs.defaultMinutes} onChange={editDraft} onSave={save} onClose={closeRail} /></div>;
-  const hasReminders = calendars.some((c) => c.kind === "reminders" && c.visible);
+  const fold = () => { writeStored(FOLD_KEY, folded ? "0" : "1"); setFolded(!folded); };
+  const tools = (
+    <>
+      {day !== today ? <IconButton label="Go to today" onClick={() => pick(today)}><CircleDot {...I} /></IconButton> : null}
+      <i className={styles.gap} />
+      <IconButton label="New event" onClick={create}><Plus {...I} /></IconButton>
+      <IconButton label="Search or go to a date" onClick={() => setQuery("")}><Search {...I} /></IconButton>
+      <IconButton label="Settings" onClick={() => setSetting(true)}><Settings2 {...I} /></IconButton>
+    </>
+  );
   return (
     <div className={styles.panel}>
-      {open ? (
+      {setting ? (
+        <PanelSettings calendars={calendars} onBack={() => setSetting(false)} onFlint={() => inFlint("settings", "calendars")} />
+      ) : open ? (
         <div className={styles.page}>
           <EventDetails event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={closeRail} onEdit={() => startDraft(draftOf(open))} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} />
           <button type="button" className={styles.inFlint} onClick={() => seeInFlint(open)}>Open in Flint</button>
         </div>
       ) : (
-        <>
-          <header className={styles.head}>
-            {query === null ? (
-              <>
-                <div className={styles.hello}><h1>{greeting(now, "")}</h1><p>{ready ? summary(events, now) : "\u00a0"}</p></div>
-                <IconButton label="Search or go to a date" onClick={() => setQuery("")}><Search {...I} /></IconButton>
-                <IconButton label="Calendar settings" onClick={() => inFlint("settings", "calendars")}><Settings2 {...I} /></IconButton>
-                <IconButton label="New event" onClick={create}><Plus {...I} /></IconButton>
-              </>
-            ) : (
+        <div className={styles.main}>
+          {query !== null ? (
+            <header className={styles.head}>
               <div className={styles.search}>
                 <Search size={14} strokeWidth={1.5} />
                 <input autoFocus value={query} placeholder="Find an event, or a date like Mar 5" aria-label="Find an event or go to a date" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && jump) { pick(jump); setQuery(null); } else if (e.key === "Enter" && hits[0]) { openEvent(hits[0].id); goDay(dayOf(hits[0].start)); } }} />
                 <IconButton label="Close search" onClick={() => setQuery(null)}><X size={14} strokeWidth={1.5} /></IconButton>
               </div>
-            )}
-          </header>
+            </header>
+          ) : null}
           {query?.trim() ? (
             <div className={styles.scroll}>
               {jump ? <button type="button" className={styles.jump} onClick={() => { pick(jump); setQuery(null); }}>Go to {dayText(jump, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</button> : null}
@@ -146,20 +172,26 @@ export function Panel() {
             </div>
           ) : (
             <>
-              <div className={styles.month}>
-                <MiniMonth day={day} today={today} first={first} events={shown} colors={colors} folded={folded} markers={prefs.markers} weekNumbers={prefs.weekNumbers} onPick={pick} onDouble={(d) => startDraft(newDraft({ start: at(d, 540) }, prefs))} />
-                <button type="button" className={styles.fold} aria-label={folded ? "Show the month" : "Show only the week"} onClick={() => { writeStored(FOLD_KEY, folded ? "0" : "1"); setFolded(!folded); }}>{folded ? <ChevronsUpDown size={13} strokeWidth={1.5} /> : <ChevronsDownUp size={13} strokeWidth={1.5} />}</button>
+              <div className={clsx(styles.month, query !== null && styles.headless)}>
+                <MiniMonth large plain={!has("month")} day={day} today={today} first={first} events={has("dots") ? shown : NO_EVENTS} colors={colors} folded={folded} onFold={fold} markers={prefs.markers} weekNumbers={prefs.weekNumbers} onPick={pick} onDouble={(d) => startDraft(newDraft({ start: at(d, 540) }, prefs))} actions={tools} />
               </div>
               <div ref={scroll} className={styles.scroll}>
-                <Pending compact list={pending} onAnswer={(p, r) => void actions.answerPending(p, r)} onOpen={showPending} />
-                {hasReminders ? <SegmentedControl label="Show" className={styles.filter} value={show} onChange={setShow} options={[{ value: "all", label: "All" }, { value: "events", label: "Events" }, { value: "reminders", label: "Reminders" }]} /> : null}
-                <Agenda compact days={days} now={now} events={show === "reminders" ? [] : shown} reminders={show === "events" ? [] : reminders} colors={colors} hideEmpty={prefs.hideEmptyDays} onOpen={(e) => openEvent(e.id)} onMenu={(event, p) => setMenu({ ...p, event })} onCheck={(r: CalendarReminder, done) => void actions.check(r, done)} empty={ready ? <p className={styles.none}>Nothing planned for the next three weeks.</p> : null} />
+                {has("greeting") ? (
+                  <div className={styles.hello}>
+                    <h1>{greeting(now, "")}{me ? <>, <Avatar size={24} address={me.email} name={me.name} accountId={me.id} /> <b>{me.name.trim().split(/\s+/)[0] || me.email.split("@")[0]}</b></> : null}</h1>
+                    <p>{ready ? summary(events, now) : "\u00a0"}</p>
+                  </div>
+                ) : null}
+                {has("invitations") ? <Pending compact list={pending} onAnswer={(p, r) => void actions.answerPending(p, r)} onOpen={showPending} /> : null}
+                {filters ? <div className={styles.filter} role="group" aria-label="Show">{SHOWS.map((s) => <button key={s.value} type="button" aria-pressed={show === s.value} onClick={() => setShow(s.value)}>{s.label}</button>)}</div> : null}
+                <Agenda compact days={days} now={now} events={show === "reminders" ? NO_EVENTS : shown} reminders={show === "events" ? [] : reminders} colors={colors} noPlaces={!has("places")} hideEmpty={prefs.hideEmptyDays} onHideEmpty={() => void update({ calendar: { hideEmptyDays: true } })} onOpen={(e) => openEvent(e.id)} onMenu={(event, p) => setMenu({ ...p, event })} onCheck={(r: CalendarReminder, done) => void actions.check(r, done)} empty={ready ? <p className={styles.none}>Nothing planned for the next {prefs.panelDays} days.</p> : null} />
               </div>
-              {prefs.zones.length ? <WorldClocks zones={prefs.zones} now={now} /> : null}
+              {prefs.zones.length && has("clocks") ? <WorldClocks zones={prefs.zones} now={now} /> : null}
             </>
           )}
-        </>
+        </div>
       )}
+      {draft ? <Composer compact key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={closeRail} /> : null}
       {menu ? <AnchoredMenu x={menu.x} y={menu.y} items={menuFor(menu.event)} onClose={() => setMenu(null)} /> : null}
       <AskDialog actions={actions} />
     </div>

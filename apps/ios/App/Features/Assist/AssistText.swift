@@ -46,7 +46,7 @@ enum AssistText {
     /// About 3,000 tokens, which leaves the smallest context window room for the rules and the answer.
     static let maxCharacters = 9000
     /// A mail this short is read faster than its summary.
-    static let worthSummarizing = 1400
+    static let worthSummarizing = 3000
 
     /// What a message says, without the history quoted under it.
     static func own(_ message: MessageView) -> String {
@@ -70,17 +70,23 @@ enum AssistText {
     }
 
     static func deservesSummary(_ messages: [MessageView]) -> Bool {
-        guard messages.allSatisfy(\.isReadable) else { return false }
-        return messages.count >= 3 || messages.reduce(0) { $0 + own($1).count } >= worthSummarizing
+        guard messages.allSatisfy(\.isReadable), !messages.contains(where: { !$0.isFromMe && isBulk($0) }) else { return false }
+        let length = messages.reduce(0) { $0 + own($1).count }
+        return length >= worthSummarizing || (messages.count >= 4 && length >= worthSummarizing / 2)
     }
 
     /// Quick replies only make sense for a real person who wrote last.
     static func deservesReplies(_ messages: [MessageView]) -> Bool {
-        guard let newest = messages.last, newest.isReadable, !newest.isFromMe, newest.unsubscribe == nil, newest.verificationCode == nil else { return false }
-        let mailbox = newest.from.first?.address.split(separator: "@").first.map(String.init) ?? ""
+        guard let newest = messages.last, newest.isReadable, !newest.isFromMe, newest.verificationCode == nil else { return false }
+        return !isBulk(newest)
+    }
+
+    /// Newsletters, receipts and other mail no person wrote.
+    static func isBulk(_ message: MessageView) -> Bool {
+        let mailbox = message.from.first?.address.split(separator: "@").first.map(String.init) ?? ""
         let bulkSender = #/^(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|notifications?|mailer-daemon|bounces?|alerts?|newsletter|news|digest|updates?|marketing)([-_.+0-9].*)?$/#.ignoresCase()
         let bulkText = #/\b(unsubscribe|view (this email )?in (your )?browser|manage (your )?(email )?preferences)\b/#.ignoresCase()
-        return mailbox.wholeMatch(of: bulkSender) == nil && own(newest).prefix(20_000).firstMatch(of: bulkText) == nil
+        return message.unsubscribe != nil || mailbox.wholeMatch(of: bulkSender) != nil || own(message).prefix(20_000).firstMatch(of: bulkText) != nil
     }
 
     /// Whether words the model says it copied from a message are really in it. Small models quote an older mail, or make a request up.

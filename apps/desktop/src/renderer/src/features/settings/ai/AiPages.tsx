@@ -51,7 +51,7 @@ export function AutomationPage() {
   return (
     <SectionPage title="Inbox automation">
       <ToggleRow icon={<ListChecks size={18} strokeWidth={1.5} />} title="AI categorization" description="When Flint can't tell if mail is from a person, a second opinion from AI decides." checked={s.ai.autoCategorize} onChange={(v) => void save({ ai: { autoCategorize: v } })} />
-      <ToggleRow icon={<Wand2 size={18} strokeWidth={1.5} />} title="Summarize long threads" description="Show a summary card above threads with three or more messages." checked={s.ai.autoSummarize} onChange={(v) => void save({ ai: { autoSummarize: v } })} />
+      <ToggleRow icon={<Wand2 size={18} strokeWidth={1.5} />} title="Summarize long threads" description="Only for long conversations and long mail from people, never newsletters." checked={s.ai.autoSummarize} onChange={(v) => void save({ ai: { autoSummarize: v } })} />
     </SectionPage>
   );
 }

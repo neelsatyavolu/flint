@@ -8,16 +8,21 @@ import { dayOf, isOn, relativeDay, spanText, timeText, untilText } from "./dates
 import { colorVar, TONE_TEXT, toneOf } from "./look";
 import styles from "./Agenda.module.css";
 
-const ALL_DAY_OPEN = 2;
+/** This many all-day events or more fold into one line. */
+const ALL_DAY_FOLDS = { roomy: 3, compact: 2 };
 export type AgendaProps = {
   days: string[]; now: number; events: CalendarEvent[]; reminders: CalendarReminder[]; colors: Map<string, string>; openId?: string | null; hideEmpty: boolean;
   /** Smaller rows, for the menu bar panel. */
   compact?: boolean;
+  /** Leaves places out. */
+  noPlaces?: boolean;
+  /** Offered on an empty day. */
+  onHideEmpty?: () => void;
   onOpen: (e: CalendarEvent) => void; onMenu?: (e: CalendarEvent, at: { x: number; y: number }) => void; onCheck: (r: CalendarReminder, done: boolean) => void; empty: ReactNode;
 };
 
 /** Days one under another. Today keeps what is over folded away. */
-export function Agenda({ days, now, events, reminders, colors, openId, hideEmpty, compact, onOpen, onMenu, onCheck, empty }: AgendaProps) {
+export function Agenda({ days, now, events, reminders, colors, openId, hideEmpty, compact, noPlaces, onHideEmpty, onOpen, onMenu, onCheck, empty }: AgendaProps) {
   const today = dayOf(now);
   const rows = useMemo(() => days.map((day) => {
     const on = events.filter((e) => isOn(e, day));
@@ -29,14 +34,15 @@ export function Agenda({ days, now, events, reminders, colors, openId, hideEmpty
   if (rows.every((r) => r.allDay.length + r.timed.length + r.due.length === 0)) return <>{empty}</>;
   return (
     <div className={clsx(styles.agenda, compact && styles.compact)}>
-      {rows.map((r) => <Day key={r.day} {...{ ...r, now, today, colors, openId, onOpen, onMenu, onCheck }} />)}
+      {rows.map((r) => <Day key={r.day} {...{ ...r, now, today, colors, openId, compact, noPlaces, onHideEmpty, onOpen, onMenu, onCheck }} />)}
     </div>
   );
 }
 
-function Day({ day, allDay, timed, due, now, today, colors, openId, onOpen, onMenu, onCheck }: { day: string; today: string; allDay: CalendarEvent[]; timed: CalendarEvent[]; due: CalendarReminder[] } & Pick<AgendaProps, "now" | "colors" | "openId" | "onOpen" | "onMenu" | "onCheck">) {
+function Day({ day, allDay, timed, due, now, today, colors, openId, compact, noPlaces, onHideEmpty, onOpen, onMenu, onCheck }: { day: string; today: string; allDay: CalendarEvent[]; timed: CalendarEvent[]; due: CalendarReminder[] } & Pick<AgendaProps, "now" | "colors" | "openId" | "compact" | "noPlaces" | "onHideEmpty" | "onOpen" | "onMenu" | "onCheck">) {
   const over = day === today ? timed.filter((e) => e.end <= now) : [];
-  const [showAll, setShowAll] = useState(allDay.length <= ALL_DAY_OPEN);
+  const folds = allDay.length >= ALL_DAY_FOLDS[compact ? "compact" : "roomy"];
+  const [showAll, setShowAll] = useState(false);
   const [showOver, setShowOver] = useState(false);
   const menu = (e: CalendarEvent) => (m: { preventDefault(): void; clientX: number; clientY: number }) => { if (onMenu) { m.preventDefault(); onMenu(e, { x: m.clientX, y: m.clientY }); } };
   const row = (e: CalendarEvent) => {
@@ -50,7 +56,7 @@ function Day({ day, allDay, timed, due, now, today, colors, openId, onOpen, onMe
           <span className={styles.text}>
             <span className={styles.title}>{e.title}</span>
             <span className={styles.sub}>
-              {e.allDay ? "All day" : dayOf(e.start) < day ? `until ${timeText(e.end)}` : spanText(e.start, e.end)}{e.location ? ` · ${e.location}` : ""}
+              {e.allDay ? "All day" : dayOf(e.start) < day ? `until ${timeText(e.end)}` : spanText(e.start, e.end)}{e.location && !noPlaces ? <span className={styles.where}> · {e.location}</span> : null}
             </span>
           </span>
           {on ? <span className={styles.now}>Now</span> : soon ? <span className={styles.soon}>{untilText(e.start, now)}</span> : null}
@@ -63,8 +69,12 @@ function Day({ day, allDay, timed, due, now, today, colors, openId, onOpen, onMe
   return (
     <section className={styles.dayGroup} data-agenda-day={day}>
       <h3 className={styles.dayName}>{relativeDay(day, today)}</h3>
-      {allDay.length > ALL_DAY_OPEN ? <button type="button" className={styles.fold} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}><ChevronRight size={14} strokeWidth={1.75} /> {allDay.length} all-day events</button> : null}
-      <Reveal open={showAll}>{allDay.map(row)}</Reveal>
+      {folds ? (
+        <button type="button" className={styles.fold} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+          <ChevronRight size={14} strokeWidth={1.75} /><span className={styles.dots} aria-hidden="true">{[...new Set(allDay.map((e) => colors.get(e.calendarId)))].slice(0, 3).map((c) => <i key={c} style={colorVar(c)} />)}</span><b>{allDay.length} all-day</b><span className={styles.names}>{allDay.map((e) => e.title).join(", ")}</span>
+        </button>
+      ) : null}
+      <Reveal open={!folds || showAll}>{allDay.map(row)}</Reveal>
       {over.length ? <button type="button" className={styles.fold} aria-expanded={showOver} onClick={() => setShowOver((v) => !v)}><ChevronRight size={14} strokeWidth={1.75} /> {over.length} earlier</button> : null}
       <Reveal open={showOver}>{over.map(row)}</Reveal>
       {shown.map(row)}
@@ -74,7 +84,7 @@ function Day({ day, allDay, timed, due, now, today, colors, openId, onOpen, onMe
           <span className={styles.text}><span className={styles.title}>{r.title}</span>{r.dueHasTime || dayOf(r.due!) !== day ? <span className={clsx(styles.sub, r.due! < now && !r.done && styles.late)}>{dayOf(r.due!) !== day ? relativeDay(dayOf(r.due!), today) : timeText(r.due!)}</span> : null}</span>
         </label>
       ))}
-      {allDay.length + timed.length + due.length === 0 ? <p className={styles.none}>Nothing planned</p> : shown.length + due.length === 0 && over.length > 0 ? <p className={styles.none}>Nothing more today</p> : null}
+      {allDay.length + timed.length + due.length === 0 ? <p className={styles.none}>Nothing planned{onHideEmpty && day !== today ? <> · <button type="button" onClick={onHideEmpty}>Hide empty days</button></> : null}</p> : shown.length + due.length === 0 && over.length > 0 ? <p className={styles.none}>Nothing more today</p> : null}
     </section>
   );
 }

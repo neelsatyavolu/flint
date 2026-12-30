@@ -1,0 +1,46 @@
+.veil { z-index: var(--z-dialog); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; padding: 17vh 24px 24px; background: var(--scrim); animation: fade var(--dur-panel) var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+.card { width: 560px; max-width: 100%; max-height: 100%; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--plane-3); box-shadow: var(--shadow); outline: none; animation: rise var(--dur-spring) var(--spring); }
+@keyframes rise { from { opacity: 0; scale: 0.95; translate: 0 14px; } 40% { opacity: 1; } }
+.head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 16px 14px 0 20px; }
+.head h2 { margin: 0; font: 500 var(--text-body) / 20px var(--font-ui); color: var(--fg-3); }
+.typed { padding: 22px 22px 20px; }
+.line { display: block; width: 100%; max-height: 112px; padding: 0; border: 0; outline: none; resize: none; field-sizing: content; background: transparent; font: 500 21px / 28px var(--font-ui); letter-spacing: -0.015em; color: var(--fg); caret-color: var(--fg); }
+.line::placeholder { font-weight: 400; color: var(--fg-3); }
+.saved { margin: 0; padding-top: 6px; font: 400 var(--text-body) / 20px var(--font-ui); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 20px 20px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; max-width: 240px; height: 30px; padding: 0 11px 0 9px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; font: 400 13px / 1 var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.chip svg { flex: none; }
+.chip span { overflow: hidden; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover, .chip[aria-expanded="true"], .on { border-color: var(--field); color: var(--fg); }
+.set { border: 1px solid transparent; background: var(--active); font-weight: 500; color: var(--fg); animation: set var(--dur-spring) var(--spring); }
+.set:hover, .set[aria-expanded="true"], .set.on { border-color: var(--line-strong); }
+@keyframes set { from { scale: 0.92; } }
+.field { margin: 0 20px 20px; padding: 7px 12px; border-radius: var(--r-control); background: var(--active); }
+.field > input, .field > textarea { display: block; width: 100%; padding: 2px 0; border: 0; outline: none; resize: none; background: transparent; font: 400 14px / 22px var(--font-ui); color: var(--fg); }
+.field > textarea { field-sizing: content; min-height: 70px; max-height: 180px; }
+.field span:empty { display: none; }
+.field ::placeholder { color: var(--fg-3); }
+.wrong { margin: -6px 22px 18px; font: 400 12.5px / 18px var(--font-ui); color: var(--danger); }
+.wrong button { padding: 0; border: 0; background: transparent; font: inherit; font-weight: 500; color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 14px; border-top: 1px solid var(--line); }
+.calendar { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; font: 500 var(--text-body) / 1 var(--font-ui); color: var(--fg); }
+.calendar span { overflow: hidden; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.calendar i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c); transition: background-color var(--dur-fast) var(--ease); }
+.calendar svg { flex: none; color: var(--fg-3); }
+.pick:hover, .pick[aria-expanded="true"] { background: var(--hover); }
+.foot > button:last-child { flex: none; }
+.kbd { margin-left: 8px; border: 0; background: transparent; color: inherit; opacity: 0.6; }
+.pop { min-width: 0; }
+
+/* Over the menu bar panel. */
+.compact { padding: 44px 10px 10px; }
+.compact .card { border-radius: 14px; }
+.compact .head { padding: 12px 8px 0 12px; }
+.compact .typed { padding: 16px 16px 16px; }
+.compact .line { font-size: 17px; line-height: 24px; }
+.compact .chips { gap: 6px; padding: 0 12px 14px; }
+.compact .chip { max-width: 100%; height: 28px; padding: 0 9px 0 8px; font-size: 12.5px; gap: 6px; }
+.compact .field { margin: 0 12px 14px; }
+.compact .wrong { margin: -4px 14px 14px; }
+.compact .foot { padding: 10px; }

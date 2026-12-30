@@ -28,8 +28,12 @@ function cacheSummary(key: string, value: string): void {
 /** Whether summaries were on the last time we knew. A new thread reserves the summary's space from this while availability reloads. */
 const WANTED_KEY = "flint.summaries";
 let lastWanted = readStored(WANTED_KEY) === "1";
-/** A summary is worth showing on long threads only. */
-export const needsSummary = (messageCount: number, wordCount: number): boolean => messageCount >= 3 || wordCount >= 300;
+/**
+ * A summary shows only where it saves reading: a real back and forth, or one long mail from a person. Newsletters,
+ * receipts and other bulk mail are skimmed faster than their summary, so they never get one.
+ */
+export const needsSummary = (messageCount: number, wordCount: number, bulk = false): boolean => !bulk && ((messageCount >= 4 && wordCount >= 250) || wordCount >= 500);
+const isBulk = (thread: ThreadDetail | undefined): boolean => thread !== undefined && (thread.category !== "people" || thread.messages.some((m) => m.unsubscribe !== null && !m.isFromMe));
 
 /** Streams and shows the thread summary. The backend caches by thread and latest message; this cache just spares a re-stream while navigating. */
 export function ThreadSummary({ threadId, messageCount, wordCount, thread, staged = false }: Props): JSX.Element | null {
@@ -47,7 +51,7 @@ export function ThreadSummary({ threadId, messageCount, wordCount, thread, stage
 
   const resolved = !ai.loading && settings !== undefined;
   const enabled = resolved ? ai.ready && settings?.ai.autoSummarize !== false : lastWanted;
-  const wanted = needsSummary(messageCount, wordCount) && enabled;
+  const wanted = needsSummary(messageCount, wordCount, isBulk(thread)) && enabled;
   useEffect(() => {
     if (!resolved) return;
     lastWanted = ai.ready && settings?.ai.autoSummarize !== false;

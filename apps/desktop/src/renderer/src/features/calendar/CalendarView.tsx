@@ -14,10 +14,10 @@ import { useNow } from "../home/useNow";
 import { Agenda } from "./Agenda";
 import { AskDialog } from "./AskDialog";
 import { calendarStore, closeRail, draftOf, editDraft, ensureDays, goDay, newDraft, openEvent, patchOf, setCalendar, setMode, startCalendar, startDraft, useCalendar, type CalendarMode, type EventDraft, type NewEvent } from "./calendarStore";
+import { Composer } from "./Composer";
 import { CalendarList } from "./CalendarList";
 import { addDays, addMonths, at, dayOf, daysOf, dayText, firstWeekday, range, timeText, weekOf, weeksOf } from "./dates";
 import { EventDetails } from "./EventDetails";
-import { EventEditor } from "./EventEditor";
 import { colorsOf } from "./look";
 import { MiniMonth } from "./MiniMonth";
 import { MonthGrid } from "./MonthGrid";
@@ -106,7 +106,7 @@ export function CalendarView() {
   const [railOn, setRailOn] = useState(() => readStored(RAIL_KEY) !== "0");
   const pane = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
-  const busyRail = Boolean(open || draft);
+  const busyRail = Boolean(open);
   const rail = busyRail || (railOn && !narrow);
 
   useEffect(() => startCalendar(), []);
@@ -153,7 +153,7 @@ export function CalendarView() {
   };
   const relatedMail = (e: CalendarEvent) => { navStore.getState().go({ view: "inbox" }); navStore.getState().openSearch(); navStore.getState().setSearch(`"${e.title}"`); };
 
-  const free = () => navStore.getState().overlay === null && !navStore.getState().settingsOpen && document.querySelector('[role="menu"]') === null;
+  const free = () => calendarStore.getState().draft === null && navStore.getState().overlay === null && !navStore.getState().settingsOpen && document.querySelector('[role="menu"]') === null;
   useShortcut("t", () => to(today), { when: free });
   useShortcut("d", () => setMode("day"), { when: free });
   useShortcut("w", () => setMode("week"), { when: free });
@@ -206,9 +206,8 @@ export function CalendarView() {
               )}
           </div>
           {rail ? (
-            <aside className={clsx(styles.rail, narrow && styles.over)} aria-label={draft ? "Event editor" : open ? "Event" : "Calendars"}>
-              {draft ? <EventEditor key={draft.id ?? "new"} draft={draft} calendars={calendars} defaultMinutes={prefs.defaultMinutes} onChange={editDraft} onSave={save} onClose={close} />
-                : open ? <EventDetails key={open.id} event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={close} onEdit={() => edit(open)} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} onMail={() => relatedMail(open)} />
+            <aside className={clsx(styles.rail, narrow && styles.over)} aria-label={open ? "Event" : "Calendars"}>
+              {open ? <EventDetails key={open.id} event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={close} onEdit={() => edit(open)} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} onMail={() => relatedMail(open)} />
                 : (
                   <div className={styles.side}>
                     <MiniMonth day={day} today={today} first={first} events={shown} colors={colors} days={mode === "month" ? undefined : days} markers={prefs.markers} weekNumbers={prefs.weekNumbers} onPick={(d) => to(d)} onDouble={(d) => goDay(d, "day")} />
@@ -222,6 +221,7 @@ export function CalendarView() {
           ) : null}
         </div>
       )}
+      {draft ? <Composer key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={close} /> : null}
       <AskDialog actions={actions} />
     </div>
   );

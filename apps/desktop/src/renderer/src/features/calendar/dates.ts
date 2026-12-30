@@ -67,7 +67,7 @@ export const spanText = (a: number, b: number): string => {
 export const dayText = (day: string, o: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric" }): string => fmt(o).format(dateOf(day));
 export function relativeDay(day: string, today: string): string {
   const n = daysBetween(today, day);
-  return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : dayText(day, { weekday: "long", month: "short", day: "numeric", ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
+  return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : dayText(day, { weekday: "long", month: "short", day: "numeric", ...(Math.abs(n) < 300 ? {} : { year: "numeric" }) });
 }
 export function whenText(e: Pick<CalendarEvent, "allDay" | "startDate" | "endDate" | "start" | "end">, today: string): string {
   const [a, b] = daysOf(e);

@@ -11,11 +11,13 @@ private func mail(_ id: Int, _ text: String, from: String = "ana@x.com", mine: B
 
 @Suite("On-device AI text")
 struct AssistTextTests {
-    @Test("no summary for short mail, one for long mail or three messages")
+    @Test("a summary only for long mail from people and long conversations")
     func worth() {
         #expect(!AssistText.deservesSummary([mail(1, "See you at 5.")]))
-        #expect(AssistText.deservesSummary([mail(1, String(repeating: "word ", count: 400))]))
-        #expect(AssistText.deservesSummary([mail(1, "a"), mail(2, "b"), mail(3, "c")]))
+        #expect(AssistText.deservesSummary([mail(1, String(repeating: "word ", count: 700))]))
+        #expect(!AssistText.deservesSummary([mail(1, String(repeating: "word ", count: 700), from: "news@shop.com")]))
+        #expect(!AssistText.deservesSummary([mail(1, "a"), mail(2, "b"), mail(3, "c"), mail(4, "d")]))
+        #expect(AssistText.deservesSummary((1...4).map { mail($0, String(repeating: "word ", count: 90)) }))
     }
 
     @Test("replies are suggested only when a person wrote last")

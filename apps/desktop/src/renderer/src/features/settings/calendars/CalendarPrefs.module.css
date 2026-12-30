@@ -11,3 +11,8 @@
 .line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line time { color: var(--fg-3); font-variant-numeric: tabular-nums; }
 .add { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px; padding-top: 12px; }
+/* Inside the menu bar panel. */
+@media (max-width: 400px) {
+  .add { grid-template-columns: minmax(0, 1fr) auto; }
+  .add > :first-child { grid-column: 1 / -1; }
+}

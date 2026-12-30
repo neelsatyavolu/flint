@@ -4,7 +4,7 @@ import { lockNavigation } from "../security";
 import { planeBackground } from "../theme";
 
 // The menu bar panel and the meeting alert: small windows over everything, showing panel.html.
-const PANEL = { width: 344, height: 640, minHeight: 420 } as const;
+const PANEL = { width: 344, height: 760, minHeight: 420 } as const;
 const ALERT = { width: 372, height: 148 } as const;
 /** A panel nobody opened for this long gives its memory back. */
 const IDLE_MS = 10 * 60_000;

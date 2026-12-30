@@ -20,7 +20,7 @@ vi.mock("../../lib/api", () => ({
 }));
 
 import { QUICK_REPLIES_DWELL_MS, QuickReplies } from "./QuickReplies";
-import { ThreadSummary } from "./ThreadSummary";
+import { needsSummary, ThreadSummary } from "./ThreadSummary";
 
 beforeEach(() => {
   listeners.clear();
@@ -66,6 +66,14 @@ describe("QuickReplies", () => {
 });
 
 describe("ThreadSummary", () => {
+  it("is only for real conversations and long mail from people", () => {
+    expect(needsSummary(6, 900)).toBe(true);
+    expect(needsSummary(1, 800)).toBe(true);
+    expect(needsSummary(5, 60)).toBe(false);
+    expect(needsSummary(3, 300)).toBe(false);
+    expect(needsSummary(1, 1500, true)).toBe(false);
+  });
+
   it("skips short threads", async () => {
     const { container } = render(<ThreadSummary threadId={1} messageCount={2} wordCount={50} />);
     await waitFor(() => expect(aiStatus).toHaveBeenCalled());
@@ -75,7 +83,7 @@ describe("ThreadSummary", () => {
 
   it("shows a summary for long threads only once it is whole, two lines at first", async () => {
     const tall = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(80);
-    render(<ThreadSummary threadId={7} messageCount={4} wordCount={100} />);
+    render(<ThreadSummary threadId={7} messageCount={4} wordCount={400} />);
     await waitFor(() => expect(aiRun).toHaveBeenCalledWith({ kind: "summarize", threadId: 7 }));
     // The last piece can already be the whole text, so "done" may not change it.
     emit({ type: "ai", chunk: { runId: "r1", type: "text", text: "They agreed on scope." } });

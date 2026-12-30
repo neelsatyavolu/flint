@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { DayIcon } from "../../calendar/DayIcon";
 import type { CalendarEvent, CalendarInfo, CalendarSettings } from "@flint/core";
-import { MENU_BAR_ITEMS, type MacCalendarAccess, type MenuBarItem } from "@flint/core/calendar/types";
+import { MENU_BAR_ITEMS, PANEL_PARTS, type MacCalendarAccess, type MenuBarItem, type PanelPart } from "@flint/core/calendar/types";
 import { menuBarText } from "@flint/core/calendar/menuBar";
 import { flint } from "../../../lib/api";
-import { Button, IconButton, Input, SectionLabel, Select, SettingsRow, useToast } from "../../../ui";
+import { Button, FlintMark, IconButton, Input, SectionLabel, Select, SettingsRow, useToast } from "../../../ui";
 import { SelectRow, ToggleRow } from "../fields";
 import { useSettingsStore } from "../settingsStore";
 import { ShortcutButton } from "../ShortcutButton";
@@ -15,6 +16,8 @@ import styles from "./CalendarPrefs.module.css";
 const ITEM_LABEL: Record<MenuBarItem, string> = {
   icon: "Icon", date: "Date", event: "Event name", countdown: "Countdown", left: "Events left", week: "Week number", time: "Time", clock: "World clock", day: "Day passed", year: "Year passed",
 };
+const PART_LABEL: Record<PanelPart, string> = { greeting: "Greeting", month: "Month", dots: "Dots on busy days", invitations: "Invitations", filters: "Filters", places: "Places", clocks: "World clocks" };
+const DAYS = [3, 7, 14, 30].map((value) => ({ value, label: value === 7 ? "A week" : value === 14 ? "2 weeks" : value === 30 ? "A month" : `${value} days` }));
 const MINUTES = [0, 1, 2, 5, 10, 15, 30].map((value) => ({ value, label: value ? `${value} min before` : "When it starts" }));
 const LENGTHS = [15, 30, 45, 60, 90].map((value) => ({ value, label: value < 60 ? `${value} min` : value === 60 ? "1 hour" : "1.5 hours" }));
 const MAX_ZONES = 4;
@@ -26,7 +29,8 @@ function sample(now: number): CalendarEvent[] {
   return [at("1", "Design review", 12), at("2", "Lunch", 60)];
 }
 
-export function CalendarPrefs() {
+/** Every calendar setting. In the menu bar panel, what the panel and the menu bar show comes first. */
+export function CalendarPrefs({ inPanel = false, lists }: { inPanel?: boolean; lists?: ReactNode }) {
   const { settings, save: saveAll } = useSettingsStore();
   const toast = useToast();
   const c = settings.calendar;
@@ -56,15 +60,15 @@ export function CalendarPrefs() {
     const next = c.menuBarItems.includes(i) ? c.menuBarItems.filter((x) => x !== i) : [...c.menuBarItems, i];
     save({ menuBarItems: next.length ? next : ["icon"] });
   };
+  const togglePart = (p: PanelPart) => save({ panelParts: PANEL_PARTS.filter((x) => (x === p ? !c.panelParts.includes(x) : c.panelParts.includes(x))) });
   const addMarker = () => { save({ markers: [...c.markers, { date: marker.date, label: marker.label.trim() }].sort((a, b) => a.date.localeCompare(b.date)) }); setMarker({ date: "", label: "" }); };
   const writable = calendars.filter((k) => k.writable && k.kind !== "reminders");
   const text = menuBarText(sample(Date.now()), c, Date.now());
   const macBlocked = access !== null && access.events === "denied" && access.reminders === "denied";
 
-  return (
-    <>
+  const yours = (
       <div className={base.group}>
-        <SectionLabel className={base.groupLabel}>Your calendar</SectionLabel>
+        <SectionLabel className={base.groupLabel}>{inPanel ? "Events" : "Your calendar"}</SectionLabel>
         {access && access.events !== "unsupported" ? (
           <ToggleRow title="Calendars on this Mac" description={macBlocked ? "macOS is blocking this. Turn on Flint in System Settings, Privacy & Security, Calendars." : "Shows the calendars and reminders set up in macOS. They stay on this Mac."} checked={c.macCalendars && !macBlocked} disabled={macBlocked} onChange={(on) => void useMac(on)} />
         ) : null}
@@ -75,10 +79,11 @@ export function CalendarPrefs() {
         <ToggleRow title="Declined events" description="Keep showing events you said no to, crossed out." checked={c.showDeclined} onChange={(showDeclined) => save({ showDeclined })} />
         <ToggleRow title="Hide empty days in lists" checked={c.hideEmptyDays} onChange={(hideEmptyDays) => save({ hideEmptyDays })} />
       </div>
-
+  );
+  const alerts = (
       <div className={base.group}>
         <SectionLabel className={base.groupLabel}>Alerts</SectionLabel>
-        <SelectRow title="Before an event" description={c.alertStyle === "window" ? "A small window that stays until you answer it, with a Join button." : undefined} value={c.alertStyle} choices={[{ value: "notification", label: "Show a notification" }, { value: "window", label: "Show a window that stays" }, { value: "off", label: "Do nothing" }]} onChange={(alertStyle) => save({ alertStyle })} />
+        <SelectRow title="Before an event" description={c.alertStyle === "window" ? "A small window that stays until you answer it, with a Join button." : undefined} value={c.alertStyle} choices={[{ value: "notification", label: "Notification" }, { value: "window", label: "Window that stays" }, { value: "off", label: "Nothing" }]} onChange={(alertStyle) => save({ alertStyle })} />
         {c.alertStyle === "off" ? null : (
           <>
             <SelectRow title="How early" description="Events with their own alerts keep them." value={c.alertMinutes} choices={MINUTES} onChange={(alertMinutes) => save({ alertMinutes })} />
@@ -86,26 +91,34 @@ export function CalendarPrefs() {
           </>
         )}
       </div>
-
+  );
+  const bar = (
       <div className={base.group}>
-        <SectionLabel className={base.groupLabel}>Menu bar</SectionLabel>
-        <ToggleRow title="Show in the menu bar" description="Your day, invitations to answer and new events, from any app." checked={c.menuBar} onChange={(menuBar) => save({ menuBar })} />
-        {c.menuBar ? (
-          <>
-            <div className={styles.items}>
-              <p>What it shows, in the order you pick</p>
-              <div className={styles.bar} aria-label="How it looks">{c.menuBarItems.includes("icon") || !text ? <svg width="13" height="13" viewBox="267 279 512 512" fill="currentColor" aria-hidden><polygon points="330,300 716,300 640,416 446,416" /><polygon points="330,356 440,470 440,724 330,770" /><polygon points="492,486 640,486 580,590 492,590" /></svg> : null}{text}</div>
-              <div className={styles.chips}>
-                {MENU_BAR_ITEMS.map((i) => { const n = c.menuBarItems.indexOf(i); return <button key={i} type="button" aria-pressed={n >= 0} onClick={() => toggleItem(i)}>{n >= 0 ? <b>{n + 1}</b> : null}{ITEM_LABEL[i]}</button>; })}
-              </div>
-              {c.menuBarItems.includes("clock") && !c.zones.length ? <p>Add a city under World clocks to see its time here.</p> : null}
-            </div>
-            <SettingsRow title="Join the next meeting" description="Works in any app."><ShortcutButton label="Join shortcut" value={c.joinShortcut} onChange={(joinShortcut) => save({ joinShortcut })} /></SettingsRow>
-            <SettingsRow title="Open the menu bar calendar" description="Works in any app."><ShortcutButton label="Open shortcut" value={c.panelShortcut} onChange={(panelShortcut) => save({ panelShortcut })} /></SettingsRow>
-          </>
-        ) : null}
+        <SectionLabel className={base.groupLabel}>{inPanel ? "Menu bar" : "In the menu bar"}</SectionLabel>
+        <div className={styles.items}>
+          <p>What it shows, in the order you pick</p>
+          <div className={styles.bar} aria-label="How it looks">{c.menuBarItems.includes("icon") || !text ? (c.menuBarIcon === "day" ? <DayIcon day={new Date().getDate()} /> : <FlintMark size={13} />) : null}{text}</div>
+          <div className={styles.chips}>
+            {MENU_BAR_ITEMS.map((i) => { const n = c.menuBarItems.indexOf(i); return <button key={i} type="button" aria-pressed={n >= 0} onClick={() => toggleItem(i)}>{n >= 0 ? <b>{n + 1}</b> : null}{ITEM_LABEL[i]}</button>; })}
+          </div>
+          {c.menuBarItems.includes("clock") && !c.zones.length ? <p>Add a city under World clocks to see its time here.</p> : null}
+        </div>
+        <SelectRow title="Icon" value={c.menuBarIcon} choices={[{ value: "day", label: "Today's date" }, { value: "mark", label: "Flint" }]} onChange={(menuBarIcon) => save({ menuBarIcon })} />
+        <SettingsRow title="Open it from any app"><ShortcutButton label="Open shortcut" value={c.panelShortcut} onChange={(panelShortcut) => save({ panelShortcut })} /></SettingsRow>
+        <SettingsRow title="Join the next meeting" description="Works in any app."><ShortcutButton label="Join shortcut" value={c.joinShortcut} onChange={(joinShortcut) => save({ joinShortcut })} /></SettingsRow>
       </div>
-
+  );
+  const panel = (
+      <div className={base.group}>
+        <SectionLabel className={base.groupLabel}>{inPanel ? "This panel" : "The menu bar calendar"}</SectionLabel>
+        <div className={styles.items}>
+          <p>Parts to show</p>
+          <div className={styles.chips}>{PANEL_PARTS.map((p) => <button key={p} type="button" aria-pressed={c.panelParts.includes(p)} onClick={() => togglePart(p)}>{PART_LABEL[p]}</button>)}</div>
+        </div>
+        <SelectRow title="Days ahead" value={c.panelDays} choices={DAYS} onChange={(panelDays) => save({ panelDays })} />
+      </div>
+  );
+  const clocks = (
       <div className={base.group}>
         <SectionLabel className={base.groupLabel}>World clocks</SectionLabel>
         {c.zones.map((z) => <div key={z} className={styles.line}><span>{zoneName(z)}</span><IconButton label={`Remove ${zoneName(z)}`} onClick={() => save({ zones: c.zones.filter((x) => x !== z) })}><X size={14} strokeWidth={1.5} /></IconButton></div>)}
@@ -118,7 +131,8 @@ export function CalendarPrefs() {
           </SettingsRow>
         ) : null}
       </div>
-
+  );
+  const marked = (
       <div className={base.group}>
         <SectionLabel className={base.groupLabel}>Marked days</SectionLabel>
         {c.markers.map((m, n) => <div key={`${m.date}${n}`} className={styles.line}><span>{m.label}</span><time>{new Date(`${m.date}T12:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time><IconButton label={`Remove ${m.label}`} onClick={() => save({ markers: c.markers.filter((x) => x !== m) })}><X size={14} strokeWidth={1.5} /></IconButton></div>)}
@@ -128,6 +142,6 @@ export function CalendarPrefs() {
           <Button variant="ghost" type="submit" disabled={!marker.date || !marker.label.trim()}>Mark</Button>
         </form>
       </div>
-    </>
   );
+  return inPanel ? <>{bar}{panel}{lists}{yours}{alerts}{clocks}{marked}</> : <>{yours}{alerts}<div className={base.group}><SectionLabel className={base.groupLabel}>Menu bar</SectionLabel><ToggleRow title="Show in the menu bar" description="Your day, invitations to answer and new events, from any app." checked={c.menuBar} onChange={(menuBar) => save({ menuBar })} /></div>{c.menuBar ? <>{bar}{panel}</> : null}{clocks}{marked}</>;
 }

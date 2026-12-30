@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { logger } from "../log";
 import { FlintError, NOTIFICATION_SOUNDS, type DeepPartial, type Settings } from "../types";
-import { DEFAULT_CALENDAR_SETTINGS, MENU_BAR_ITEMS } from "../calendar/types";
+import { DEFAULT_CALENDAR_SETTINGS, MENU_BAR_ITEMS, PANEL_PARTS } from "../calendar/types";
 import type { Sql } from "./sql";
 
 const log = logger("store.settings");
@@ -53,7 +53,8 @@ const sections = {
     weekStart: z.enum(["system", "sunday", "monday", "saturday"]), defaultCalendarId: z.string().max(2000).nullable(), defaultMinutes: z.number().int().min(5).max(1440),
     weekNumbers: z.boolean(), showDeclined: z.boolean(), hideEmptyDays: z.boolean(), macCalendars: z.boolean(),
     alertStyle: z.enum(["off", "notification", "window"]), alertMinutes: z.number().int().min(0).max(120), alertMeetingsOnly: z.boolean(),
-    menuBar: z.boolean(), menuBarItems: z.array(z.enum(MENU_BAR_ITEMS)).max(MENU_BAR_ITEMS.length), joinShortcut: z.string().max(60), panelShortcut: z.string().max(60),
+    menuBar: z.boolean(), menuBarItems: z.array(z.enum(MENU_BAR_ITEMS)).max(MENU_BAR_ITEMS.length), menuBarIcon: z.enum(["day", "mark"]), panelParts: z.array(z.enum(PANEL_PARTS)).max(PANEL_PARTS.length), panelDays: z.number().int().min(1).max(60),
+    joinShortcut: z.string().max(60), panelShortcut: z.string().max(60),
     zones: z.array(z.string().max(80)).max(12), markers: z.array(z.object({ date: z.string().regex(/^\d{4}-\d\d-\d\d$/), label: z.string().max(80) })).max(500),
   }),
   codes: z.object({ enabled: z.boolean(), notify: z.boolean(), autoCopy: z.boolean(), autofill: z.boolean(), shortcut: z.string().max(60) }),

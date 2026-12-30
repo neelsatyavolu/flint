@@ -145,6 +145,10 @@ export type MacCalendarAccess = {
 export const MENU_BAR_ITEMS = ["icon", "date", "event", "countdown", "left", "week", "time", "clock", "day", "year"] as const;
 export type MenuBarItem = (typeof MENU_BAR_ITEMS)[number];
 
+/** Parts of the menu bar calendar that can be turned off. */
+export const PANEL_PARTS = ["greeting", "month", "dots", "invitations", "filters", "places", "clocks"] as const;
+export type PanelPart = (typeof PANEL_PARTS)[number];
+
 export type CalendarSettings = {
   weekStart: "system" | "sunday" | "monday" | "saturday";
   /** Where new events go. Null: the first main calendar. */
@@ -162,6 +166,11 @@ export type CalendarSettings = {
   alertMeetingsOnly: boolean;
   menuBar: boolean;
   menuBarItems: MenuBarItem[];
+  /** What the "icon" item is: today's number in a calendar page, or Flint's mark. */
+  menuBarIcon: "day" | "mark";
+  panelParts: PanelPart[];
+  /** How many days ahead the menu bar calendar lists. */
+  panelDays: number;
   /** Global shortcut that joins the current or next meeting. "" is off. */
   joinShortcut: string;
   /** Global shortcut that opens the menu bar panel. "" is off. */
@@ -175,5 +184,6 @@ export type CalendarSettings = {
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   weekStart: "system", defaultCalendarId: null, defaultMinutes: 30, weekNumbers: false, showDeclined: false, hideEmptyDays: true, macCalendars: false,
   alertStyle: "notification", alertMinutes: 5, alertMeetingsOnly: false, menuBar: false, menuBarItems: ["icon", "event", "countdown"],
+  menuBarIcon: "day", panelParts: [...PANEL_PARTS], panelDays: 14,
   joinShortcut: "Command+Shift+J", panelShortcut: "", zones: [], markers: [],
 };

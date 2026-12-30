@@ -32,6 +32,21 @@ describe("typing an event", () => {
   it.each(cases)("%s", (text, want) => {
     expect(parseQuickEvent(text, ctx)).toMatchObject(want);
   });
+  it("takes a place after @, however it is written", () => {
+    expect(parseQuickEvent("Coffee with Alex @Blue Bottle", ctx)).toMatchObject({ title: "Coffee with Alex", location: "Blue Bottle", dated: false });
+    expect(parseQuickEvent("coffee @blue bottle tomorrow 3pm", ctx)).toMatchObject({ title: "Coffee", location: "blue bottle", date: "2026-12-31", minutes: 900 });
+    expect(parseQuickEvent("Dinner at 7 at nopa", ctx)).toMatchObject({ title: "Dinner", location: "nopa", minutes: 1140 });
+  });
+  it("leaves what a reminder has no field for in its title", () => {
+    expect(parseQuickEvent("Email sam@example.com tomorrow 9am", { ...ctx, whenOnly: true })).toMatchObject({ title: "Email sam@example.com", date: "2026-12-31", minutes: 540, guests: [] });
+    expect(parseQuickEvent("Pick up the cake at Tartine tomorrow", { ...ctx, whenOnly: true })).toMatchObject({ title: "Pick up the cake at Tartine", location: null });
+  });
+  it("says which parts the text named", () => {
+    expect(parseQuickEvent("Lunch 3pm", ctx).says).toEqual({ day: false, time: true, length: false });
+    expect(parseQuickEvent("Lunch tomorrow", ctx).says).toEqual({ day: true, time: false, length: false });
+    expect(parseQuickEvent("Sync every monday 10-11am", ctx).says).toEqual({ day: true, time: true, length: true });
+    expect(parseQuickEvent("Lunch", ctx).says).toEqual({ day: false, time: false, length: false });
+  });
   it("never throws on odd input", () => {
     for (const t of ["", "   ", "@", "at", "every", "99:99", "32/45", "Feb 31", "for", "to 5", "10-", "every every monday monday"]) expect(() => parseQuickEvent(t, ctx)).not.toThrow();
   });

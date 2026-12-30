@@ -5,7 +5,7 @@ import { Menu, Notification, Tray, globalShortcut, ipcMain, nativeImage, shell, 
 import { CHANNELS } from "../../preload/channels";
 import { isSafeExternalUrl } from "../ipc-core";
 import { alertsFor, meetingToJoin, menuBarText, until } from "@flint/core/calendar/menuBar";
-import { TRAY_ICON } from "./tray-icon";
+import { DAY_ICONS, TRAY_ICON } from "./tray-icon";
 import { createAlertWindow, createPanel } from "./windows";
 
 const log = logger("calendar-bar");
@@ -68,7 +68,7 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
     const text = menuBarText(events, settings, Date.now());
     // With nothing to say, the icon keeps the item findable.
     const icon = settings.menuBarItems.includes("icon") || !text;
-    const image = icon ? nativeImage.createFromBuffer(Buffer.from(TRAY_ICON, "base64"), { scaleFactor: 2 }) : nativeImage.createEmpty();
+    const image = icon ? nativeImage.createFromBuffer(Buffer.from(settings.menuBarIcon === "day" ? DAY_ICONS[new Date().getDate() - 1]! : TRAY_ICON, "base64"), { scaleFactor: 2 }) : nativeImage.createEmpty();
     image.setTemplateImage(true);
     tray.setImage(image);
     tray.setTitle(text ? (icon ? ` ${text}` : text) : "", { fontType: "monospacedDigit" });

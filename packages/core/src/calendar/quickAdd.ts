@@ -10,8 +10,14 @@ export type QuickEvent = {
   rrule: string | null; location: string | null; guests: string[]; alerts: number[] | null; meet: boolean;
   /** Something in the text was a day or a time. */
   dated: boolean;
+  /** Which of them the text itself named; the rest is filled in from the context. */
+  says: { day: boolean; time: boolean; length: boolean };
 };
-export type QuickContext = { today: string; nowMinutes: number; defaultMinutes: number };
+export type QuickContext = {
+  today: string; nowMinutes: number; defaultMinutes: number;
+  /** Reads only the day and time, and leaves everything else in the title (reminders hold nothing else). */
+  whenOnly?: boolean;
+};
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -55,20 +61,22 @@ export function parseQuickEvent(text: string, ctx: QuickContext): QuickEvent {
     if (m) rest = `${rest.slice(0, m.index)} ${rest.slice(m.index + m[0].length)}`.replace(/\s+/g, " ");
     return m;
   };
+  /** For what a reminder has no field for. */
+  const takeMore = (re: RegExp): RegExpExecArray | null => (ctx.whenOnly ? null : take(re));
   const guests: string[] = [];
-  for (let m = take(/\s(?:with |invite |and |,\s?)*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=[\s,;])/i); m; m = take(/\s(?:with |invite |and |,\s?)*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=[\s,;])/i)) guests.push(m[1]!.toLowerCase());
-  const meet = take(/\s(?:on |over |via |with )?(?:a )?(?:google meet|video ?call link|meet link)(?=\s)/i) !== null;
+  for (let m = takeMore(/\s(?:with |invite |and |,\s?)*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=[\s,;])/i); m; m = takeMore(/\s(?:with |invite |and |,\s?)*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=[\s,;])/i)) guests.push(m[1]!.toLowerCase());
+  const meet = takeMore(/\s(?:on |over |via |with )?(?:a )?(?:google meet|video ?call link|meet link)(?=\s)/i) !== null;
 
   // Alerts: "alert 10 minutes before", "remind me 1 hour before".
-  const alert = take(/\s(?:alert|remind(?: me)?|reminder|notify me)\s+(\d+|an?|half an)\s*(m(?:in(?:ute)?s?)?|h(?:(?:ou)?rs?)?|d(?:ays?)?)(?:\s+(?:before|early|earlier))?(?=\s)/i);
+  const alert = takeMore(/\s(?:alert|remind(?: me)?|reminder|notify me)\s+(\d+|an?|half an)\s*(m(?:in(?:ute)?s?)?|h(?:(?:ou)?rs?)?|d(?:ays?)?)(?:\s+(?:before|early|earlier))?(?=\s)/i);
   const alerts = alert ? [Math.round(amount(alert[1]!.split(" ")[0]!) * (/^m/i.test(alert[2]!) ? 1 : /^h/i.test(alert[2]!) ? 60 : 1440))] : null;
 
   // Repeats.
   let rrule: string | null = null;
   let repeatDay: number | null = null;
-  const until = take(new RegExp(String.raw`\suntil\s+(${MONTH})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=\s)`, "i"));
-  const times = take(/\s(?:for\s+)?(\d{1,3})\s+times(?=\s)/i);
-  const every = take(new RegExp(String.raw`\s(?:every|each)\s+(?:(other|\d+|two|three|four)\s+)?((?:${DAY})(?:(?:\s*,\s*|\s+and\s+|\s*&\s*)(?:${DAY}))*|weekdays?|weekends?|days?|weeks?|months?|years?|morning|afternoon|evening|night)(?=[\s,])`, "i"));
+  const until = takeMore(new RegExp(String.raw`\suntil\s+(${MONTH})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?(?=\s)`, "i"));
+  const times = takeMore(/\s(?:for\s+)?(\d{1,3})\s+times(?=\s)/i);
+  const every = takeMore(new RegExp(String.raw`\s(?:every|each)\s+(?:(other|\d+|two|three|four)\s+)?((?:${DAY})(?:(?:\s*,\s*|\s+and\s+|\s*&\s*)(?:${DAY}))*|weekdays?|weekends?|days?|weeks?|months?|years?|morning|afternoon|evening|night)(?=[\s,])`, "i"));
   if (every) {
     const gap = every[1] ? (every[1].toLowerCase() === "other" ? 2 : amount(every[1])) : 1;
     const unit = every[2]!.toLowerCase();
@@ -88,13 +96,13 @@ export function parseQuickEvent(text: string, ctx: QuickContext): QuickEvent {
     // "every morning" still names a time of day.
     if (/^(morning|afternoon|evening|night)$/.test(unit)) rest += `${unit} `;
   } else {
-    const word = take(/\s(daily|weekly|biweekly|monthly|yearly|annually)(?=\s)/i)?.[1]!.toLowerCase();
+    const word = takeMore(/\s(daily|weekly|biweekly|monthly|yearly|annually)(?=\s)/i)?.[1]!.toLowerCase();
     if (word) rrule = word === "biweekly" ? "FREQ=WEEKLY;INTERVAL=2" : `FREQ=${word === "annually" ? "YEARLY" : word.toUpperCase()}`;
   }
 
   // Length, then times: "for 45 min" must not be read as a clock.
-  const span = take(/\sfor\s+(?:(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half an)\s*(hours?|hrs?|h|minutes?|mins?|m|days?)(?:\s*(?:and\s*)?(?:(\d+)\s*(?:minutes?|mins?|m)|(a half)))?)(?=\s)/i)
-    ?? take(/(?<!\sin)\s(\d+(?:\.\d+)?)\s?(hours?|hrs?|h|minutes?|mins?)(?:\s*(\d+)\s*(?:minutes?|mins?|m))?(?=\s)/i);
+  const span = takeMore(/\sfor\s+(?:(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half an)\s*(hours?|hrs?|h|minutes?|mins?|m|days?)(?:\s*(?:and\s*)?(?:(\d+)\s*(?:minutes?|mins?|m)|(a half)))?)(?=\s)/i)
+    ?? takeMore(/(?<!\sin)\s(\d+(?:\.\d+)?)\s?(hours?|hrs?|h|minutes?|mins?)(?:\s*(\d+)\s*(?:minutes?|mins?|m))?(?=\s)/i);
   let length: number | null = null;
   let days = 1;
   if (span) {
@@ -184,6 +192,7 @@ export function parseQuickEvent(text: string, ctx: QuickContext): QuickEvent {
     else if (minutes !== null && part !== "morning" && minutes < 720 && minutes >= 60) minutes += 720;
   }
 
+  const says = { day: date !== null || repeatDay !== null, time: minutes !== null && !allDay, length: length !== null || days > 1 };
   const dated = date !== null || minutes !== null || rrule !== null || allDay;
   if (date === null) date = repeatDay !== null ? addDays(ctx.today, (repeatDay - weekdayOf(ctx.today) + 7) % 7) : ctx.today;
   if (dated && minutes !== null && !/\d{4}/.test(text) && date === ctx.today && minutes <= ctx.nowMinutes && !/\b(today|tonight|this)\b/i.test(text)) date = addDays(date, repeatDay !== null ? 7 : 1);
@@ -193,10 +202,10 @@ export function parseQuickEvent(text: string, ctx: QuickContext): QuickEvent {
     if (end) rrule += `;UNTIL=${end.replaceAll("-", "")}${minutes === null ? "" : "T235959Z"}`;
   } else if (rrule && times) rrule += `;COUNT=${times[1]}`;
 
-  const place = take(/\s(?:at|@|in)\s+((?:the\s+)?[A-Z0-9][^,]*?)\s*(?=,|\s(?:with|for|on)\s|\s$)/) ?? take(/\sat\s+([^,]+?)\s*(?=,|\s(?:with|for|on)\s|\s$)/i);
+  const place = takeMore(/\s@\s*([^\s,@][^,@]*?)\s*(?=,|\s(?:with|for|on)\s|\s$)/i) ?? takeMore(/\s(?:at|in)\s+((?:the\s+)?[A-Z0-9][^,]*?)\s*(?=,|\s(?:with|for|on)\s|\s$)/) ?? takeMore(/\sat\s+([^,]+?)\s*(?=,|\s(?:with|for|on)\s|\s$)/i);
   const location = place?.[1]?.trim() || null;
   const title = rest.replace(/\s+([,;])/g, "$1").replace(/^[\s,;:-]+|[\s,;:-]+$/g, "").replace(/\s+(?:on|at|from|for|with|,)$/i, "").replace(/\s+/g, " ").trim();
   return {
-    title: title ? title[0]!.toUpperCase() + title.slice(1) : "", date, minutes, length: length ?? (minutes === null ? 1440 : ctx.defaultMinutes), days, rrule, location, guests: [...new Set(guests)], alerts, meet, dated,
+    title: title ? title[0]!.toUpperCase() + title.slice(1) : "", date, minutes, length: length ?? (minutes === null ? 1440 : ctx.defaultMinutes), days, rrule, location, guests: [...new Set(guests)], alerts, meet, dated, says,
   };
 }

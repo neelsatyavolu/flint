@@ -67,6 +67,17 @@ try {
     await p.getByText("Design review").first().waitFor();
     await sleep(600);
     await p.screenshot({ path: join(SHOTS, "50-menu-bar-panel.png") });
+    // Settings open inside the panel and change the menu bar at once; Escape goes back before it closes.
+    await p.getByRole("button", { name: "Settings" }).click();
+    await p.getByRole("button", { name: "Countdown" }).click();
+    await sleep(400);
+    if (/in \d+ min/.test(await tray("title"))) throw new Error("the countdown stayed");
+    await p.getByRole("button", { name: "Countdown" }).click();
+    await sleep(600);
+    await p.screenshot({ path: join(SHOTS, "50-menu-bar-settings.png") });
+    if (!(await visible("panel"))) throw new Error("Settings closed the panel");
+    await p.keyboard.press("Escape");
+    await p.getByText("Design review").first().waitFor();
     await p.keyboard.press("Escape");
     await sleep(300);
     if (await visible("panel")) throw new Error("Escape didn't close it");
