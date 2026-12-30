@@ -102,8 +102,10 @@ final class ShellFixTests: XCTestCase {
     @MainActor
     func testSidebarOpensReadStatuses() {
         let app = launch(extra: ["-FlintRoute", "sidebar"])
+        XCTAssertTrue(app.buttons["sidebar.more"].waitForExistence(timeout: 30))
+        app.buttons["sidebar.more"].tap()
         let row = app.buttons["sidebar.receipts"]
-        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(any(app, "receipts.root").waitForExistence(timeout: 15))
         let list = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'receipts.row.'"))

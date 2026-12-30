@@ -1,16 +1,17 @@
 import SwiftUI
 
 /// Colored initials in a circle. The tint is picked by hashing the address, so a sender keeps their color.
-/// Sizes 16, 24 and 32; a 16 point circle shows one initial. No photos here: sender images are a later feature.
+/// Sizes 16, 24, 32 and 40; a 16 point circle shows one initial. No photos here: sender images are a later feature.
 struct FlintAvatar: View {
     enum Size: CGFloat, CaseIterable, Sendable {
-        case s16 = 16, s24 = 24, s32 = 32
+        case s16 = 16, s24 = 24, s32 = 32, s40 = 40
 
         var fontSize: CGFloat {
             switch self {
             case .s16: 9
             case .s24: 10
             case .s32: 12
+            case .s40: 15
             }
         }
     }

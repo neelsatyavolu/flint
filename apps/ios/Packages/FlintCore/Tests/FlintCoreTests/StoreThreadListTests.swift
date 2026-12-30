@@ -45,6 +45,20 @@ struct StoreThreadListInboxTests {
         #expect(item.participants.map(\.name) == ["Carla", "me", "Dan"])
     }
 
+    @Test func newestMessageCountsRepliesFiledInSentButNotDrafts() async throws {
+        let f = try await Fixture()
+        try await f.ing(f.s.inbox, StoreTestKit.msg(1) { $0.messageId = "q@x"; $0.subject = "Dinner"; $0.date = StoreTestKit.t0; $0.snippet = "Can you come?" })
+        let asked = try #require(try await f.page(ThreadQuery(view: .inbox)).items.first)
+        #expect(asked.newest?.fromMe == false && asked.newest?.snippet == "Can you come?" && asked.newest?.date == StoreTestKit.t0)
+        try await f.ing(f.s.sent, StoreTestKit.msg(1) {
+            $0.messageId = "r@x"; $0.inReplyTo = "q@x"; $0.references = ["q@x"]; $0.subject = "Re: Dinner"; $0.from = [StoreTestKit.me()]
+            $0.date = StoreTestKit.t0 + 1000; $0.snippet = "Yes"; $0.flags = StoreTestKit.seen
+        })
+        let answered = try #require(try await f.page(ThreadQuery(view: .inbox)).items.first)
+        #expect(answered.snippet == "Can you come?" && answered.newest?.fromMe == true)
+        #expect(try await f.page(ThreadQuery(view: .sent)).items.first?.newest == nil)
+    }
+
     @Test func movesARepeatedSenderToTheEndOfParticipants() async throws {
         let f = try await Fixture()
         try await f.ing(

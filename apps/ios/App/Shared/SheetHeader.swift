@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Top of a sheet: a close button, a left-aligned title and trailing actions, on an opaque plane with a hairline below.
+/// Top of a sheet: a close button, a left-aligned title and trailing actions, on an opaque plane.
 /// Built on `FlintBar` so sheets and screens share one header look.
 struct SheetHeader<Trailing: View>: View {
     let title: String

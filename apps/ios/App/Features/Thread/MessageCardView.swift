@@ -10,16 +10,14 @@ struct CollapsedMessageRow: View {
         let sender = message.from.first ?? Address(address: "")
         Button { vm.toggle(message.id) } label: {
             HStack(spacing: FlintMetrics.Space.s3) {
-                FlintAvatar(address: sender.address, name: sender.name, size: .s24)
+                FlintAvatar(address: sender.address, name: sender.name, size: .s32)
                 Text(message.isFromMe ? String(localized: "me", table: "Thread") : FlintFormat.displayName(sender))
                     .flintText(message.seen ? .bodyMedium : .bodyStrong).lineLimit(1)
                 Text(message.snippet).flintText(.body, color: FlintColor.fg3).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Text(FlintTime.current.listTime(message.date)).flintText(.data, color: FlintColor.fg3).lineLimit(1)
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
-            .frame(minHeight: FlintMetrics.Size.touch + 4)
-            .background(FlintColor.plane1, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.card).stroke(FlintColor.line, lineWidth: 1))
+            .frame(minHeight: 56)
+            .overlay(alignment: .top) { FlintHairline() }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -30,7 +28,24 @@ struct CollapsedMessageRow: View {
     }
 }
 
-/// An expanded message as a 12 px card: header, code banner, body, attachments, read receipt.
+/// Older messages at the top of a long conversation, behind one line.
+struct EarlierMessagesRow: View {
+    let count: Int
+    let show: () -> Void
+
+    var body: some View {
+        Button(action: show) {
+            Text("Show \(count) earlier messages", tableName: "Thread").flintText(.bodyMedium, color: FlintColor.fg2)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .overlay(alignment: .top) { FlintHairline() }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("thread.showEarlier")
+    }
+}
+
+/// An expanded message: header, code banner, body, attachments, read receipt.
 struct MessageCardView: View {
     let message: MessageView
     let vm: ThreadModel
@@ -50,10 +65,9 @@ struct MessageCardView: View {
             AttachmentList(attachments: message.attachments.filter { !$0.inline }, onOpen: onOpenAttachment)
             ReceiptPanel(message: message, selfAddresses: selfAddresses)
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.vertical, FlintMetrics.Space.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlintColor.plane1, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.card).stroke(FlintColor.line, lineWidth: 1))
+        .overlay(alignment: .top) { FlintHairline() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("thread.message.\(message.id)")
     }
@@ -66,15 +80,15 @@ struct MessageCardView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: FlintMetrics.Space.s3) {
             Button { vm.toggle(message.id) } label: {
-                HStack(alignment: .top, spacing: FlintMetrics.Space.s3) {
-                    FlintAvatar(address: sender.address, name: sender.name, size: .s32)
+                HStack(alignment: .center, spacing: FlintMetrics.Space.s3) {
+                    FlintAvatar(address: sender.address, name: sender.name, size: .s40)
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: FlintMetrics.Space.s2) {
-                            Text(name).flintText(.bodyStrong).lineLimit(1)
+                            Text(name).flintText(.sender).lineLimit(1)
                             if let receipt = message.receipt { MessageReceiptCheck(receipt: receipt) }
                         }
-                        Text(recipientsLine).flintText(.body, color: FlintColor.fg3).lineLimit(1)
-                        Text(FlintTime.current.fullDate(message.date)).flintText(.data, color: FlintColor.fg3).fixedSize(horizontal: false, vertical: true)
+                        Text("\(recipientsLine) · \(FlintTime.current.fullDate(message.date))").flintText(.data, color: FlintColor.fg3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -109,12 +123,11 @@ struct MessageCardView: View {
                 Button(String(localized: "Block sender", table: "Thread"), role: .destructive) { onBlock(sender.address) }
             }
         } label: {
-            FlintIconView(icon: .more, size: 18, color: FlintColor.fg2)
+            FlintIconView(icon: .more, size: 20, color: FlintColor.fg2)
                 .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
                 .contentShape(Rectangle())
         }
         .padding(.trailing, -FlintMetrics.Space.s3)
-        .padding(.top, -FlintMetrics.Space.s3)
         .accessibilityLabel(String(localized: "More", table: "Thread"))
         .accessibilityIdentifier("thread.messageMenu.\(message.id)")
     }
@@ -129,7 +142,7 @@ struct CodeBanner: View {
         HStack(spacing: FlintMetrics.Space.s3) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(String(localized: "Verification code", table: "Thread")).flintText(.label)
-                Text(badge.code).flintText(.title).textSelection(.enabled)
+                Text(badge.code).flintText(.code).textSelection(.enabled)
             }
             Spacer()
             Button(String(localized: "Copy", table: "Thread")) {
@@ -139,8 +152,8 @@ struct CodeBanner: View {
             .buttonStyle(FlintButtonStyle(kind: .ghost))
             .accessibilityIdentifier("thread.copyCode")
         }
-        .padding(FlintMetrics.Space.s3)
-        .background(FlintColor.accentSoft, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+        .padding(FlintMetrics.Space.s4)
+        .background(FlintColor.plane0, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.card))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("thread.codeBanner")
     }

@@ -23,7 +23,6 @@ struct ReadStatusesView: View {
                 }
             }
             ReceiptFilterBar(selection: vm.filter) { next in Task { await vm.select(next) } }
-            FlintHairline()
             if let notice = vm.notice { ErrorBanner(message: notice, identifier: "receipts.notice") }
             content
         }
@@ -95,11 +94,12 @@ struct ReadStatusesView: View {
             .accessibilityIdentifier("receipts.howItWorks")
             if showsHelp { ReceiptsHowItWorks() }
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
     }
 }
 
-/// All, Opened, Not opened: three flat buttons with a 4 px radius, the chosen one filled.
+/// All, Opened, Not opened: three pills, the chosen one filled.
 struct ReceiptFilterBar: View {
     let selection: ReadStatusFilter
     let onSelect: (ReadStatusFilter) -> Void
@@ -109,11 +109,11 @@ struct ReceiptFilterBar: View {
             ForEach(ReadStatusFilter.allCases, id: \.self) { filter in
                 Button { onSelect(filter) } label: {
                     Text(title(filter))
-                        .flintText(.bodyMedium, color: filter == selection ? FlintColor.accentFg : FlintColor.fg)
+                        .flintText(.bodyMedium, color: filter == selection ? FlintColor.plane1 : FlintColor.fg2)
                         .padding(.horizontal, FlintMetrics.Space.s3)
                         .frame(minHeight: FlintMetrics.Size.touch - 8)
-                        .background(filter == selection ? FlintColor.accent : .clear, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
-                        .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(filter == selection ? .clear : FlintColor.lineStrong, lineWidth: 1))
+                        .background(filter == selection ? FlintColor.fg : .clear, in: Capsule())
+                        .overlay(Capsule().stroke(filter == selection ? .clear : FlintColor.lineStrong, lineWidth: 1))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -122,7 +122,7 @@ struct ReceiptFilterBar: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.vertical, FlintMetrics.Space.s2)
     }
 
@@ -164,7 +164,7 @@ private struct TrackedRow: View {
                 ReceiptTimelineView(events: detail?.events ?? [], identifier: "receipts.timeline.\(item.trackedId)")
             }
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.vertical, FlintMetrics.Space.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)

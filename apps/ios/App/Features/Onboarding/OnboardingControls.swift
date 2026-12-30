@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A labelled text input: Geist Mono label above a flat field with a 4 pt radius and a 1 pt border that turns accent on focus.
+/// A labelled text input: a label above a field whose border turns orange on focus.
 struct OnboardingField: View {
     let label: String
     @Binding var text: String
@@ -11,6 +11,8 @@ struct OnboardingField: View {
     var contentType: UITextContentType?
     var capitalization: TextInputAutocapitalization = .never
     var submitLabel: SubmitLabel = .next
+    /// For a field that opens in answer to a tap: the keyboard comes up and the field scrolls clear of what is below it.
+    var focusOnAppear = false
     var onSubmit: () -> Void = {}
     @FocusState private var focused: Bool
 
@@ -19,6 +21,7 @@ struct OnboardingField: View {
             Text(label).flintText(.label, color: FlintColor.fg3)
             input
                 .focused($focused)
+                .tint(FlintColor.accent)
                 .flintText(.message)
                 .keyboardType(keyboard)
                 .textContentType(contentType)
@@ -27,11 +30,14 @@ struct OnboardingField: View {
                 .submitLabel(submitLabel)
                 .onSubmit(onSubmit)
                 .padding(.horizontal, FlintMetrics.Space.s3)
-                .frame(minHeight: FlintMetrics.Size.touch)
-                .background(FlintColor.plane2, in: shape)
-                .overlay { shape.stroke(focused ? FlintColor.accent : FlintColor.lineStrong, lineWidth: 1) }
+                .frame(minHeight: 48)
+                .background(FlintColor.plane1, in: shape)
+                .overlay { shape.stroke(focused ? FlintColor.accent : FlintColor.field, lineWidth: focused ? 1.5 : 1) }
+                .contentShape(shape)
+                .onTapGesture { focused = true }
                 .accessibilityIdentifier(identifier)
         }
+        .onAppear { if focusOnAppear { focused = true } }
         .onChange(of: focused) { was, now in if was && !now { onSubmit() } }
     }
 
@@ -49,6 +55,8 @@ struct OnboardingField: View {
 /// A full-width choice on the welcome step: icon, title, one line of help, chevron. Disabled rows read as unavailable.
 struct OnboardingChoiceRow: View {
     let icon: FlintIcon
+    /// A provider's own logo from the asset catalog, shown in place of the icon.
+    var logo: String?
     let title: String
     let detail: String
     var identifier: String
@@ -59,7 +67,11 @@ struct OnboardingChoiceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: FlintMetrics.Space.s3) {
-                FlintIconView(icon: icon, size: 20, color: isEnabled ? FlintColor.fg : FlintColor.fg4)
+                if let logo {
+                    Image(logo).resizable().scaledToFit().frame(width: 20, height: 20).opacity(isEnabled ? 1 : 0.5).accessibilityHidden(true)
+                } else {
+                    FlintIconView(icon: icon, size: 20, color: isEnabled ? FlintColor.fg : FlintColor.fg4)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).flintText(.bodyStrong, color: isEnabled ? FlintColor.fg : FlintColor.fg3)
                     Text(detail).flintText(.body, color: FlintColor.fg3)
@@ -71,7 +83,7 @@ struct OnboardingChoiceRow: View {
                     FlintIconView(icon: .chevronRight, size: 16, color: FlintColor.fg4)
                 }
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.vertical, FlintMetrics.Space.s3)
             .frame(minHeight: 64)
             .contentShape(Rectangle())
@@ -81,7 +93,7 @@ struct OnboardingChoiceRow: View {
     }
 }
 
-/// A flat message block with a left rule: `warn` for advice that does not stop setup, `danger` for failures, neutral otherwise.
+/// A message in a filled well: `warn` for advice that does not stop setup, `danger` for failures, neutral otherwise.
 struct OnboardingNotice: View {
     enum Tone { case neutral, warn, danger }
 
@@ -95,8 +107,7 @@ struct OnboardingNotice: View {
             Text(text).flintText(.body, color: FlintColor.fg2).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(FlintMetrics.Space.s3)
-        .background(FlintColor.plane2, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
-        .overlay(alignment: .leading) { color.frame(width: 2) }
+        .background(FlintColor.plane0, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
@@ -125,7 +136,7 @@ struct OnboardingToggleRow: View {
             }
         }
         .toggleStyle(FlintToggleStyle(showsLabel: true))
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.vertical, FlintMetrics.Space.s3)
         .frame(minHeight: 64)
         .accessibilityIdentifier(identifier)

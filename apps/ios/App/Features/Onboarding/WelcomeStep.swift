@@ -11,9 +11,10 @@ struct WelcomeStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FlintMetrics.Space.s6) {
             VStack(alignment: .leading, spacing: FlintMetrics.Space.s2) {
-                FlintIconView(icon: .mail, size: 28, color: FlintColor.accent)
+                FlintMark(color: FlintColor.fg, spark: FlintColor.accent).frame(width: 44, height: 44)
+                    .padding(.bottom, FlintMetrics.Space.s2)
                 Text(hasAccounts ? String(localized: "Add another account", table: "Onboarding") : String(localized: "Add your email", table: "Onboarding"))
-                    .flintText(.compose)
+                    .flintText(.display)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("onboarding.welcome.title")
                 Text("Mail stays on this phone. Flint has no server.", tableName: "Onboarding")
@@ -22,7 +23,7 @@ struct WelcomeStep: View {
             }
             VStack(spacing: 0) {
                 OnboardingChoiceRow(
-                    icon: .user, title: String(localized: "Continue with Google", table: "Onboarding"),
+                    icon: .user, logo: "GoogleLogo", title: String(localized: "Continue with Google", table: "Onboarding"),
                     detail: String(localized: "Sign in with your Google account", table: "Onboarding"),
                     identifier: "onboarding.google", isBusy: model.busy == .google) {
                         Task { await model.continueWithGoogle() }
@@ -39,7 +40,7 @@ struct WelcomeStep: View {
                     identifier: "onboarding.mac") { pairing = true }
             }
             .disabled(model.busy == .google)
-            .overlay { RoundedRectangle(cornerRadius: FlintMetrics.Radius.card).stroke(FlintColor.line, lineWidth: 1) }
+            .overlay { RoundedRectangle(cornerRadius: FlintMetrics.Radius.card).stroke(FlintColor.lineStrong, lineWidth: 1) }
             .clipShape(RoundedRectangle(cornerRadius: FlintMetrics.Radius.card))
             if let text = model.errorText {
                 OnboardingNotice(tone: .danger, text: text, identifier: "onboarding.error")

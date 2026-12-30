@@ -12,7 +12,7 @@ struct PairingColumn<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FlintMetrics.Space.s6) { content }
                 .frame(maxWidth: 520, alignment: .leading)
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .padding(.vertical, FlintMetrics.Space.s6)
                 .frame(maxWidth: .infinity)
         }
@@ -25,7 +25,7 @@ struct PairingIntroStep: View {
     var body: some View {
         PairingColumn {
             VStack(alignment: .leading, spacing: FlintMetrics.Space.s2) {
-                FlintIconView(icon: .smartphone, size: 28, color: FlintColor.accent)
+                FlintIconView(icon: .smartphone, size: 28, color: FlintColor.fg)
                 Text(pl("Bring your accounts from your Mac")).flintText(.compose)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("pairing.intro.title")
                 Text(pl("Your Mac sends accounts, signatures, templates, rules and blocked senders straight to this iPhone over Wi-Fi.")).flintText(.message, color: FlintColor.fg3)
@@ -39,11 +39,11 @@ struct PairingIntroStep: View {
                 .flintText(.body, color: FlintColor.fg3)
             VStack(spacing: FlintMetrics.Space.s2) {
                 Button(pl("Scan code")) { model.showScanner() }
-                    .buttonStyle(FlintButtonStyle(kind: .primary)).frame(maxWidth: .infinity)
+                    .buttonStyle(FlintButtonStyle(kind: .primary, fills: true))
                     .accessibilityIdentifier("pairing.scan")
                 if model.offersDemoMac {
                     Button(pl("Use a demo Mac")) { model.useDemoMac() }
-                        .buttonStyle(FlintButtonStyle(kind: .ghost)).frame(maxWidth: .infinity)
+                        .buttonStyle(FlintButtonStyle(kind: .ghost, fills: true))
                         .accessibilityIdentifier("pairing.demo")
                 }
             }
@@ -52,7 +52,7 @@ struct PairingIntroStep: View {
 
     private func stepLine(_ number: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: FlintMetrics.Space.s3) {
-            Text(number).flintText(.label, color: FlintColor.accent).frame(width: 16, alignment: .leading)
+            Text(number).flintText(.label, color: FlintColor.fg).frame(width: 16, alignment: .leading)
             Text(text).flintText(.message).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
@@ -89,7 +89,7 @@ struct PairingScanStep: View {
                 .accessibilityIdentifier("pairing.scan.unavailable")
             if camera == .denied {
                 Button(pl("Open Settings")) { UIApplication.openSettings() }
-                    .buttonStyle(FlintButtonStyle(kind: .secondary)).accessibilityIdentifier("pairing.openSettings")
+                    .buttonStyle(FlintButtonStyle(kind: .primary)).accessibilityIdentifier("pairing.openSettings")
             }
             if model.offersDemoMac {
                 Button(pl("Use a demo Mac")) { model.useDemoMac() }
@@ -117,7 +117,7 @@ struct PairingLinkConfirmStep: View {
     var body: some View {
         PairingColumn {
             VStack(alignment: .leading, spacing: FlintMetrics.Space.s2) {
-                FlintIconView(icon: .smartphone, size: 28, color: FlintColor.accent)
+                FlintIconView(icon: .smartphone, size: 28, color: FlintColor.fg)
                 Text(pl("Pair with the Mac showing this code?")).flintText(.compose)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("pairing.link.title")
                 Text(pl("This link points to")).flintText(.label, color: FlintColor.fg3)
@@ -127,10 +127,10 @@ struct PairingLinkConfirmStep: View {
                 .flintText(.message, color: FlintColor.fg2)
             VStack(spacing: FlintMetrics.Space.s2) {
                 Button(pl("Connect"), action: connect)
-                    .buttonStyle(FlintButtonStyle(kind: .primary)).frame(maxWidth: .infinity)
+                    .buttonStyle(FlintButtonStyle(kind: .primary, fills: true))
                     .accessibilityIdentifier("pairing.link.connect")
                 Button(pl("Cancel"), action: cancel)
-                    .buttonStyle(FlintButtonStyle(kind: .ghost)).frame(maxWidth: .infinity)
+                    .buttonStyle(FlintButtonStyle(kind: .ghost, fills: true))
                     .accessibilityIdentifier("pairing.link.cancel")
             }
         }
@@ -175,7 +175,7 @@ struct PairingCodeStep: View {
             }
             .accessibilityElement(children: .combine)
             Button(pl("Cancel"), action: cancel)
-                .buttonStyle(FlintButtonStyle(kind: .ghost)).frame(maxWidth: .infinity)
+                .buttonStyle(FlintButtonStyle(kind: .ghost, fills: true))
                 .accessibilityIdentifier("pairing.cancel")
         }
     }
@@ -190,11 +190,11 @@ struct PairingFailedStep: View {
             OnboardingNotice(tone: .danger, text: failure.message, identifier: "pairing.error")
             if failure.opensSettings {
                 Button(pl("Open Settings")) { UIApplication.openSettings() }
-                    .buttonStyle(FlintButtonStyle(kind: .secondary)).frame(maxWidth: .infinity)
+                    .buttonStyle(FlintButtonStyle(kind: .primary, fills: true))
                     .accessibilityIdentifier("pairing.openSettings")
             }
             Button(pl("Try again"), action: retry)
-                .buttonStyle(FlintButtonStyle(kind: .primary)).frame(maxWidth: .infinity)
+                .buttonStyle(FlintButtonStyle(kind: .primary, fills: true))
                 .accessibilityIdentifier("pairing.retry")
             Text(pl("You can also add accounts one by one from Settings > Accounts.")).flintText(.body, color: FlintColor.fg3)
         }

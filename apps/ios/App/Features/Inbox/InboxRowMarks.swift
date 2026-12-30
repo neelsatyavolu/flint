@@ -1,9 +1,9 @@
 import FlintModel
 import SwiftUI
 
-/// A small outlined mono label on a row: the invite chip, the verification code chip.
+/// A small filled label on a row, for a verification code.
 struct InboxChip: View {
-    enum Style { case plain, accent }
+    enum Style { case plain, code }
 
     let text: String
     var icon: FlintIcon?
@@ -11,18 +11,14 @@ struct InboxChip: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            if let icon { FlintIconView(icon: icon, size: 11, color: foreground) }
-            Text(text).flintText(.data, color: foreground).lineLimit(1)
+            if let icon { FlintIconView(icon: icon, size: 12, color: FlintColor.fg2) }
+            Text(text).font(style == .code ? .custom(FlintFontRole.Face.monoMedium.rawValue, size: 13, relativeTo: .footnote) : FlintFontRole.data.font).foregroundStyle(FlintColor.fg).lineLimit(1)
         }
-        .padding(.horizontal, 6)
-        .frame(height: 18)
-        .background(style == .accent ? FlintColor.accentSoft : .clear, in: shape)
-        .overlay(shape.stroke(style == .accent ? FlintColor.accent.opacity(0.5) : FlintColor.lineStrong, lineWidth: 1))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(FlintColor.active, in: Capsule())
         .fixedSize()
     }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control) }
-    private var foreground: Color { style == .accent ? FlintColor.accent : FlintColor.fg2 }
 }
 
 /// The read receipt on a sent conversation: one grey check when sent, a green double check once someone opened it.
@@ -55,8 +51,11 @@ struct ReceiptCheck: View {
 
 /// The unread dot, drawn in the row's left gutter.
 struct UnreadDot: View {
+    /// Centers the dot on a 40 pt picture at the top of a row, however tall the row grows.
+    static let top: CGFloat = FlintMetrics.Space.s3 + (40 - 7) / 2
+
     var body: some View {
-        Circle().fill(FlintColor.accent).frame(width: 6, height: 6).accessibilityHidden(true)
+        Circle().fill(FlintColor.accent).frame(width: 7, height: 7).accessibilityHidden(true)
     }
 }
 

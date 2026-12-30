@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Flat switch: a 46 by 26 track with a square thumb, accent when on. No glass, no shadow. Settings hides the label and lays
+/// Flat switch: a round 46 by 28 track, ink when on. No glass, no shadow. Settings hides the label and lays
 /// out its own row; `showsLabel` puts the label at the leading edge and the switch at the trailing edge, and the whole row
 /// toggles, like a system toggle.
 struct FlintToggleStyle: ToggleStyle {
@@ -20,15 +20,13 @@ struct FlintToggleStyle: ToggleStyle {
 
     private func track(isOn: Bool) -> some View {
         ZStack(alignment: isOn ? .trailing : .leading) {
-            RoundedRectangle(cornerRadius: FlintMetrics.Radius.control)
-                .fill(isOn ? FlintColor.accent : FlintColor.active)
-            RoundedRectangle(cornerRadius: 2)
-                .fill(isOn ? FlintColor.accentFg : FlintColor.fg2)
-                .frame(width: 18, height: 18)
-                .padding(4)
+            Capsule().fill(isOn ? FlintColor.fg : FlintColor.lineStrong)
+            Circle().fill(isOn ? FlintColor.plane1 : FlintColor.knob)
+                .frame(width: 22, height: 22)
+                .padding(3)
         }
-        .frame(width: 46, height: 26)
+        .frame(width: 46, height: 28)
         .frame(width: FlintMetrics.Size.touch + 4, height: FlintMetrics.Size.touch)
-        .flintAnimation(value: isOn)
+        .flintSpring(value: isOn)
     }
 }

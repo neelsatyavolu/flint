@@ -1,57 +1,58 @@
 import SwiftUI
 import UIKit
 
-/// Type roles from DESIGN.md section 3. Sizes and line heights are the desktop values in points; every role
-/// scales with Dynamic Type relative to a system text style.
+/// Type roles from DESIGN.md sections 3 and 10: one face, Geist, at phone sizes. Geist Mono is only for codes people copy.
+/// Every role scales with Dynamic Type relative to a system text style.
 enum FlintFontRole: CaseIterable, Sendable {
-    case body, bodyMedium, bodyStrong, title, subject, compose, data, label, prose, message, settingTitle
+    case body, bodyMedium, bodyStrong, sender, senderRead, display, pane, title, subject, compose, data, label, prose, message, code
 
     enum Face: String, CaseIterable, Sendable {
         case geistRegular = "Geist-Regular"
         case geistMedium = "Geist-Medium"
         case geistSemiBold = "Geist-SemiBold"
-        case monoRegular = "GeistMono-Regular"
         case monoMedium = "GeistMono-Medium"
-        case newsreader = "Newsreader-Regular"
     }
 
     var face: Face {
         switch self {
-        case .body, .message: .geistRegular
-        case .bodyMedium: .geistMedium
-        case .bodyStrong, .title, .settingTitle: .geistSemiBold
-        case .data, .label: .monoRegular
-        case .subject, .compose, .prose: .newsreader
+        case .body, .message, .data, .prose: .geistRegular
+        case .bodyMedium, .senderRead, .label: .geistMedium
+        case .bodyStrong, .sender, .display, .pane, .title, .subject, .compose: .geistSemiBold
+        case .code: .monoMedium
         }
     }
 
     var size: CGFloat {
         switch self {
-        case .body, .bodyMedium, .bodyStrong: 13.5
-        case .title: 15
-        case .subject, .compose: 24
-        case .data, .label: 12
-        case .prose: 17
-        case .message, .settingTitle: 14.5
+        case .body, .bodyMedium, .bodyStrong: 15
+        case .sender, .senderRead, .prose, .message: 16
+        case .title, .code: 17
+        case .compose: 20
+        case .pane, .subject: 24
+        case .display: 30
+        case .data, .label: 13
         }
     }
 
     /// Line height in points.
     var lineHeight: CGFloat {
         switch self {
-        case .body, .bodyMedium, .bodyStrong: 20
-        case .title, .message, .settingTitle: 22
-        case .subject, .compose: 30
-        case .data, .label: 16
-        case .prose: 26
+        case .body, .bodyMedium, .bodyStrong: 21
+        case .sender, .senderRead: 22
+        case .title, .message, .prose, .code: 24
+        case .compose: 26
+        case .pane, .subject: 30
+        case .display: 36
+        case .data, .label: 18
         }
     }
 
     var textStyle: Font.TextStyle {
         switch self {
-        case .subject: .title2
-        case .compose: .title
-        case .title, .settingTitle: .headline
+        case .display: .largeTitle
+        case .pane, .subject: .title2
+        case .compose: .title3
+        case .title: .headline
         case .data, .label: .footnote
         default: .body
         }

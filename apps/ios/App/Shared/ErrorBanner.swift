@@ -30,7 +30,7 @@ struct ErrorBanner: View {
             if let retry, let retryTitle {
                 Button(action: retry) {
                     Text(retryTitle)
-                        .flintText(.bodyStrong, color: FlintColor.accent)
+                        .flintText(.bodyStrong, color: FlintColor.fg)
                         .frame(minHeight: FlintMetrics.Size.touch)
                         .contentShape(Rectangle())
                 }
@@ -38,11 +38,12 @@ struct ErrorBanner: View {
                 .accessibilityIdentifier("\(identifier).retry")
             }
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Space.s3)
         .padding(.vertical, FlintMetrics.Space.s1)
         .frame(maxWidth: .infinity, minHeight: FlintMetrics.Size.touch)
-        .background(FlintColor.plane2)
-        .overlay(alignment: .bottom) { FlintHairline() }
+        .background(FlintColor.plane0, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+        .padding(.horizontal, FlintMetrics.Space.s3)
+        .padding(.vertical, FlintMetrics.Space.s1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

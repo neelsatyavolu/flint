@@ -42,7 +42,7 @@ extension SettingsPage where Trailing == EmptyView {
     }
 }
 
-/// A Geist Mono group label with an optional line of explanation under it.
+/// A group label with an optional line of explanation under it.
 struct SettingsGroup<Content: View>: View {
     let title: String
     var note: String?
@@ -53,22 +53,26 @@ struct SettingsGroup<Content: View>: View {
             Text(title)
                 .flintText(.label)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .padding(.top, FlintMetrics.Space.s6)
                 .padding(.bottom, note == nil ? FlintMetrics.Space.s2 : FlintMetrics.Space.s1)
             if let note {
                 Text(note)
                     .flintText(.body, color: FlintColor.fg3)
-                    .padding(.horizontal, FlintMetrics.Space.s4)
+                    .padding(.horizontal, FlintMetrics.Size.gutter)
                     .padding(.bottom, FlintMetrics.Space.s2)
             }
-            FlintHairline()
-            content
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    row
+                    if row.id != rows.last?.id { FlintHairline().padding(.leading, FlintMetrics.Size.gutter) }
+                }
+            }
         }
     }
 }
 
-/// A row: optional icon, title and description on the left, a control on the right, a hairline below. At least 44 pt tall.
+/// A row: optional icon, title and description on the left, a control on the right. The group draws the line between rows.
 struct SettingsRowLayout<Trailing: View>: View {
     var icon: FlintIcon?
     let title: String
@@ -78,20 +82,19 @@ struct SettingsRowLayout<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: FlintMetrics.Space.s3) {
-            if let icon { FlintIconView(icon: icon, size: 18, color: FlintColor.fg2).frame(width: 24) }
+            if let icon { FlintIconView(icon: icon, size: 20, color: FlintColor.fg2).frame(width: 24) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).flintText(.bodyMedium, color: titleColor).fixedSize(horizontal: false, vertical: true)
                 if let detail {
-                    Text(detail).flintText(.body, color: FlintColor.fg3).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).flintText(.data, color: FlintColor.fg3).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: FlintMetrics.Space.s2)
             trailing
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.vertical, FlintMetrics.Space.s2)
-        .frame(maxWidth: .infinity, minHeight: FlintMetrics.Size.touch + FlintMetrics.Space.s2, alignment: .leading)
-        .overlay(alignment: .bottom) { FlintHairline() }
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
     }
 }
 
@@ -134,7 +137,7 @@ struct SettingsChoiceRow<Value: Hashable>: View {
                 }
             } label: {
                 HStack(spacing: FlintMetrics.Space.s1) {
-                    Text(currentLabel).flintText(.data, color: FlintColor.fg2)
+                    Text(currentLabel).flintText(.body, color: FlintColor.fg2)
                     FlintIconView(icon: .chevronDown, size: 14, color: FlintColor.fg3)
                 }
                 .frame(minHeight: FlintMetrics.Size.touch)
@@ -162,7 +165,7 @@ struct SettingsLinkRow<Destination: Hashable>: View {
         NavigationLink(value: destination) {
             SettingsRowLayout(icon: icon, title: title, detail: detail) {
                 HStack(spacing: FlintMetrics.Space.s1) {
-                    if let value { Text(value).flintText(.data, color: FlintColor.fg3) }
+                    if let value { Text(value).flintText(.body, color: FlintColor.fg3) }
                     FlintIconView(icon: .chevronRight, size: 16, color: FlintColor.fg3)
                 }
             }
@@ -173,7 +176,7 @@ struct SettingsLinkRow<Destination: Hashable>: View {
     }
 }
 
-/// A text field with a mono label above it, on a flat `plane2` fill with a 4 pt corner.
+/// A text field with a label above it.
 struct SettingsField: View {
     let label: String
     @Binding var text: String
@@ -192,12 +195,13 @@ struct SettingsField: View {
                 .autocorrectionDisabled(keyboard != .default)
                 .padding(.horizontal, FlintMetrics.Space.s3)
                 .frame(minHeight: FlintMetrics.Size.touch)
-                .background(FlintColor.plane2, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
-                .overlay { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(invalid ? FlintColor.danger : FlintColor.line, lineWidth: 1) }
+                .background(FlintColor.plane1, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+                .overlay { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(invalid ? FlintColor.danger : FlintColor.field, lineWidth: 1) }
                 .accessibilityLabel(label)
+                .tint(FlintColor.accent)
                 .accessibilityIdentifier(identifier)
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.top, FlintMetrics.Space.s3)
     }
 }
@@ -218,12 +222,13 @@ struct SettingsTextBox: View {
                 .padding(.horizontal, FlintMetrics.Space.s2)
                 .padding(.vertical, FlintMetrics.Space.s1)
                 .frame(minHeight: minHeight)
-                .background(FlintColor.plane2, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
-                .overlay { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(FlintColor.line, lineWidth: 1) }
+                .background(FlintColor.plane1, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+                .overlay { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(FlintColor.field, lineWidth: 1) }
                 .accessibilityLabel(label)
+                .tint(FlintColor.accent)
                 .accessibilityIdentifier(identifier)
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.top, FlintMetrics.Space.s3)
     }
 }
@@ -236,7 +241,7 @@ struct SettingsFieldError: View {
         if let message {
             Text(message)
                 .flintText(.body, color: FlintColor.danger)
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .padding(.top, FlintMetrics.Space.s1)
                 .accessibilityIdentifier("settings.fieldError")
         }

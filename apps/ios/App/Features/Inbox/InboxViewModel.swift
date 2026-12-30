@@ -27,6 +27,7 @@ final class InboxViewModel {
 
     private(set) var items: [ThreadListItem] = []
     private(set) var bundles: [InboxBundle] = []
+    private(set) var needsYou: Set<ThreadID> = []
     private(set) var scheduled: [ScheduledSend] = []
     private(set) var phase: Phase = .loading
     private(set) var hasMore = false
@@ -71,11 +72,16 @@ final class InboxViewModel {
     /// Bundles show only in the smart inbox, with no filter and no bundle open.
     var visibleBundles: [InboxBundle] { filter == .all && category == nil ? bundles : [] }
 
-    var sections: [InboxSection] { InboxGrouping.sections(items) }
+    var sections: [InboxSection] {
+        let newestFirst = settings.inbox.sort == .newest
+        let lifts = model.mailbox.isInbox && filter == .all && category == nil && newestFirst
+        return InboxGrouping.sections(
+            items, bundles: visibleBundles, needsYou: lifts ? needsYou : [], newestFirst: newestFirst)
+    }
 
     /// The key a view uses for `.task(id:)`: it changes when the live query has to restart.
     func watchKey(for mailbox: MailboxSelection) -> String {
-        "\(mailbox.identifier)|\(filter.rawValue)|\(category?.rawValue ?? "-")|\(limit)|\(settings.inbox.focused)"
+        "\(mailbox.identifier)|\(filter.rawValue)|\(category?.rawValue ?? "-")|\(limit)|\(settings.inbox.focused)|\(settings.inbox.sort.rawValue)"
     }
 
     // MARK: Watching
@@ -135,8 +141,9 @@ final class InboxViewModel {
         let known = Set(page.items.map(\.id))
         let tail = extra.filter { !known.contains($0.id) }
         items = page.items + tail
-        model.visibleThreadIds = items.map(\.id)
+        needsYou = InboxNeedsYou.pick(items)
         bundles = page.bundles
+        publishOrder()
         if tail.isEmpty {
             extra = []
             tailCursor = page.nextCursor
@@ -148,6 +155,9 @@ final class InboxViewModel {
         let present = Set(items.map(\.id))
         if !selection.isSubset(of: present) { selection = selection.intersection(present) }
     }
+
+    /// The order on screen, for the J and K keys.
+    private func publishOrder() { model.visibleThreadIds = sections.flatMap { $0.items.map(\.id) } }
 
     // MARK: Paging
 
@@ -169,6 +179,7 @@ final class InboxViewModel {
             let fresh = page.items.filter { !known.contains($0.id) }
             extra += fresh
             items += fresh
+            publishOrder()
             tailCursor = page.nextCursor
             hasMore = page.nextCursor != nil
             olderOnServer = page.olderOnServer

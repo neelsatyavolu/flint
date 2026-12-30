@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Theme choice: follow the system, or force Graphite (dark) or Paper (light). The Settings screen (track 3G)
+/// Theme choice: follow the system, or force dark or light. The Settings screen (track 3G)
 /// writes `flint.appearance`; the `-FlintAppearance dark|light` launch argument overrides it for screenshots and UI tests.
 enum FlintAppearance: String, CaseIterable, Sendable {
     case system, dark, light
@@ -15,12 +15,11 @@ enum FlintAppearance: String, CaseIterable, Sendable {
         }
     }
 
-    /// Graphite and Paper are the user-facing names.
     var title: String {
         switch self {
         case .system: "System"
-        case .dark: "Graphite"
-        case .light: "Paper"
+        case .dark: "Dark"
+        case .light: "Light"
         }
     }
 

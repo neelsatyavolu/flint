@@ -8,7 +8,7 @@ struct PadShell: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     static let wideWidth: CGFloat = 1000
-    static let sidebarWidth: CGFloat = 280
+    static let sidebarWidth: CGFloat = 300
     static let listWidth: CGFloat = 380
 
     var body: some View {
@@ -22,7 +22,7 @@ struct PadShell: View {
                     sidebar.frame(width: Self.sidebarWidth)
                     VerticalHairline()
                 }
-                InboxWithCodes().frame(width: min(listWidth, proxy.size.width * (wide ? 0.4 : 0.5)))
+                FeatureRegistry.root("inbox").frame(width: min(listWidth, proxy.size.width * (wide ? 0.4 : 0.5)))
                 VerticalHairline()
                 detail.frame(maxWidth: .infinity)
             }
@@ -36,7 +36,7 @@ struct PadShell: View {
                 if !wide, model.columnVisibility == .all { model.columnVisibility = .doubleColumn }
             }
         }
-        .flintAnimation(FlintMetrics.Motion.panel, value: model.columnVisibility)
+        .flintSpring(value: model.columnVisibility)
         // No `shell.pad` identifier: on this container it replaced the columns' own ids (`inbox.root`, `thread.root`).
     }
 
@@ -87,7 +87,7 @@ struct PhoneShell: View {
 
     var body: some View {
         NavigationStack(path: path) {
-            InboxWithCodes()
+            FeatureRegistry.root("inbox")
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: ThreadID.self) { _ in
                     FeatureRegistry.root("thread").toolbar(.hidden, for: .navigationBar)
@@ -115,15 +115,5 @@ struct PresentedSheet: View {
         }
         .background(FlintColor.plane1.ignoresSafeArea())
         .overlay { ToastHost(center: model.toasts) }
-    }
-}
-
-/// The inbox with the Codes strip above it (DESIGN-NOTES section 9). The strip takes no room without a fresh code.
-struct InboxWithCodes: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            CodesStrip()
-            FeatureRegistry.root("inbox")
-        }
     }
 }

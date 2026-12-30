@@ -14,7 +14,7 @@ struct InboxSwipeSettingsSheet: View {
                     side(String(localized: "Swipe left", table: "Inbox"), id: "trailing", keyPath: \.trailing)
                     Button { change { $0 = .standard } } label: { Text("Reset to default", tableName: "Inbox") }
                         .buttonStyle(FlintButtonStyle(kind: .ghost))
-                        .padding(.horizontal, FlintMetrics.Space.s4)
+                        .padding(.horizontal, FlintMetrics.Size.gutter)
                         .accessibilityIdentifier("inbox.swipeSettings.reset")
                 }
                 .padding(.bottom, FlintMetrics.Space.s6)
@@ -28,7 +28,7 @@ struct InboxSwipeSettingsSheet: View {
     private func side(_ title: String, id: String, keyPath: WritableKeyPath<SwipeConfiguration, [SwipeAction]>) -> some View {
         let chosen = viewModel.swipe[keyPath: keyPath]
         return VStack(alignment: .leading, spacing: 0) {
-            Text(title).flintText(.label).padding(.horizontal, FlintMetrics.Space.s4).padding(.vertical, FlintMetrics.Space.s2)
+            Text(title).flintText(.label).padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s2)
             ForEach(SwipeAction.allCases) { action in
                 let index = chosen.firstIndex(of: action)
                 Button { toggle(action, keyPath) } label: {
@@ -36,14 +36,13 @@ struct InboxSwipeSettingsSheet: View {
                         Text(action.title).flintText(.body)
                         Spacer()
                         if let index {
-                            Text("\(index + 1)").flintText(.data, color: FlintColor.accent)
-                            FlintIconView(icon: .check, size: 16, color: FlintColor.accent)
+                            Text("\(index + 1)").flintText(.data, color: FlintColor.fg)
+                            FlintIconView(icon: .check, size: 16, color: FlintColor.fg)
                         }
                     }
-                    .padding(.horizontal, FlintMetrics.Space.s4)
-                    .frame(minHeight: FlintMetrics.Size.touch)
+                    .padding(.horizontal, FlintMetrics.Size.gutter)
+                    .frame(minHeight: 48)
                     .contentShape(Rectangle())
-                    .overlay(alignment: .bottom) { FlintHairline() }
                 }
                 .buttonStyle(FlintPressStyle(radius: 0))
                 .accessibilityAddTraits(index == nil ? [] : .isSelected)

@@ -7,22 +7,29 @@ private func pl(_ key: String.LocalizationValue) -> String { PairingText.pl(key)
 /// What arrived from the Mac, before anything is added. Google accounts are "Sign in" rows.
 struct PairingReviewStep: View {
     @Bindable var model: PairingModel
+    /// The password form that just opened; it scrolls clear of the buttons under the list.
+    @State private var openedRow: String?
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    accountsGroup
-                    libraryGroup
-                    if let error = model.rowError {
-                        OnboardingNotice(tone: .danger, text: error, identifier: "pairing.review.error")
-                            .padding(.horizontal, FlintMetrics.Space.s4).padding(.top, FlintMetrics.Space.s4)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        header
+                        accountsGroup
+                        libraryGroup
+                        if let error = model.rowError {
+                            OnboardingNotice(tone: .danger, text: error, identifier: "pairing.review.error")
+                                .padding(.horizontal, FlintMetrics.Size.gutter).padding(.top, FlintMetrics.Space.s4)
+                        }
                     }
+                    .padding(.bottom, FlintMetrics.Space.s6)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.bottom, FlintMetrics.Space.s6)
-                .frame(maxWidth: 640, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .onChange(of: openedRow) { _, id in
+                    if let id { withAnimation(FlintMetrics.Motion.spring) { scroll.scrollTo(id, anchor: .bottom) } }
+                }
             }
             footer
         }
@@ -33,7 +40,7 @@ struct PairingReviewStep: View {
             Text(pl("From") + " " + model.macName).flintText(.compose).accessibilityIdentifier("pairing.review.title")
             Text(pl("Nothing is added until you press Add to this iPhone.")).flintText(.message, color: FlintColor.fg3)
         }
-        .padding(.horizontal, FlintMetrics.Space.s4).padding(.top, FlintMetrics.Space.s5)
+        .padding(.horizontal, FlintMetrics.Size.gutter).padding(.top, FlintMetrics.Space.s5)
     }
 
     @ViewBuilder private var accountsGroup: some View {
@@ -45,7 +52,7 @@ struct PairingReviewStep: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("pairing.account.\(row.id)")
             }
-            ForEach(model.pendingRows) { row in PairingPendingRow(model: model, row: row) }
+            ForEach(model.pendingRows) { row in PairingPendingRow(model: model, row: row) { openedRow = $0 } }
             ForEach(model.conflictingRows) { row in
                 SettingsToggleRow(
                     icon: .mail, title: row.account.email, detail: conflictDetail(row),
@@ -118,13 +125,13 @@ struct PairingReviewStep: View {
         VStack(spacing: FlintMetrics.Space.s2) {
             FlintHairline()
             Button(pl("Add to this iPhone")) { Task { await model.confirm() } }
-                .buttonStyle(FlintButtonStyle(kind: .primary)).frame(maxWidth: .infinity)
+                .buttonStyle(FlintButtonStyle(kind: .primary, fills: true))
                 .disabled(model.busyRow != nil)
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .accessibilityIdentifier("pairing.import")
             Button(pl("Cancel")) { model.cancel() }
-                .buttonStyle(FlintButtonStyle(kind: .ghost)).frame(maxWidth: .infinity)
-                .padding(.horizontal, FlintMetrics.Space.s4)
+                .buttonStyle(FlintButtonStyle(kind: .ghost, fills: true))
+                .padding(.horizontal, FlintMetrics.Size.gutter)
                 .accessibilityIdentifier("pairing.review.cancel")
         }
         .padding(.bottom, FlintMetrics.Space.s3)
@@ -136,6 +143,7 @@ struct PairingReviewStep: View {
 private struct PairingPendingRow: View {
     let model: PairingModel
     let row: PlannedAccount
+    let opened: (String) -> Void
     @State private var typing = false
     @State private var password = ""
 
@@ -156,12 +164,15 @@ private struct PairingPendingRow: View {
                 VStack(alignment: .leading, spacing: FlintMetrics.Space.s3) {
                     OnboardingField(
                         label: pl("Password"), text: $password, prompt: pl("App password"), identifier: "pairing.password.\(row.id)", secure: true,
-                        contentType: .password, submitLabel: .go) { submit() }
+                        contentType: .password, submitLabel: .go, focusOnAppear: true) { submit() }
                     Button(row.existsOnPhone ? pl("Switch servers") : pl("Add account"), action: submit)
-                        .buttonStyle(FlintButtonStyle(kind: .secondary)).disabled(password.isEmpty)
+                        .buttonStyle(FlintButtonStyle(kind: .primary)).disabled(password.isEmpty)
                         .accessibilityIdentifier("pairing.password.add.\(row.id)")
                 }
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
+                .id("password.\(row.id)")
+                .onAppear { opened("password.\(row.id)") }
             }
         }
     }
@@ -209,7 +220,7 @@ struct PairingDoneStep: View {
                 OnboardingNotice(tone: .warn, text: note, identifier: "pairing.done.note")
             }
             Button(pl("Done"), action: done)
-                .buttonStyle(FlintButtonStyle(kind: .primary)).frame(maxWidth: .infinity)
+                .buttonStyle(FlintButtonStyle(kind: .primary, fills: true))
                 .accessibilityIdentifier("pairing.done")
         }
     }

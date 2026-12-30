@@ -35,13 +35,13 @@ final class PersistenceTests: XCTestCase {
     @MainActor
     func testThemeChoiceSurvivesARelaunch() {
         var app = launch(seed: true, route: "settings:appearance")
-        choose(app, menu: "settings.appearance.theme", option: "Paper")
+        choose(app, menu: "settings.appearance.theme", option: "Light")
         app.terminate()
 
         app = launch(seed: true, route: "settings:appearance")
         let menu = element(app, "settings.appearance.theme")
         XCTAssertTrue(menu.waitForExistence(timeout: 25))
-        XCTAssertEqual(menu.value as? String, "Paper", "the theme stays after a relaunch")
+        XCTAssertEqual(menu.value as? String, "Light", "the theme stays after a relaunch")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "theme-paper-after-relaunch"
         shot.lifetime = .keepAlways

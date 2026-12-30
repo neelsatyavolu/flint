@@ -18,8 +18,8 @@ struct AttachmentList: View {
                             Text(FlintFormat.fileSize(attachment.size)).flintText(.data, color: FlintColor.fg3)
                         }
                         .padding(.horizontal, FlintMetrics.Space.s3)
-                        .frame(minHeight: FlintMetrics.Size.touch)
-                        .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(FlintColor.line, lineWidth: 1))
+                        .frame(minHeight: 48)
+                        .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.control).stroke(FlintColor.lineStrong, lineWidth: 1))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(FlintPressStyle())

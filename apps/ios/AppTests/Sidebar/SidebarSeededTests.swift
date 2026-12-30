@@ -36,10 +36,10 @@ struct SidebarSeededTests {
         let app = try await SeededApp.make()
         defer { Task { await app.tearDown() } }
         let data = try #require(app.model.sidebar)
-        let lists = SidebarLogic.lists(counts: data.counts).map(\.selection.identifier)
+        let lists = (SidebarLogic.lists(counts: data.counts) + SidebarLogic.moreLists(counts: data.counts)).map(\.selection.identifier)
         let accounts = data.accounts.map { MailboxSelection.inbox($0.id).identifier }
         let folders = SidebarLogic.folderGroups(data).flatMap { group in group.folders.map { MailboxSelection.folder($0.accountId, $0.id).identifier } }
-        let all = lists + accounts + folders + [MailboxSelection.archive.identifier]
+        let all = lists + accounts + folders
         #expect(Set(all).count == all.count)
     }
 

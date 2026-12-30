@@ -11,7 +11,6 @@ Settings > About > Licenses. Do not edit it by hand.
 | Geist Mono | bundled | SIL Open Font License 1.1 | 2024 The Geist Project Authors (https://github.com/vercel/geist-font) |
 | GRDB.swift | 7.11.1 | MIT | 2015-2025 Gwendal Roué |
 | Lucide icons | bundled | ISC, and MIT for icons derived from Feather | 2026 Lucide Icons and Contributors; 2013-present Cole Bemis (Feather) |
-| Newsreader | bundled | SIL Open Font License 1.1 | 2020 The Newsreader Project Authors (https://github.com/productiontype/Newsreader) |
 | swift-algorithms | 1.2.1 | Apache License 2.0 | Apple Inc. and the Swift project authors |
 | swift-asn1 | 1.7.3 | Apache License 2.0 | Apple Inc. and the Swift project authors |
 | swift-async-algorithms | 1.1.5 | Apache License 2.0 | Apple Inc. and the Swift project authors |
@@ -215,7 +214,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## License text: Geist, Geist Mono, Newsreader
+## License text: Geist, Geist Mono
 
 ```text
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

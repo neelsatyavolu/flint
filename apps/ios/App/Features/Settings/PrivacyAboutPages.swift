@@ -36,15 +36,15 @@ struct PrivacyPage: View {
                     isOn: Binding(get: { lockOn }, set: setLock), identifier: "settings.privacy.faceID")
                 if lockUnavailable {
                     Text("Set a passcode in the iOS Settings app to use this.", tableName: "Settings")
-                        .flintText(.body, color: FlintColor.danger).padding(.horizontal, FlintMetrics.Space.s4).padding(.top, FlintMetrics.Space.s2)
+                        .flintText(.body, color: FlintColor.danger).padding(.horizontal, FlintMetrics.Size.gutter).padding(.top, FlintMetrics.Space.s2)
                         .accessibilityIdentifier("settings.privacy.faceID.unavailable")
                 }
             }
             Text(String(format: sl("Flint has no account and no analytics. Your mail is stored on this %@."), ThisDevice.name))
-                .flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Space.s4).padding(.top, FlintMetrics.Space.s4)
+                .flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Size.gutter).padding(.top, FlintMetrics.Space.s4)
                 .accessibilityIdentifier("settings.privacy.stored")
             Text(PrivacyCopy.contacts)
-                .flintText(.body, color: FlintColor.fg3).padding(FlintMetrics.Space.s4)
+                .flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s3)
                 .accessibilityIdentifier("settings.privacy.contacts")
         }
         .onAppear { lockOn = model.defaults.bool(forKey: SettingsDefaultsKey.faceIDLock) }
@@ -80,17 +80,15 @@ struct AboutPage: View {
     var body: some View {
         SettingsPage(title: sl("About"), identifier: "about") {
             HStack(spacing: FlintMetrics.Space.s4) {
-                FlintMark()
-                    .stroke(FlintColor.fg2, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-                    .frame(width: 40, height: 40)
-                    .accessibilityHidden(true)
+                FlintMark(color: FlintColor.fg, spark: FlintColor.accent).frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Flint", tableName: "Settings").flintText(.title)
                     Text(String(format: sl("Version %@"), Self.version)).flintText(.data, color: FlintColor.fg3)
                         .accessibilityIdentifier("settings.about.version")
                 }
             }
-            .padding(FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
+            .padding(.vertical, FlintMetrics.Space.s3)
             .padding(.top, FlintMetrics.Space.s2)
             FlintHairline()
             SettingsRowLayout(title: sl("Free"), detail: sl("Flint is free. No account, no tracking of you.")) { EmptyView() }

@@ -45,7 +45,8 @@ enum ThreadListSQL {
         do {
             let rows = try pageRows(db, filter, query, limit: limit)
             let page = Array(rows.prefix(limit))
-            let items = try hydrate(db, page.map(\.id), filter)
+            let rowItems = try hydrate(db, page.map(\.id), filter)
+            let items = query.view == .inbox ? try withNewest(db, rowItems) : rowItems
             let bundles = query.focused && query.view == .inbox && query.category == nil ? try bundles(db, query, now: now) : []
             let next = rows.count > limit ? page.last.map { encodeCursor(key: $0.key, id: $0.id) } : nil
             return ThreadPage(items: items, bundles: bundles, nextCursor: next)
@@ -203,6 +204,31 @@ enum ThreadListSQL {
                 snoozedUntil: t["snoozed_until"], category: asCategory(t["category"]) ?? .people, hasDraft: drafts.contains(id), receipt: receipts[id]))
         }
         return items
+    }
+
+    /// Adds the newest message of each conversation in any folder, as the desktop's `aiThreadBriefs` reads it.
+    private static func withNewest(_ db: Database, _ items: [ThreadListItem]) throws -> [ThreadListItem] {
+        if items.isEmpty { return [] }
+        let ids: [SQLArg] = items.map(\.id)
+        let own = try AccountsSQL.ownAddresses(db)
+        var newest: [ThreadID: NewestMessage] = [:]
+        for m in try db.all(
+            """
+            SELECT thread_id, from_json, date, answered, snippet FROM (
+              SELECT thread_id, from_json, date, answered, snippet, ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY date DESC, id DESC) AS rn
+              FROM messages WHERE thread_id IN (\(SQL.marks(ids.count))) AND draft = 0
+            ) WHERE rn = 1
+            """, args: ids
+        ) {
+            guard let from = JSONColumn.addresses(m["from_json"]).first else { continue }
+            newest[m["thread_id"]] = NewestMessage(
+                from: from, fromMe: own.contains(lowerAddress(from)), answered: m.bool("answered"), date: m["date"], snippet: m["snippet"])
+        }
+        return items.map { item in
+            var item = item
+            item.newest = newest[item.id]
+            return item
+        }
     }
 
     /// Distinct senders in message order, most recent last. The user's own addresses show as "me".

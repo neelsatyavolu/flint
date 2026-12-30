@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Small mono caption above a group of rows.
+/// Small caption above a group of rows.
 struct SearchSectionHeader<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
@@ -12,8 +12,8 @@ struct SearchSectionHeader<Trailing: View>: View {
             Spacer()
             trailing
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
-        .padding(.top, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.bottom, FlintMetrics.Space.s1)
         .frame(minHeight: FlintMetrics.Size.touch, alignment: .bottomLeading)
     }
 }
@@ -22,30 +22,28 @@ extension SearchSectionHeader where Trailing == EmptyView {
     init(title: String) { self.init(title: title, trailing: { EmptyView() }) }
 }
 
-/// One line the user can tap: an icon, a title (mono for operators) and a detail.
+/// One line the user can tap: an icon, a title and a detail.
 struct SearchLine: View {
-    let icon: FlintIcon
+    var icon: FlintIcon?
     let title: String
     var detail = ""
-    var monoTitle = false
     let identifier: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: FlintMetrics.Space.s3) {
-                FlintIconView(icon: icon, size: 16, color: FlintColor.fg3)
+                if let icon { FlintIconView(icon: icon, size: 18, color: FlintColor.fg3) }
                 Text(title)
-                    .flintText(monoTitle ? .data : .body)
+                    .flintText(.bodyMedium)
                     .lineLimit(1)
                 if !detail.isEmpty {
                     Text(detail).flintText(.body, color: FlintColor.fg3).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
-            .frame(maxWidth: .infinity, minHeight: FlintMetrics.Size.touch, alignment: .leading)
-            .overlay(alignment: .bottom) { FlintHairline() }
+            .padding(.horizontal, FlintMetrics.Size.gutter)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -65,7 +63,7 @@ struct SearchStart: View {
             if !recents.isEmpty {
                 SearchSectionHeader(title: String(localized: "Recent", table: "Search")) {
                     Button(String(localized: "Clear", table: "Search"), action: onClear)
-                        .flintText(.bodyMedium, color: FlintColor.accent)
+                        .flintText(.bodyMedium, color: FlintColor.fg)
                         .frame(minHeight: FlintMetrics.Size.touch)
                         .accessibilityIdentifier("search.recents.clear")
                 }
@@ -75,7 +73,7 @@ struct SearchStart: View {
             }
             SearchSectionHeader(title: String(localized: "Narrow with", table: "Search"))
             ForEach(SearchOperator.all) { op in
-                SearchLine(icon: .search, title: op.token, detail: op.hint, monoTitle: true, identifier: "search.operator.\(op.token)") {
+                SearchLine(title: op.token, detail: op.hint, identifier: "search.operator.\(op.token)") {
                     onOperator(op)
                 }
             }

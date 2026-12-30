@@ -22,9 +22,20 @@ struct SidebarLogicTests {
     func listsOrderAndCounts() {
         let counts = SidebarCounts(inbox: 7, pinned: 2, drafts: 3, snoozed: 1, scheduled: 4, spam: 5)
         let lists = SidebarLogic.lists(counts: counts)
-        #expect(lists.map(\.selection) == [.unifiedInbox, .pinned, .drafts, .sent, .scheduled, .snoozed, .trash, .spam])
-        #expect(lists.map(\.count) == [7, 2, 3, 0, 4, 1, 0, 5])
-        #expect(Set(lists.map(\.id)).count == lists.count)
+        #expect(lists.map(\.selection) == [.unifiedInbox, .pinned, .snoozed, .drafts, .sent])
+        #expect(lists.map(\.count) == [7, 2, 1, 3, 0])
+        let more = SidebarLogic.moreLists(counts: counts)
+        #expect(more.map(\.selection) == [.scheduled, .archive, .trash, .spam])
+        #expect(more.map(\.count) == [4, 0, 0, 5])
+        #expect(Set((lists + more).map(\.id)).count == lists.count + more.count)
+    }
+
+    @Test("More starts open only for a mailbox that lives under it")
+    func underMore() {
+        #expect(SidebarLogic.isUnderMore(.archive))
+        #expect(SidebarLogic.isUnderMore(.folder("a", 4)))
+        #expect(!SidebarLogic.isUnderMore(.unifiedInbox))
+        #expect(!SidebarLogic.isUnderMore(.snoozed))
     }
 
     @Test("more folders keep labels and uncovered roles, drop roles with their own row")

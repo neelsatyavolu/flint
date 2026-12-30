@@ -36,9 +36,9 @@ struct RecipientField<Trailing: View>: View {
                 .padding(.vertical, 6)
                 trailing
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             if !suggestions.isEmpty { suggestionList }
-            FlintHairline()
+            FlintHairline().padding(.leading, FlintMetrics.Size.gutter)
         }
         .task(id: text) { await refreshSuggestions() }
         .onChange(of: focused) { _, isFocused in if !isFocused { commit(all: true) } }
@@ -47,6 +47,7 @@ struct RecipientField<Trailing: View>: View {
 
     private var field: some View {
         TextField("", text: $text, prompt: Text(addresses.isEmpty ? String(localized: "Add a name or address", table: "Composer") : ""))
+            .tint(FlintColor.accent)
             .flintText(.body)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -67,22 +68,22 @@ struct RecipientField<Trailing: View>: View {
             ForEach(suggestions, id: \.email) { contact in
                 Button { add(Address(name: contact.name, address: contact.email)) } label: {
                     HStack(spacing: FlintMetrics.Space.s3) {
-                        FlintAvatar(address: contact.email, name: contact.name, size: .s24)
+                        FlintAvatar(address: contact.email, name: contact.name, size: .s32)
                         VStack(alignment: .leading, spacing: 0) {
                             if !contact.name.isEmpty { Text(contact.name).flintText(.body).lineLimit(1) }
                             Text(contact.email).flintText(.data, color: FlintColor.fg3).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, FlintMetrics.Space.s4)
-                    .frame(minHeight: FlintMetrics.Size.touch)
+                    .padding(.horizontal, FlintMetrics.Size.gutter)
+                    .frame(minHeight: 52)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(FlintPressStyle(radius: 0))
                 .accessibilityIdentifier("\(identifier).suggestion.\(contact.email)")
             }
         }
-        .background(FlintColor.plane2)
+        .background(FlintColor.plane1)
     }
 
     /// Turns the typed text into chips. A separator at the end commits what came before it; `all` also commits a last
@@ -126,9 +127,9 @@ struct RecipientChip: View {
                 Text(FlintFormat.displayName(address)).flintText(.body).lineLimit(1)
                 FlintIconView(icon: .close, size: 12, color: FlintColor.fg3)
             }
-            .padding(.horizontal, FlintMetrics.Space.s2)
+            .padding(.horizontal, 10)
             .frame(minHeight: 32)
-            .background(FlintColor.active, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
+            .background(FlintColor.active, in: Capsule())
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

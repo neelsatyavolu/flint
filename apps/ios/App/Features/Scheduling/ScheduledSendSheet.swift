@@ -26,7 +26,8 @@ struct ScheduledSendSheet: View {
                     Text("Edit takes it out of Scheduled and opens it in the composer.", tableName: "Scheduling")
                         .flintText(.body, color: FlintColor.fg3)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(FlintMetrics.Space.s4)
+                        .padding(.horizontal, FlintMetrics.Size.gutter)
+                        .padding(.vertical, FlintMetrics.Space.s3)
                 }
             }
         }
@@ -51,7 +52,8 @@ struct ScheduledSendSheet: View {
             Text(when).flintText(.data, color: FlintColor.fg3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
         .overlay(alignment: .bottom) { FlintHairline() }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("scheduled.summary")
@@ -64,7 +66,7 @@ struct ScheduledSendSheet: View {
                 Spacer()
                 FlintIconView(icon: .chevronRight, size: 14, color: FlintColor.fg3)
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .frame(minHeight: FlintMetrics.Size.touch)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) { FlintHairline() }

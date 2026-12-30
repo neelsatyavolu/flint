@@ -14,7 +14,7 @@ struct RulesPage: View {
                         value: rule.enabled ? nil : sl("Off"), destination: SettingsDestination.rule(rule.id), identifier: "settings.rule.\(rule.id)")
                 }
                 if library.isLoaded, library.rules.isEmpty {
-                    Text("No rules yet.", tableName: "Settings").flintText(.body, color: FlintColor.fg3).padding(FlintMetrics.Space.s4)
+                    Text("No rules yet.", tableName: "Settings").flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s3)
                 }
                 SettingsLinkRow(icon: .plus, title: sl("New rule"), destination: SettingsDestination.rule(nil), identifier: "settings.rule.new")
             }
@@ -22,7 +22,8 @@ struct RulesPage: View {
                 SettingsButton(title: sl("Apply rules to existing mail"), identifier: "settings.rules.apply") {
                     Task { await library.applyRules() }
                 }
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
             }
             SettingsGroup(title: sl("Blocked senders")) {
                 SettingsLinkRow(
@@ -40,7 +41,8 @@ struct BlockedSendersView: View {
         SettingsPage(title: sl("Blocked senders"), identifier: "blocked") {
             Text("Mail from these senders goes to Blocked and never reaches the inbox.", tableName: "Settings")
                 .flintText(.body, color: FlintColor.fg3)
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
             FlintHairline()
             ForEach(library.blocked, id: \.pattern) { sender in
                 SettingsRowLayout(icon: .ban, title: sender.pattern, detail: String(format: sl("Blocked %@"), FlintTime.current.fullDate(sender.createdAt))) {
@@ -52,7 +54,7 @@ struct BlockedSendersView: View {
             }
             if library.isLoaded, library.blocked.isEmpty {
                 Text("No blocked senders. Block a sender from the message menu.", tableName: "Settings")
-                    .flintText(.body, color: FlintColor.fg3).padding(FlintMetrics.Space.s4)
+                    .flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s3)
                     .accessibilityIdentifier("settings.blocked.empty")
             }
         }
@@ -161,7 +163,8 @@ struct RuleEditorView: View {
                 }
             }
         }
-        .padding(FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
+        .padding(.vertical, FlintMetrics.Space.s3)
         .padding(.top, FlintMetrics.Space.s2)
     }
 }

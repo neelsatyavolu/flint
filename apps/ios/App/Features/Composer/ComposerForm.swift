@@ -4,7 +4,7 @@ import SwiftUI
 /// Recipients, subject, notes, attachments and the editor, in one scroll, with the format bar above the keyboard.
 struct ComposerForm: View {
     @Bindable var viewModel: ComposerViewModel
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    let onReminder: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showCc = false
     @State private var showBcc = false
@@ -25,7 +25,7 @@ struct ComposerForm: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) { ComposerFormatBar(viewModel: viewModel) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ComposerFormatBar(viewModel: viewModel, onReminder: onReminder) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer.form")
     }
@@ -55,6 +55,7 @@ struct ComposerForm: View {
                     HStack(spacing: FlintMetrics.Space.s1) {
                         Text(viewModel.fields.from).flintText(.body).lineLimit(stacked ? nil : 1)
                             .fixedSize(horizontal: false, vertical: stacked)
+                            .multilineTextAlignment(.leading)
                         FlintIconView(icon: .chevronDown, size: 14, color: FlintColor.fg3)
                         Spacer(minLength: 0)
                     }
@@ -65,8 +66,8 @@ struct ComposerForm: View {
                 .accessibilityValue(viewModel.fields.from)
                 .accessibilityIdentifier("composer.from")
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
-            FlintHairline()
+            .padding(.horizontal, FlintMetrics.Size.gutter)
+            FlintHairline().padding(.leading, FlintMetrics.Size.gutter)
         }
     }
 
@@ -76,7 +77,7 @@ struct ComposerForm: View {
             invalid: viewModel.problem == FlintNoRecipients.text,
             autoFocus: viewModel.mode == .new && viewModel.fields.to.isEmpty, suggest: suggest,
             trailing: {
-                HStack(spacing: 0) {
+                HStack(spacing: FlintMetrics.Space.s2) {
                     if !(showCc || !viewModel.fields.cc.isEmpty) { reveal("Cc", id: "composer.revealCc") { showCc = true } }
                     if !(showBcc || !viewModel.fields.bcc.isEmpty) { reveal("Bcc", id: "composer.revealBcc") { showBcc = true } }
                 }
@@ -95,13 +96,14 @@ struct ComposerForm: View {
                 "", text: Binding(get: { viewModel.fields.subject }, set: { value in viewModel.edit { $0.subject = value } }),
                 prompt: Text("Subject", tableName: "Composer").foregroundStyle(FlintColor.fg4), axis: .vertical
             )
-            .flintText(sizeClass == .regular ? .subject : .title)
+            .tint(FlintColor.accent)
+            .flintText(.compose)
             .submitLabel(.next)
-            .padding(.horizontal, FlintMetrics.Space.s4)
-            .frame(minHeight: FlintMetrics.Size.touch)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
+            .frame(minHeight: 56)
             .accessibilityLabel(String(localized: "Subject", table: "Composer"))
             .accessibilityIdentifier("composer.subject")
-            FlintHairline()
+            FlintHairline().padding(.leading, FlintMetrics.Size.gutter)
         }
     }
 
@@ -117,9 +119,9 @@ struct ComposerForm: View {
     private func note(_ text: String, icon: FlintIcon, color: Color, id: String) -> some View {
         HStack(alignment: .top, spacing: FlintMetrics.Space.s2) {
             FlintIconView(icon: icon, size: 14, color: color)
-            Text(text).flintText(.data, color: FlintColor.fg).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text).flintText(.data, color: FlintColor.fg2).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, FlintMetrics.Space.s4)
+        .padding(.horizontal, FlintMetrics.Size.gutter)
         .padding(.vertical, FlintMetrics.Space.s2)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
@@ -168,7 +170,7 @@ struct ComposerAttachments: View {
                     .padding(.trailing, FlintMetrics.Space.s2)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("composer.attachment.\(attachment.id)")
-                    FlintHairline()
+                    FlintHairline().padding(.leading, FlintMetrics.Size.gutter)
                 }
             }
             .accessibilityElement(children: .contain)

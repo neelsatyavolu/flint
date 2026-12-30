@@ -13,7 +13,7 @@ struct SearchChips: View {
                     chip(op)
                 }
             }
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
         }
         .accessibilityIdentifier("search.chips")
     }
@@ -22,11 +22,11 @@ struct SearchChips: View {
         let selected = op.isComplete && SearchText.contains(op.token, in: text)
         return Button { onToggle(op) } label: {
             Text(op.token)
-                .flintText(.data, color: selected ? FlintColor.accentFg : FlintColor.fg2)
+                .flintText(.data, color: selected ? FlintColor.plane1 : FlintColor.fg2)
                 .padding(.horizontal, FlintMetrics.Space.s3)
                 .frame(height: 32)
-                .background(selected ? FlintColor.accent : FlintColor.plane2, in: shape)
-                .overlay(shape.stroke(selected ? FlintColor.accent : FlintColor.line, lineWidth: 1))
+                .background(selected ? FlintColor.fg : .clear, in: shape)
+                .overlay(shape.stroke(selected ? FlintColor.fg : FlintColor.lineStrong, lineWidth: 1))
                 .frame(minHeight: FlintMetrics.Size.touch)
                 .contentShape(Rectangle())
         }
@@ -36,5 +36,5 @@ struct SearchChips: View {
         .accessibilityIdentifier("search.chip.\(op.token)")
     }
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: FlintMetrics.Radius.control) }
+    private var shape: Capsule { Capsule() }
 }

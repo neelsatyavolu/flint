@@ -7,7 +7,7 @@ struct LicensesView: View {
     var body: some View {
         SettingsPage(title: sl("Licenses"), identifier: "licenses") {
             Text("Flint is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text.", tableName: "Settings")
-                .flintText(.body, color: FlintColor.fg3).padding(FlintMetrics.Space.s4)
+                .flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s3)
             FlintHairline()
             if let catalog {
                 ForEach(catalog.items) { item in
@@ -17,7 +17,8 @@ struct LicensesView: View {
                 }
             } else {
                 Text("The license list could not be read.", tableName: "Settings").flintText(.body, color: FlintColor.danger)
-                    .padding(FlintMetrics.Space.s4).accessibilityIdentifier("settings.licenses.missing")
+                    .padding(.horizontal, FlintMetrics.Size.gutter)
+                    .padding(.vertical, FlintMetrics.Space.s3).accessibilityIdentifier("settings.licenses.missing")
             }
         }
     }
@@ -40,7 +41,8 @@ struct LicenseDetailView: View {
                         Text(item.notice).flintText(.data, color: FlintColor.fg2).textSelection(.enabled)
                     }
                 }
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.vertical, FlintMetrics.Space.s3)
             }
         }
     }

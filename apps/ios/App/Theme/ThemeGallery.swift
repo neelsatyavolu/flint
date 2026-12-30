@@ -7,7 +7,7 @@ struct ThemeGallery: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FlintBar(title: "Theme gallery", subtitle: scheme == .dark ? "Graphite" : "Paper") {
+            FlintBar(title: "Theme gallery", subtitle: scheme == .dark ? "Dark" : "Light") {
                 FlintIconButton(icon: .refresh, label: "Cycle appearance", identifier: "gallery.cycle") { cycleAppearance() }
             }
             ScrollView {
@@ -112,7 +112,7 @@ struct ThemeGallery: View {
                 Text("Message: plain-text mail bodies and the composer, 14.5 over 22.").flintText(.message)
                 Text("Data: 10:42 AM, 1,204 unread").flintText(.data, color: FlintColor.fg2)
                 Text("Today").flintText(.label)
-                Text("Prose: AI summaries and answers are set in a serif, up to 68 characters wide.").flintText(.prose)
+                Text("Prose: AI summaries and answers, up to 68 characters wide.").flintText(.prose)
             }
         }
     }
@@ -154,7 +154,7 @@ struct ThemeGallery: View {
             VStack(spacing: 0) {
                 FlintBar(title: "Inbox", subtitle: "All mail") {
                     FlintIconButton(icon: .search, label: "Search") {}
-                    FlintIconButton(icon: .compose, label: "Compose", color: FlintColor.accent) {}
+                    FlintIconButton(icon: .compose, label: "Compose") {}
                 }
                 FlintRow(senderName: "Carla Ruiz", senderAddress: "carla@example.com", subject: "Lease renewal for the Mission St office", preview: "Hi both, attached is the revised draft with the new term.", time: "10:42", isUnread: true, hasAttachment: true, messageCount: 3)
                 FlintRow(senderName: "Kayak", senderAddress: "kayak@mail.kayak.com", subject: "Your trip to Lisbon", preview: "Check in opens tomorrow at 9:00.", time: "Yesterday", isPinned: true)
@@ -171,12 +171,12 @@ struct ThemeGallery: View {
         section("Controls") {
             HStack(spacing: FlintMetrics.Space.s2) {
                 Button("Send") {}.buttonStyle(FlintButtonStyle(kind: .primary))
-                Button("Archive") {}.buttonStyle(FlintButtonStyle(kind: .secondary))
+                Button("Archive") {}.buttonStyle(FlintButtonStyle(kind: .primary))
                 Button("Cancel") {}.buttonStyle(FlintButtonStyle(kind: .ghost))
             }
         }
     }
 }
 
-#Preview("Graphite") { ThemeGallery().preferredColorScheme(.dark) }
-#Preview("Paper") { ThemeGallery().preferredColorScheme(.light) }
+#Preview("Dark") { ThemeGallery().preferredColorScheme(.dark) }
+#Preview("Light") { ThemeGallery().preferredColorScheme(.light) }

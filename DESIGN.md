@@ -118,3 +118,16 @@ Plain and short, sentence case, no exclamation marks. Buttons are verbs. Errors 
 - A second typeface, uppercase labels, letterspacing.
 - Unlabelled icons for destructive or unfamiliar actions.
 - Content that covers mail, or that pushes it down after it is on screen.
+
+## 10. iPhone and iPad
+
+Same rules, larger and closer to the thumb. The code is in `apps/ios/App/Theme`.
+
+- **Type.** Body 15, sender and message 16, bar title 17, list and conversation title 24, setup title 30, labels and times 13. Every size follows the system text size.
+- **Space.** 20pt gutter, 44pt touch targets, 68pt rows (54 compact), corners 10 for controls and 14 for wells. Buttons at the bottom of a screen are capsules.
+- **List.** A 40pt picture, then sender and time, then subject with the start of the message after it. No lines between rows. "Needs you" comes first, five at most, decided on the phone. Search and Compose sit at the bottom. Filters are in the menu, and one that is on shows as a chip that turns it off.
+- **Mailboxes.** Inbox with each account under it, Pins, Snoozed, Drafts, Sent. More unfolds the rest. Settings stays at the bottom.
+- **Conversation.** One page with a hairline between messages. Three or more folded messages at the top hide behind one line. The bar at the bottom says who the reply goes to.
+- **Writing.** Send, attach and send later are at the top; formatting and the rest sit above the keyboard. Send is the only orange button.
+- **Bars.** Opaque, no line under them, no system glass.
+- **Motion.** `flintSpring` for what moves, `flintAnimation` for color. Both stop under Reduce Motion.

@@ -1,46 +1,48 @@
 import FlintModel
 import SwiftUI
 
-/// The bar under the thread: Reply, Reply all and Forward for the message a reply should answer. One primary button.
+/// The bar under the conversation: "Reply to Priya", with the other ways to answer beside it. When a message went to several
+/// people the wide button answers everyone.
 struct ReplyDock: View {
     let target: MessageView
     let selfAddresses: [String]
     let onCompose: (ComposeMode, MessageView) -> Void
 
+    private var single: Bool { ThreadLogic.hasSingleRecipient(target, selfAddresses: selfAddresses) }
+
+    private var prompt: String {
+        guard single else { return String(localized: "Reply to all", table: "Thread") }
+        // The same address the composer fills in: Reply-To wins over From.
+        let answers = target.isFromMe ? target.to : (target.replyTo.isEmpty ? target.from : target.replyTo)
+        guard answers.count == 1, let person = answers.first else { return String(localized: "Reply", table: "Thread") }
+        return String(localized: "Reply to \(FlintFormat.displayName(person))", table: "Thread")
+    }
+
     var body: some View {
-        // Large text: the titles no longer fit side by side, so the buttons keep only their icons (and their labels for VoiceOver).
-        ViewThatFits(in: .horizontal) {
-            buttons(titles: true)
-            buttons(titles: false)
-        }
-        .padding(.horizontal, FlintMetrics.Space.s4)
-        .padding(.vertical, FlintMetrics.Space.s3)
-        .background(FlintColor.plane1.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { FlintHairline() }
-    }
-
-    private func buttons(titles: Bool) -> some View {
-        let single = ThreadLogic.hasSingleRecipient(target, selfAddresses: selfAddresses)
-        return HStack(spacing: FlintMetrics.Space.s2) {
+        HStack(spacing: FlintMetrics.Space.s1) {
+            Button { onCompose(single ? .reply : .replyAll, target) } label: {
+                HStack(spacing: FlintMetrics.Space.s2) {
+                    FlintIconView(icon: single ? .reply : .replyAll, size: 18, color: FlintColor.fg2)
+                    Text(prompt).flintText(.bodyMedium, color: FlintColor.fg).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, FlintMetrics.Space.s4)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(FlintColor.active, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(prompt)
+            .accessibilityIdentifier(single ? "thread.reply" : "thread.replyAll")
             if single {
-                dockButton(.reply, String(localized: "Reply", table: "Thread"), icon: .reply, primary: true, titled: titles, id: "thread.reply")
+                FlintIconButton(icon: .replyAll, label: String(localized: "Reply all", table: "Thread"), identifier: "thread.replyAll") { onCompose(.replyAll, target) }
             }
-            dockButton(.replyAll, String(localized: "Reply all", table: "Thread"), icon: .replyAll, primary: !single, titled: titles, id: "thread.replyAll")
-            dockButton(.forward, String(localized: "Forward", table: "Thread"), icon: .forward, primary: false, titled: titles, id: "thread.forward")
+            FlintIconButton(icon: .forward, label: String(localized: "Forward", table: "Thread"), identifier: "thread.forward") { onCompose(.forward, target) }
         }
-    }
-
-    private func dockButton(_ mode: ComposeMode, _ title: String, icon: FlintIcon, primary: Bool, titled: Bool, id: String) -> some View {
-        Button { onCompose(mode, target) } label: {
-            HStack(spacing: FlintMetrics.Space.s2) {
-                FlintIconView(icon: icon, size: 16, color: primary ? FlintColor.accentFg : FlintColor.fg2)
-                if titled { Text(title).lineLimit(1).fixedSize() }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(FlintButtonStyle(kind: primary ? .primary : .ghost))
-        .accessibilityLabel(title)
-        .accessibilityIdentifier(id)
+        .padding(.leading, FlintMetrics.Space.s4)
+        .padding(.trailing, FlintMetrics.Space.s2)
+        .padding(.vertical, FlintMetrics.Space.s2)
+        .background(FlintColor.plane1.ignoresSafeArea(edges: .bottom))
     }
 }
 
@@ -62,8 +64,7 @@ struct QueuedReplyCard: View {
                 .accessibilityIdentifier("thread.queued.undo")
         }
         .padding(FlintMetrics.Space.s4)
-        .background(FlintColor.plane1, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: FlintMetrics.Radius.card).stroke(FlintColor.accent.opacity(0.6), lineWidth: 1))
+        .background(FlintColor.plane0, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.card))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("thread.queued.\(reply.id)")
     }

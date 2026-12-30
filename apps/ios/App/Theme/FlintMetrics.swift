@@ -14,42 +14,51 @@ enum FlintMetrics {
         static let s12: CGFloat = 48
     }
 
-    /// Planes, rows and panes are square (0).
+    /// Larger than the desktop's 7 and 12: controls are taller here.
     enum Radius {
-        static let control: CGFloat = 4
-        static let card: CGFloat = 6
+        static let control: CGFloat = 10
+        static let card: CGFloat = 14
     }
 
     enum Size {
         /// Touch targets are 44pt on iOS even where desktop controls are 28 or 32.
         static let touch: CGFloat = 44
         static let bar: CGFloat = 52
-        static let rowComfortable: CGFloat = 76
-        static let rowCompact: CGFloat = 56
+        /// The bar at the bottom of the list (Search, Compose) and of a conversation (Reply).
+        static let bottomBar: CGFloat = 64
+        static let rowComfortable: CGFloat = 68
+        static let rowCompact: CGFloat = 54
         static let hairline: CGFloat = 1
+        /// Left and right edge of every screen. The unread dot sits inside it.
+        static let gutter: CGFloat = 20
     }
 
-    /// 150 ms for hover, press and focus, 200 ms for panels. Zero under Reduce Motion.
+    /// 150 ms for press and focus. Anything that moves uses the one spring. Nothing moves under Reduce Motion.
     enum Motion {
         static let fast = 0.15
-        static let panel = 0.2
-        static let collapse = 0.16
+        static let panel = 0.42
+        static let spring = Animation.spring(duration: panel, bounce: 0.12)
     }
 }
 
 extension View {
     /// Applies `animation` unless Reduce Motion is on.
     func flintAnimation<V: Equatable>(_ duration: Double = FlintMetrics.Motion.fast, value: V) -> some View {
-        modifier(FlintAnimationModifier(duration: duration, value: value))
+        modifier(FlintAnimationModifier(animation: .timingCurve(0.2, 0, 0, 1, duration: duration), value: value))
+    }
+
+    /// The shared spring, for things that move or change size. Still under Reduce Motion.
+    func flintSpring<V: Equatable>(value: V) -> some View {
+        modifier(FlintAnimationModifier(animation: FlintMetrics.Motion.spring, value: value))
     }
 }
 
 private struct FlintAnimationModifier<V: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let duration: Double
+    let animation: Animation
     let value: V
 
     func body(content: Content) -> some View {
-        content.animation(reduceMotion ? nil : .timingCurve(0.2, 0, 0, 1, duration: duration), value: value)
+        content.animation(reduceMotion ? nil : animation, value: value)
     }
 }

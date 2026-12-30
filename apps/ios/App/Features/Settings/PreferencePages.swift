@@ -11,7 +11,7 @@ struct AppearancePage: View {
         SettingsPage(title: sl("Appearance"), identifier: "appearance") {
             SettingsGroup(title: sl("Theme")) {
                 SettingsChoiceRow(
-                    icon: .sliders, title: sl("Theme"), detail: String(format: sl("Graphite is dark, Paper is light. System follows your %@."), ThisDevice.name),
+                    icon: .sliders, title: sl("Theme"), detail: String(format: sl("System follows your %@."), ThisDevice.name),
                     selection: themeBinding, choices: FlintAppearance.allCases.map { (value: $0, label: $0.title) }, identifier: "settings.appearance.theme")
                 SettingsRowLayout(icon: .eye, title: sl("Text size"), detail: sl("Flint follows the text size set in the iOS Settings app, including larger accessibility sizes.")) {
                     Button { openSystemSettings() } label: { Text("Open Settings", tableName: "Settings") }
@@ -25,9 +25,9 @@ struct AppearancePage: View {
                     choices: [(value: Settings.Appearance.Density.comfortable, label: sl("Comfortable")), (value: .compact, label: sl("Compact"))],
                     identifier: "settings.appearance.density")
                 SettingsChoiceRow(
-                    title: sl("Preview lines"),
+                    title: sl("Message preview"),
                     selection: model.settingBinding({ $0.appearance.previewLines }, section: "appearance", key: "previewLines", encode: { .number(Double($0)) }),
-                    choices: [(value: 0, label: sl("None")), (value: 1, label: sl("1 line")), (value: 2, label: sl("2 lines"))],
+                    choices: [(value: 0, label: sl("None")), (value: 1, label: sl("After the subject")), (value: 2, label: sl("On its own line"))],
                     identifier: "settings.appearance.previewLines")
                 SettingsChoiceRow(
                     title: sl("Avatars"), selection: model.choiceSetting({ $0.appearance.avatars }, section: "appearance", key: "avatars"),
@@ -39,7 +39,7 @@ struct AppearancePage: View {
             }
             SettingsGroup(title: sl("Reading")) {
                 SettingsChoiceRow(
-                    title: sl("Mail in Graphite"), detail: sl("Adapt message colors to the dark theme, or show the sender's original white page."),
+                    title: sl("Mail in dark theme"), detail: sl("Adapt message colors to the dark theme, or show the sender's original white page."),
                     selection: model.choiceSetting({ $0.appearance.emailAppearance }, section: "appearance", key: "emailAppearance"),
                     choices: [(value: Settings.Appearance.EmailAppearance.match, label: sl("Match theme")), (value: .light, label: sl("Original"))],
                     identifier: "settings.appearance.emailAppearance")
@@ -172,7 +172,7 @@ struct ReceiptsPage: View {
             }
             .buttonStyle(FlintPressStyle(radius: 0))
             .accessibilityIdentifier("settings.receipts.statuses")
-            ReceiptsHowItWorks().padding(FlintMetrics.Space.s4)
+            ReceiptsHowItWorks().padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s3)
         }
         .sheet(isPresented: $showsStatuses) { ReadStatusesSheet() }
     }

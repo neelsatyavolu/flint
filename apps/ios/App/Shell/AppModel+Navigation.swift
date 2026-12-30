@@ -135,6 +135,8 @@ extension AppModel {
 
     /// The thread query for the selected list, using the Smart inbox setting.
     func threadQuery(for selection: MailboxSelection, limit: Int = 50) -> ThreadQuery? {
-        selection.threadQuery(focused: settings?.inbox.focused ?? true, limit: limit)
+        var query = selection.threadQuery(focused: settings?.inbox.focused ?? true, limit: limit)
+        if selection.isInbox { query?.sort = settings?.inbox.sort ?? .newest }
+        return query
     }
 }

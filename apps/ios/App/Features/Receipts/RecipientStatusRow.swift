@@ -54,7 +54,7 @@ struct ReceiptMarkerView: View {
 
     private var color: Color {
         switch marker.tone {
-        case .ok: FlintColor.accent
+        case .ok: FlintColor.ok
         case .warn: FlintColor.warn
         case .muted: FlintColor.fg3
         }

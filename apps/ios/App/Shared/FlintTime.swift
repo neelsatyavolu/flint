@@ -66,23 +66,23 @@ struct FlintTime: Sendable {
         format("MMM d, yyyy, h:mm a", template: "yMMMdjmm", date(ms))
     }
 
-    /// Group label for list sections, upper case: TODAY, YESTERDAY, THIS WEEK, LAST WEEK, a month, or a year.
+    /// Group label for list sections: Today, Yesterday, This week, Last week, a month, or a year.
     func dateGroupLabel(_ ms: EpochMs, now: Date = Date()) -> String {
         let d = date(ms)
-        if calendar.isDate(d, inSameDayAs: now) { return String(localized: "Today", table: "Shared").uppercased(with: locale) }
+        if calendar.isDate(d, inSameDayAs: now) { return String(localized: "Today", table: "Shared") }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(d, inSameDayAs: yesterday) {
-            return String(localized: "Yesterday", table: "Shared").uppercased(with: locale)
+            return String(localized: "Yesterday", table: "Shared")
         }
         var monday = Calendar(identifier: calendar.identifier)
         monday.timeZone = calendar.timeZone
         monday.firstWeekday = 2
         let weekStart = monday.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
-        if d >= weekStart { return String(localized: "This week", table: "Shared").uppercased(with: locale) }
+        if d >= weekStart { return String(localized: "This week", table: "Shared") }
         if let lastStart = calendar.date(byAdding: .day, value: -7, to: weekStart), d >= lastStart {
-            return String(localized: "Last week", table: "Shared").uppercased(with: locale)
+            return String(localized: "Last week", table: "Shared")
         }
         if calendar.component(.year, from: d) == calendar.component(.year, from: now) {
-            return format("MMMM", template: "MMMM", d).uppercased(with: locale)
+            return format("MMMM", template: "MMMM", d)
         }
         return format("yyyy", template: "y", d)
     }

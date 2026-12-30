@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One tappable row of the sidebar. Flat: the selected row gets the soft accent fill and a 2 pt accent bar, as in the list.
+/// One tappable row of the sidebar: icon, title, count. The current mailbox has a rounded grey fill.
 struct SidebarRowView: View {
     enum Leading {
         case icon(FlintIcon)
@@ -13,6 +13,8 @@ struct SidebarRowView: View {
     var isSelected = false
     /// 0 for a top-level row, 1 for a child under Inbox or an account label.
     var depth = 0
+    /// Space kept free at the right for a control laid over the row.
+    var trailingRoom: CGFloat = 0
     let identifier: String
     let action: () -> Void
 
@@ -21,26 +23,24 @@ struct SidebarRowView: View {
             HStack(spacing: FlintMetrics.Space.s3) {
                 leadingView.frame(width: 24, alignment: .center)
                 Text(title)
-                    .flintText(isSelected ? .bodyStrong : .body)
+                    .flintText(isSelected ? .sender : .senderRead)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: FlintMetrics.Space.s2)
                 if count > 0 {
                     Text(count.formatted())
-                        .flintText(.data, color: isSelected ? FlintColor.fg : FlintColor.fg2)
+                        .flintText(.data, color: isSelected ? FlintColor.fg : FlintColor.fg3)
                         .lineLimit(1)
                 }
             }
-            .padding(.leading, FlintMetrics.Space.s4 + CGFloat(depth) * FlintMetrics.Space.s5)
-            .padding(.trailing, FlintMetrics.Space.s4)
-            .frame(maxWidth: .infinity, minHeight: FlintMetrics.Size.touch, alignment: .leading)
-            .background(isSelected ? FlintColor.accentSoft : .clear)
-            .overlay(alignment: .leading) {
-                if isSelected { FlintColor.accent.frame(width: 2) }
-            }
+            .padding(.leading, FlintMetrics.Space.s3 + CGFloat(depth) * FlintMetrics.Space.s8)
+            .padding(.trailing, FlintMetrics.Space.s3 + trailingRoom)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(isSelected ? FlintColor.active : .clear, in: RoundedRectangle(cornerRadius: FlintMetrics.Radius.control))
             .contentShape(Rectangle())
         }
-        .buttonStyle(FlintPressStyle(radius: 0))
+        .buttonStyle(FlintPressStyle())
+        .padding(.horizontal, FlintMetrics.Space.s2)
         .accessibilityLabel(title)
         .accessibilityValue(count > 0 ? count.formatted() : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -49,13 +49,13 @@ struct SidebarRowView: View {
 
     @ViewBuilder private var leadingView: some View {
         switch leading {
-        case .icon(let icon): FlintIconView(icon: icon, size: 16, color: isSelected ? FlintColor.fg : FlintColor.fg2)
+        case .icon(let icon): FlintIconView(icon: icon, size: 20, color: isSelected ? FlintColor.fg : FlintColor.fg2)
         case .avatar(let address, let name): FlintAvatar(address: address, name: name, size: .s24)
         }
     }
 }
 
-/// The small mono heading above a group of rows.
+/// The small heading above a group of rows.
 struct SidebarSectionLabel: View {
     let text: String
     var identifier: String?
@@ -65,7 +65,7 @@ struct SidebarSectionLabel: View {
             .flintText(.label, color: FlintColor.fg3)
             .lineLimit(1)
             .truncationMode(.middle)
-            .padding(.horizontal, FlintMetrics.Space.s4)
+            .padding(.horizontal, FlintMetrics.Size.gutter)
             .padding(.top, FlintMetrics.Space.s5)
             .padding(.bottom, FlintMetrics.Space.s2)
             .frame(maxWidth: .infinity, alignment: .leading)

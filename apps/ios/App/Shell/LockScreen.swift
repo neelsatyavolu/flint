@@ -10,10 +10,7 @@ struct LockScreenView: View {
         ZStack {
             FlintColor.plane1.ignoresSafeArea()
             VStack(spacing: FlintMetrics.Space.s6) {
-                FlintMark()
-                    .stroke(FlintColor.fg4, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                    .frame(width: 96, height: 96)
-                    .accessibilityHidden(true)
+                FlintMark(color: FlintColor.fg, spark: FlintColor.accent).frame(width: 72, height: 72)
                 if lock.phase == .locked {
                     Text("Flint is locked", tableName: "Shell")
                         .flintText(.title, color: FlintColor.fg)

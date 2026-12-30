@@ -74,7 +74,9 @@ final class EndToEndTests: XCTestCase {
     private func replace(_ app: XCUIApplication, _ id: String, with text: String) {
         let field = element(app, id)
         XCTAssertTrue(field.waitForExistence(timeout: 10), id)
-        for _ in 0..<4 where !field.isHittable { app.swipeUp() }
+        // A field under the keyboard still counts as hittable, so compare the frames.
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0..<4 where !field.isHittable || (keyboard.exists && field.frame.maxY > keyboard.frame.minY) { app.swipeUp(velocity: .slow) }
         field.tap()
         let current = field.value as? String ?? ""
         if !current.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2)) }

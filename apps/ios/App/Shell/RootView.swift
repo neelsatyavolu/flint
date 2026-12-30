@@ -18,7 +18,7 @@ struct RootView: View {
         .background { ViewKeyShortcuts() }
         .background { FindKeyCommand { if model.phase == .ready { model.navigate(to: .search(nil)) } } }
         .overlay { if model.composerPanelRequest != nil { ComposerPanelHost() } }
-        .overlay { if model.presented == nil || usesComposerPanel { ToastHost(center: model.toasts) } }
+        .overlay { if model.presented == nil || usesComposerPanel { ToastHost(center: model.toasts, clearance: FlintMetrics.Size.bottomBar) } }
         .sheet(item: sheet) { presented in
             PresentedSheet(presented: presented)
                 .presentationBackground(FlintColor.plane1)
@@ -79,30 +79,35 @@ struct ReaderEmptyView: View {
     var body: some View {
         ZStack {
             FlintColor.plane2.ignoresSafeArea()
-            FlintMark()
-                .stroke(FlintColor.fg4, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                .frame(width: 96, height: 96)
-                .accessibilityHidden(true)
+            FlintMark().frame(width: 96, height: 96)
         }
         .accessibilityIdentifier("shell.empty")
     }
 }
 
-/// The faceted stone outline from the desktop app icon, in a unit square.
-struct FlintMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        let points: [(CGFloat, CGFloat)] = [(470, 250), (690, 330), (760, 560), (610, 780), (380, 740), (270, 520), (330, 330)]
-        let minX: CGFloat = 270, minY: CGFloat = 250, span: CGFloat = 530
-        func map(_ p: (CGFloat, CGFloat)) -> CGPoint {
-            CGPoint(x: rect.minX + (p.0 - minX) / span * rect.width, y: rect.minY + (p.1 - minY) / span * rect.height)
+/// The Flint mark: an F struck from three pieces of flint, the short one lit when `spark` is set. The app icon has the same shapes.
+struct FlintMark: View {
+    var color: Color = FlintColor.fg4
+    var spark: Color?
+
+    var body: some View {
+        ZStack {
+            piece([(330, 300), (716, 300), (640, 416), (446, 416)], color)
+            piece([(330, 356), (440, 470), (440, 724), (330, 770)], color)
+            piece([(492, 486), (640, 486), (580, 590), (492, 590)], spark ?? color)
         }
-        var path = Path()
-        path.addLines(points.map(map))
-        path.closeSubpath()
-        path.move(to: map((560, 470)))
-        for p in [points[0], points[1], points[2], points[3], points[4], points[5]] {
-            path.addLine(to: map(p)); path.move(to: map((560, 470)))
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private func piece(_ points: [(CGFloat, CGFloat)], _ color: Color) -> some View {
+        Canvas { context, size in
+            let scale = size.width / 512
+            var path = Path()
+            path.addLines(points.map { CGPoint(x: ($0.0 - 267) * scale, y: ($0.1 - 279) * scale) })
+            path.closeSubpath()
+            context.fill(path, with: .color(color))
+            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 22 * scale, lineJoin: .round))
         }
-        return path
     }
 }

@@ -38,6 +38,8 @@ targets:
       - package: FlintCore
         product: FlintModel
       - package: FlintCore
+        product: FlintClassify
+      - package: FlintCore
         product: FlintStore
       - package: FlintCore
         product: FlintPairing
@@ -78,14 +80,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
-        # Bundled fonts (SIL OFL): Geist, Geist Mono, Newsreader. Static instances of the variable fonts.
+        # Bundled fonts (SIL OFL): Geist, Geist Mono. Static instances of the variable fonts.
         UIAppFonts:
           - Geist-Regular.ttf
           - Geist-Medium.ttf
           - Geist-SemiBold.ttf
-          - GeistMono-Regular.ttf
           - GeistMono-Medium.ttf
-          - Newsreader-Regular.ttf
         UIBackgroundModes:
           - fetch
           - processing

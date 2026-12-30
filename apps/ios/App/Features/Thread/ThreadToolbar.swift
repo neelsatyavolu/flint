@@ -1,7 +1,7 @@
 import FlintModel
 import SwiftUI
 
-/// Thread-level actions in the bar: archive (or move to Inbox), trash, pin, and a menu with the rest.
+/// Thread-level actions in the bar: archive (or move to Inbox), snooze, trash, and a menu with the rest.
 struct ThreadToolbar: View {
     let detail: ThreadDetail
     let leavesInbox: Bool
@@ -25,10 +25,8 @@ struct ThreadToolbar: View {
             } else {
                 button(.archive, String(localized: "Archive", table: "Thread"), "thread.archive") { await app.archive([detail.id]) }
             }
-            button(.trash, String(localized: "Trash", table: "Thread"), "thread.trash") { await app.trash([detail.id]) }
-            button(.pin, detail.pinned ? String(localized: "Unpin", table: "Thread") : String(localized: "Pin", table: "Thread"), "thread.pin",
-                   color: detail.pinned ? FlintColor.accent : FlintColor.fg2) { await app.setPinned([detail.id], pinned: !detail.pinned) }
             button(.clock, String(localized: "Snooze", table: "Thread"), "thread.snooze") { picker = .snooze; return true }
+            button(.trash, String(localized: "Trash", table: "Thread"), "thread.trash") { await app.trash([detail.id]) }
             more
         }
         .onChange(of: picker != nil) { _, up in app.threadSheetUp = up }
@@ -45,12 +43,16 @@ struct ThreadToolbar: View {
         }
     }
 
-    private func button(_ icon: FlintIcon, _ label: String, _ id: String, color: Color = FlintColor.fg2, run: @escaping () async -> Bool) -> some View {
-        FlintIconButton(icon: icon, label: label, color: color, identifier: id) { Task { _ = await run() } }
+    private func button(_ icon: FlintIcon, _ label: String, _ id: String, run: @escaping () async -> Bool) -> some View {
+        FlintIconButton(icon: icon, label: label, identifier: id) { Task { _ = await run() } }
     }
 
     private var more: some View {
         Menu {
+            Button(detail.pinned ? String(localized: "Unpin", table: "Thread") : String(localized: "Pin", table: "Thread")) {
+                Task { _ = await app.setPinned([detail.id], pinned: !detail.pinned) }
+            }
+            .accessibilityIdentifier("thread.pin")
             Button(String(localized: "Mark as unread", table: "Thread")) { Task { _ = await app.markRead([detail.id], read: false) } }
             Button(detail.muted ? String(localized: "Unmute", table: "Thread") : String(localized: "Mute", table: "Thread")) {
                 Task { _ = await app.setMuted([detail.id], muted: !detail.muted) }
@@ -65,7 +67,7 @@ struct ThreadToolbar: View {
                 Button(String(localized: "Block sender", table: "Thread"), role: .destructive) { Task { await app.blockSender(sender.address) } }
             }
         } label: {
-            FlintIconView(icon: .more, size: 18, color: FlintColor.fg2)
+            FlintIconView(icon: .more, size: 20, color: FlintColor.fg2)
                 .frame(width: FlintMetrics.Size.touch, height: FlintMetrics.Size.touch)
                 .contentShape(Rectangle())
         }

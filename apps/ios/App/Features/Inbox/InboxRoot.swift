@@ -1,8 +1,8 @@
 import FlintModel
 import SwiftUI
 
-/// The conversation list: second column on iPad, first screen on iPhone. It draws its own bar, a quick filter, the list and,
-/// while rows are selected, the batch bar. State lives in `InboxViewModel`.
+/// The conversation list: second column on iPad, first screen on iPhone. It draws its own bar, the list and Search and
+/// Compose under it, or the batch bar while rows are selected. State lives in `InboxViewModel`.
 struct InboxRoot: View {
     @Environment(AppModel.self) private var model
 
@@ -25,13 +25,16 @@ private struct InboxScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             InboxTopBar(viewModel: viewModel, columns: sizeClass == .regular)
-            if showsFilter { InboxFilterBar(filter: $viewModel.filter) }
+            if !viewModel.isSelecting { CodesStrip() }
+            if showsFilter { InboxFilterChip(filter: $viewModel.filter) }
             if case .failed(let error) = viewModel.phase { ErrorBanner(error: error, identifier: "inbox.error") { attempt += 1 } }
             content
             if viewModel.isSelecting {
                 InboxBatchBar(ops: InboxOp.batch(viewModel.selectedItems, in: model.mailbox), count: viewModel.selection.count) { op in
                     Task { await viewModel.perform(op, on: viewModel.selectedItems) }
                 }
+            } else {
+                InboxBottomBar()
             }
         }
         .background(FlintColor.plane1)
@@ -54,7 +57,7 @@ private struct InboxScreen: View {
     }
 
     private var showsFilter: Bool {
-        InboxFilter.isAvailable(for: model.mailbox) && !viewModel.isSelecting
+        viewModel.filter != .all && !viewModel.isSelecting
     }
 
     @ViewBuilder private var content: some View {

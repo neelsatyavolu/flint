@@ -1,7 +1,8 @@
 import FlintModel
 import SwiftUI
 
-/// The conversation: header, message cards (older ones folded), sends waiting in their undo window, and the reply dock.
+/// The conversation: subject, the messages as one page with a hairline between them (older ones
+/// folded), sends waiting in their undo window, and the reply bar.
 /// Third column on iPad, pushed on iPhone; it reads `model.openThread`.
 struct ThreadRoot: View {
     @Environment(AppModel.self) private var model
@@ -10,6 +11,7 @@ struct ThreadRoot: View {
     @State private var error: (any Error)?
     @State private var previewURL: URL?
     @State private var confirmUnsubscribe: MessageView?
+    @State private var showsEarlier = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,7 +22,7 @@ struct ThreadRoot: View {
                 ReplyDock(target: target, selfAddresses: selfAddresses, onCompose: compose)
             }
         }
-        .background(FlintColor.plane2)
+        .background(FlintColor.plane1)
         .task(id: model.openThread) { await watch() }
         .task(id: model.openThread) { if let id = model.openThread { await vm.watchQueued(model, threadId: id) } }
         .onChange(of: previewURL) { _, url in
@@ -66,19 +68,26 @@ struct ThreadRoot: View {
     private func content(_ detail: ThreadDetail) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: FlintMetrics.Space.s3) {
+                VStack(spacing: 0) {
                     ThreadHeaderView(
                         detail: detail, accounts: model.accounts, unsubscribeFrom: vm.messages.last { $0.unsubscribe != nil },
                         onUnsubscribe: { confirmUnsubscribe = vm.messages.last { $0.unsubscribe != nil } })
-                    ForEach(vm.messages) { message in
+                    let folded = showsEarlier ? 0 : ThreadLogic.foldedCount(vm.messages.map(\.id), expanded: vm.expanded)
+                    if folded > 0 { EarlierMessagesRow(count: folded) { showsEarlier = true } }
+                    ForEach(vm.messages.dropFirst(folded)) { message in
                         if vm.expanded.contains(message.id) { card(message) } else { CollapsedMessageRow(message: message, vm: vm) }
                     }
                     ForEach(vm.queued) { reply in
                         QueuedReplyCard(reply: reply) { Task { await model.undoSend(scheduledId: reply.id) } }
                     }
                 }
-                .padding(FlintMetrics.Space.s4)
+                .padding(.horizontal, FlintMetrics.Size.gutter)
+                .padding(.bottom, FlintMetrics.Space.s6)
+                .frame(maxWidth: 808)
+                .frame(maxWidth: .infinity)
             }
+            .flintSpring(value: showsEarlier)
+            .flintSpring(value: vm.expanded)
             .accessibilityIdentifier("thread.scroll")
             .task(id: detail.id) { await showNewest(proxy, detail) }
         }
@@ -105,6 +114,7 @@ struct ThreadRoot: View {
     private func watch() async {
         vm.reset()
         error = nil
+        showsEarlier = false
         guard let id = model.openThread else { return }
         var scheduledRead = false
         do {
@@ -127,9 +137,9 @@ struct ThreadRoot: View {
         _ = await model.markRead([detail.id], read: true)
     }
 
-    /// Opens on the newest message when older ones are folded above it.
+    /// Opens on the newest message when several are open above it.
     private func showNewest(_ proxy: ScrollViewProxy, _ detail: ThreadDetail) async {
-        guard detail.messages.count > 2, let last = detail.messages.last else { return }
+        guard vm.expanded.count > 1, let last = detail.messages.last else { return }
         try? await Task.sleep(for: .milliseconds(120))
         proxy.scrollTo(last.id, anchor: .top)
     }
