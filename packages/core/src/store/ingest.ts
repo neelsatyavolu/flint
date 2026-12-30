@@ -198,9 +198,14 @@ export class IngestRepo {
     return new Map(this.q.all<{ id: number; path: string; role: string | null }>("SELECT id, path, role FROM folders WHERE account_id = ?", accountId).map((f) => [f.path, { id: f.id, role: f.role }]));
   }
 
-  /** Folder ids a message belongs to: the folder it was seen in plus (Gmail) its label folders, created on demand. */
+  /**
+   * Folder ids a message belongs to: the folder it was seen in plus (Gmail) its label folders, created on demand. Gmail leaves
+   * labels such as Drafts and Sent on mail in Trash and Spam but lists it only there, and so does Flint.
+   */
   #membership(accountId: AccountId, map: Map<string, { id: number; role: string | null }>, seenIn: FolderId, labels: string[] | undefined): number[] {
     const set = new Set<number>([seenIn]);
+    const role = [...map.values()].find((f) => f.id === seenIn)?.role;
+    if (role === "trash" || role === "spam") return [seenIn];
     for (const path of labels ?? []) {
       let f = map.get(path);
       if (!f) {

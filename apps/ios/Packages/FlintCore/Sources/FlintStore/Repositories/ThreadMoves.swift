@@ -30,11 +30,13 @@ enum ThreadMovesSQL {
 
     /// New folder membership for one message, or nil to leave it alone.
     private static func nextMembership(
-        _ m: ThreadActionsSQL.MsgState, current: [Int], target: MoveTarget, gmail: Bool, roles: [Int: MailboxRole], onlyDrafts: Bool,
+        _ m: ThreadActionsSQL.MsgState, current: [Int], target: MoveTarget, gmail: Bool, roles: [Int: MailboxRole], onlyDrafts: Bool, inInbox: Bool,
         lookup: Lookup, targetFolder: Folder?
     ) throws -> [Int]? {
         let curRoles = Set(current.compactMap { roles[$0] })
         let keep = curRoles.contains(.sent) || curRoles.contains(.drafts) || m.draft
+        // Archiving or filing a conversation in the inbox leaves what was deleted from it in Trash.
+        let deleted = inInbox && (curRoles.contains(.trash) || curRoles.contains(.spam))
         /// Membership without the folders that have one of these roles (folders with no role stay).
         func drop(_ rs: MailboxRole...) -> [Int] {
             current.filter { id in roles[id].map { !rs.contains($0) } ?? true }
@@ -48,7 +50,7 @@ enum ThreadMovesSQL {
         case .trash: return m.draft && !onlyDrafts ? nil : [try lookup.need(m.accountId, .trash)]
         case .spam: return m.draft ? nil : [try lookup.need(m.accountId, .spam)]
         case .archive:
-            guard !keep || curRoles.contains(.inbox) else { return nil }
+            guard !deleted, !keep || curRoles.contains(.inbox) else { return nil }
             if gmail { return try withAll(drop(.inbox, .trash, .spam)) }
             return [try lookup.folder(m.accountId, .archive, create: true)!]
         case .inbox:
@@ -56,7 +58,7 @@ enum ThreadMovesSQL {
             let inbox = try lookup.need(m.accountId, .inbox)
             return gmail ? try withAll(drop(.trash, .spam) + [inbox]) : [inbox]
         case .folder:
-            guard !keep, let targetFolder, targetFolder.accountId == m.accountId else { return nil }
+            guard !keep, !deleted, let targetFolder, targetFolder.accountId == m.accountId else { return nil }
             return gmail ? try withAll(drop(.inbox, .trash, .spam) + [targetFolder.id]) : [targetFolder.id]
         }
     }
@@ -73,12 +75,13 @@ enum ThreadMovesSQL {
             let providers = Dictionary(uniqueKeysWithValues: try AccountsSQL.list(db).map { ($0.id, $0.provider) })
             var targetFolder: Folder?
             if case .folder(let id) = target { targetFolder = try FoldersSQL.require(db, id) }
+            let inInbox = Set(msgs.filter { members[$0.id]?.contains { roles[$0] == .inbox } ?? false }.map(\.threadId))
             var changed: [MessageRowID] = []
             for m in msgs {
                 let cur = members[m.id] ?? []
                 guard let next = try nextMembership(
                     m, current: cur, target: target, gmail: providers[m.accountId] == .gmail, roles: roles,
-                    onlyDrafts: !conversations.contains(m.threadId), lookup: lookup, targetFolder: targetFolder)
+                    onlyDrafts: !conversations.contains(m.threadId), inInbox: inInbox.contains(m.threadId), lookup: lookup, targetFolder: targetFolder)
                 else { continue }
                 var unique: [Int] = []
                 for f in next where !unique.contains(f) { unique.append(f) }

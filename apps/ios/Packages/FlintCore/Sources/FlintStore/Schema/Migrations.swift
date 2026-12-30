@@ -360,5 +360,17 @@ enum Migrations {
     UPDATE last_message_id SET id = OLD.id;
   END;
 """#),
+        // Gmail mail in Trash or Spam is listed only there: the labels it kept showed deleted drafts in Drafts. Mail on its way
+        // out of Trash is no longer a member of it and stays as it is.
+        ("v10_trashed_gmail_labels", #"""
+
+  DELETE FROM message_folders WHERE rowid IN (
+    SELECT mf.rowid FROM messages m
+    JOIN folders f ON f.id = m.folder_id AND f.role IN ('trash', 'spam')
+    JOIN accounts a ON a.id = m.account_id AND a.provider = 'gmail'
+    JOIN message_folders mf ON mf.message_id = m.id AND mf.folder_id <> m.folder_id
+    WHERE EXISTS (SELECT 1 FROM message_folders own WHERE own.message_id = m.id AND own.folder_id = m.folder_id)
+  );
+"""#),
     ]
 }

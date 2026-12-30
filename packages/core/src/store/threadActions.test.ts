@@ -91,6 +91,25 @@ describe("moveThreads (generic IMAP)", () => {
     expect([view("inbox"), view("folder", proj.id)]).toEqual([0, 1]);
   });
 
+  it("archiving or filing a conversation leaves what was deleted from it in Trash", () => {
+    const store = makeStore();
+    const g = seedGmail(store);
+    const [inbox] = store.ingestMessages(g.account.id, g.all.id, [msg({ uid: 1, gmMsgid: "1", gmThrid: "T", gmLabels: ["INBOX"] })]);
+    const [reply] = store.ingestMessages(g.account.id, g.trash.id, [msg({ uid: 2, gmMsgid: "2", gmThrid: "T", gmLabels: ["[Gmail]/Sent Mail"] })]);
+    const label = store.upsertFolder(g.account.id, { path: "Receipts", role: null });
+    const of = (id: number) => store.getMessageLocations([id])[0]!.memberFolderIds;
+    for (const target of [{ kind: "archive" }, { kind: "folder", folderId: label.id }] as const) {
+      const r = store.moveThreads([inbox!.threadId], target);
+      expect(r.locations.map((l) => l.messageRowId)).toEqual([inbox!.messageRowId]);
+      expect(of(reply!.messageRowId)).toEqual([g.trash.id]);
+      store.restoreSnapshot(r.snapshot);
+    }
+    // Moving it to the inbox takes everything out of Trash.
+    store.moveThreads([inbox!.threadId], { kind: "trash" });
+    store.moveThreads([inbox!.threadId], { kind: "inbox" });
+    expect(of(reply!.messageRowId)).toContain(g.inbox.id);
+  });
+
   it("archive creates the Archive folder when missing and keeps sent mail in Sent", () => {
     const store = makeStore();
     const a = store.createAccount({ email: "x@x.com", provider: "imap", authKind: "password", imapHost: "i", imapPort: 1, imapSecure: true, smtpHost: "s", smtpPort: 1, smtpSecure: true, username: "x" });

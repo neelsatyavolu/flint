@@ -176,11 +176,14 @@ export class ThreadActionsRepo {
       const changed: MessageRowId[] = [];
       // A reply draft stays in Drafts when its conversation is trashed; a conversation of nothing but drafts goes.
       const withMail = new Set(msgs.filter((m) => m.draft === 0).map((m) => m.thread_id));
+      // Archiving or filing a conversation in the inbox leaves what was deleted from it in Trash.
+      const inInbox = new Set(msgs.filter((m) => members.get(m.id)?.some((f) => roles.get(f) === "inbox")).map((m) => m.thread_id));
       for (const m of msgs) {
         const cur = members.get(m.id) ?? [];
         const curRoles = new Set(cur.map((f) => roles.get(f)).filter((r): r is MailboxRole => !!r));
         const gmail = providers.get(m.account_id) === "gmail";
         const keep = curRoles.has("sent") || curRoles.has("drafts") || m.draft === 1;
+        const deleted = inInbox.has(m.thread_id) && (curRoles.has("trash") || curRoles.has("spam"));
         let next: number[] | null = null;
         const drop = (...rs: MailboxRole[]) => cur.filter((f) => !rs.includes(roles.get(f) as MailboxRole));
         const withAll = (ids: number[]) => { const all = lookup(m.account_id, "all"); return all !== null && gmail ? [...ids, all] : ids; };
@@ -188,13 +191,13 @@ export class ThreadActionsRepo {
           case "trash": next = m.draft === 1 && withMail.has(m.thread_id) ? null : [need(m.account_id, "trash")]; break;
           case "spam": next = m.draft === 1 ? null : [need(m.account_id, "spam")]; break;
           case "archive":
-            if (!keep || curRoles.has("inbox")) next = gmail ? withAll(drop("inbox", "trash", "spam")) : [lookup(m.account_id, "archive", true)!];
+            if (!deleted && (!keep || curRoles.has("inbox"))) next = gmail ? withAll(drop("inbox", "trash", "spam")) : [lookup(m.account_id, "archive", true)!];
             break;
           case "inbox":
             if (!keep) next = gmail ? withAll([...drop("trash", "spam"), need(m.account_id, "inbox")]) : [need(m.account_id, "inbox")];
             break;
           case "folder":
-            if (!keep && targetFolder && targetFolder.accountId === m.account_id) next = gmail ? withAll([...drop("inbox", "trash", "spam"), targetFolder.id]) : [targetFolder.id];
+            if (!keep && !deleted && targetFolder && targetFolder.accountId === m.account_id) next = gmail ? withAll([...drop("inbox", "trash", "spam"), targetFolder.id]) : [targetFolder.id];
             break;
         }
         if (!next) continue;

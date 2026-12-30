@@ -120,6 +120,16 @@ struct StoreMoveTests {
         #expect(try await [count(.inbox), count(.folder, proj.id)] == [0, 1])
     }
 
+    @Test func archivingAConversationLeavesWhatWasDeletedFromItInTrash() async throws {
+        let store = try StoreTestKit.makeStore()
+        let g = try await StoreTestKit.seedGmail(store)
+        let live = try await store.ingestMessages(g.account.id, g.all.id, [StoreTestKit.msg(1) { $0.gmMsgid = "1"; $0.gmThrid = "T"; $0.gmLabels = ["INBOX"] }], context: IngestContext())[0]
+        let reply = try await store.ingestMessages(g.account.id, g.trash.id, [StoreTestKit.msg(2) { $0.gmMsgid = "2"; $0.gmThrid = "T"; $0.gmLabels = ["[Gmail]/Sent Mail"] }], context: IngestContext())[0]
+        let r = try await store.moveThreads([live.threadId], to: .archive)
+        #expect(r.locations.map(\.messageRowId) == [live.messageRowId])
+        #expect(try await store.messageLocations([reply.messageRowId])[0].memberFolderIds == [g.trash.id])
+    }
+
     @Test func archiveCreatesTheArchiveFolderWhenMissingAndKeepsSentMailInSent() async throws {
         let store = try StoreTestKit.makeStore()
         let a = try await store.createAccount(StoreTestKit.newAccount("x@x.com"))

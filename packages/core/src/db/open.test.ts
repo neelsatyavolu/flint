@@ -43,6 +43,26 @@ describe("openDb", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM invite_responses").get()).toEqual({ n: 0 });
   });
 
+  it("migration 20 takes trashed Gmail mail out of the labels it kept", () => {
+    const db = new DatabaseSync(":memory:");
+    for (let v = 0; v < 19; v++) db.exec(MIGRATIONS[v]!);
+    db.exec("PRAGMA user_version = 19");
+    db.exec(`INSERT INTO accounts (id, email, provider, auth_kind, imap_host, imap_port, imap_secure, smtp_host, smtp_port, smtp_secure, username, created_at)
+             VALUES ('g', 'a@x.co', 'gmail', 'password', 'h', 993, 1, 'h', 465, 1, 'a', 0);
+             INSERT INTO folders (id, account_id, path, name, role) VALUES (1,'g','Trash','Trash','trash'), (2,'g','Drafts','Drafts','drafts'), (3,'g','INBOX','Inbox','inbox'), (4,'g','All','All','all');
+             INSERT INTO threads (id, account_id, thread_key, subject, last_date) VALUES (1,'g','k','s',0)`);
+    const add = (id: number, folder: number, members: number[]) => {
+      db.prepare("INSERT INTO messages (id, account_id, thread_id, folder_id, uid, date) VALUES (?,'g',1,?,?,0)").run(id, folder, id);
+      for (const f of members) db.prepare("INSERT INTO message_folders (message_id, folder_id) VALUES (?,?)").run(id, f);
+    };
+    add(1, 1, [1, 2]); // a deleted draft
+    add(2, 1, [3, 4]); // being moved back to the inbox
+    add(3, 4, [4, 2]); // a draft
+    migrate(db);
+    const members = db.prepare("SELECT message_id AS m, folder_id AS f FROM message_folders ORDER BY 1, 2").all().map((r) => [r.m, r.f]);
+    expect(members).toEqual([[1, 1], [2, 3], [2, 4], [3, 2], [3, 4]]);
+  });
+
   it("migration 15 creates hot-path and covering indexes and configures pragmas", () => {
     const db = openDb(":memory:");
     const indexes = new Set(

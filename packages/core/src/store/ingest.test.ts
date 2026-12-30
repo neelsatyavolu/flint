@@ -133,6 +133,23 @@ describe("ingest: Gmail", () => {
     expect(members).toEqual([g.trash.id]);
   });
 
+  it("lists mail in Trash or Spam there only, whatever labels Gmail left on it", () => {
+    const store = makeStore();
+    const g = seedGmail(store);
+    const seen = (folderId: number, uid: number) => store.ingestMessages(g.account.id, folderId, [msg({ uid, gmMsgid: "7", gmThrid: "T7", gmLabels: ["[Gmail]/Drafts", "Receipts"], messageId: "d@x" })])[0]!;
+    const { messageRowId } = seen(g.all.id, 3);
+    const members = () => store.getMessageLocations([messageRowId])[0]!.memberFolderIds;
+    expect(store.listThreads({ view: "drafts" }).items).toHaveLength(1);
+    seen(g.trash.id, 9);
+    expect(members()).toEqual([g.trash.id]);
+    store.applyGmailLabels(g.trash.id, [{ uid: 9, labels: ["[Gmail]/Drafts"] }]);
+    expect(members()).toEqual([g.trash.id]);
+    expect(store.listThreads({ view: "drafts" }).items).toEqual([]);
+    // Taken out of Trash, it is a draft again.
+    seen(g.all.id, 4);
+    expect(members()).toContain(g.drafts.id);
+  });
+
   it("keeps message_folders in sync with labels and creates label folders", () => {
     const store = makeStore();
     const g = seedGmail(store);

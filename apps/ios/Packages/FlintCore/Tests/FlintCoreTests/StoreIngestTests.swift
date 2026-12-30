@@ -159,6 +159,19 @@ struct StoreIngestGmailTests {
         #expect(try await store.listFolders(accountId: g.account.id).first { $0.path == "Receipts" }?.total == 1)
     }
 
+    @Test func listsMailInTrashThereOnlyWhateverLabelsGmailLeftOnIt() async throws {
+        let store = try StoreTestKit.makeStore()
+        let g = try await StoreTestKit.seedGmail(store)
+        let draft = { (uid: Int) in StoreTestKit.msg(uid) { $0.gmMsgid = "7"; $0.gmThrid = "T7"; $0.gmLabels = ["[Gmail]/Drafts", "Receipts"]; $0.messageId = "d@x" } }
+        _ = try await store.upsertFolder(g.account.id, FolderInput(path: "[Gmail]/Drafts", role: .drafts))
+        let row = try await store.ingestMessages(g.account.id, g.all.id, [draft(3)], context: IngestContext())[0].messageRowId
+        #expect(try await store.listThreads(ThreadQuery(view: .drafts), now: StoreTestKit.t0).items.count == 1)
+        _ = try await store.ingestMessages(g.account.id, g.trash.id, [draft(9)], context: IngestContext())
+        _ = try await store.applyGmailLabels(g.trash.id, [(uid: 9, labels: ["[Gmail]/Drafts"])])
+        #expect(try await store.messageLocations([row])[0].memberFolderIds == [g.trash.id])
+        #expect(try await store.listThreads(ThreadQuery(view: .drafts), now: StoreTestKit.t0).items.isEmpty)
+    }
+
     @Test func omittingGmLabelsOnUpdateLeavesLabelMembershipAlone() async throws {
         let store = try StoreTestKit.makeStore()
         let g = try await StoreTestKit.seedGmail(store)
