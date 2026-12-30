@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import type { Account, ServerConfig } from "@flint/core";
+import type { Account, AddAccountInput, ServerConfig } from "@flint/core";
 import { flint } from "../../lib/api";
 import { openExternal } from "../../lib/host";
 import { Button, Input } from "../../ui";
@@ -16,9 +16,14 @@ type Props = {
   onDone: (a: Account) => void;
   /** Re-entering a password for an existing account: address, name and servers are fixed. */
   reauth?: Account;
+  /** Set up sending only: the incoming server is neither asked for nor checked. */
+  sendOnly?: boolean;
 };
 
-export function ImapStep({ preset, onDone, reauth }: Props) {
+const SEND_ONLY_HINT = "Flint sends from this address and keeps a copy in Sent on this computer. It never signs in to the inbox, so replies arrive wherever you read that mail.";
+
+export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false }: Props) {
+  const sendOnly = reauth?.sendOnly ?? adding;
   const [email, setEmail] = useState(reauth?.email ?? "");
   const [name, setName] = useState(reauth?.name ?? "");
   const [password, setPassword] = useState("");
@@ -71,14 +76,14 @@ export function ImapStep({ preset, onDone, reauth }: Props) {
 
   const connect = async () => {
     const form = { email, name, password, server };
-    const found = validateForm(form);
+    const found = validateForm(form, sendOnly);
     setErrors(found);
     setProblems([]);
     if (Object.keys(found).length > 0) {
       if (found.server) setEditServers(true);
       return;
     }
-    const input = toInput(form, reauth?.provider ?? preset.provider);
+    const input: AddAccountInput = { ...toInput(form, reauth?.provider ?? preset.provider), ...(reauth ? {} : { sendOnly }) };
     setBusy("testing");
     try {
       const result = await flint.testConnection(input);
@@ -98,6 +103,20 @@ export function ImapStep({ preset, onDone, reauth }: Props) {
     }
   };
 
+  /** Gmail takes a password only with 2-Step Verification, so its own sign-in is offered too. */
+  const googleSend = sendOnly && !reauth && server?.smtpHost === "smtp.gmail.com";
+  const sendWithGoogle = async () => {
+    setProblems([]);
+    setBusy("adding");
+    try {
+      onDone(await flint.addGoogleAccount({ sendOnly: true }));
+    } catch (err) {
+      setProblems([err instanceof Error && err.message ? err.message : "Google sign-in didn't finish. Try again."]);
+      setBusy(null);
+    }
+  };
+
+  if (synced && sendOnly) return <p role="status">You can send from {synced}</p>;
   if (synced) {
     return <div className={styles.wait} role="status"><span className={styles.pulse} aria-hidden /><span>Syncing your mail for {synced}</span></div>;
   }
@@ -105,10 +124,7 @@ export function ImapStep({ preset, onDone, reauth }: Props) {
   const emailLocked = reauth !== undefined;
   return (
     <form className={styles.step} onSubmit={(e) => { e.preventDefault(); void connect(); }} noValidate>
-      <p className={styles.hint}>{bridge ? PROTON_BRIDGE_HINT : preset.passwordHint}</p>
-      {preset.helpUrl ? (
-        <div><Button variant="ghost" size="sm" icon={<ExternalLink size={14} strokeWidth={1.5} />} onClick={() => openExternal(preset.helpUrl!)}>{preset.helpLabel ?? "Open"}</Button></div>
-      ) : null}
+      <p className={styles.hint}>{bridge ? PROTON_BRIDGE_HINT : sendOnly && !reauth ? SEND_ONLY_HINT : preset.passwordHint}</p>
       <label className={styles.field}>
         <span className={`t-label ${styles.label}`}>Email</span>
         <Input type="email" autoComplete="email" value={email} readOnly={emailLocked} invalid={!!errors.email} placeholder="you@example.com" onChange={(e) => { setEmail(e.target.value); setErrors((x) => ({ ...x, email: undefined })); }} onBlur={() => void lookup(email)} />
@@ -127,30 +143,30 @@ export function ImapStep({ preset, onDone, reauth }: Props) {
 
       <div aria-live="polite">
         {detect.kind === "checking" ? <span className={styles.muted}>Looking up your mail servers…</span> : null}
-        {server && (reauth || detect.kind === "found") ? (
-          <div className={styles.detected}>
-            <span className={styles.ok}>{reauth ? "Using the saved servers" : "Servers found"}</span>
-            <span className={styles.mono}>{describeServer(server)}</span>
-          </div>
-        ) : null}
+        <div className={styles.detected}>
+          {server && (reauth || detect.kind === "found") ? (
+            <div>
+              <div className={styles.muted}>{reauth ? "Using the saved servers" : "Servers found"}</div>
+              <div className={styles.mono}>{describeServer(server, sendOnly)}</div>
+            </div>
+          ) : null}
+          {reauth ? null : <Button variant="ghost" size="sm" className={styles.editServers} aria-expanded={editServers} onClick={() => { setEditServers((v) => !v); setServer((s) => s ?? { ...EMPTY_SERVER, username: email.trim() }); }}>
+            {editServers ? "Hide servers" : "Edit servers"}
+          </Button>}
+        </div>
         {detect.kind === "missing" ? <span className={styles.err}>Couldn't find the servers for this address. Enter them below.</span> : null}
       </div>
       {errors.server ? <span role="alert" className={styles.err}>{errors.server}</span> : null}
 
-      {!reauth ? (
-        <>
-          <Button variant="ghost" size="sm" className={styles.disclosure} aria-expanded={editServers} onClick={() => { setEditServers((v) => !v); setServer((s) => s ?? { ...EMPTY_SERVER, username: email.trim() }); }}>
-            {editServers ? "Hide servers" : "Edit servers"}
-          </Button>
-          {editServers && server ? <ServerFields server={server} onChange={changeServer} /> : null}
-        </>
-      ) : null}
+      {!reauth && editServers && server ? <ServerFields server={server} onChange={changeServer} sendOnly={sendOnly} /> : null}
 
       {problems.length > 0 ? (
         <div role="alert" className={styles.problems}>{problems.map((p) => <span key={p} className={styles.err}>{p}</span>)}</div>
       ) : null}
       <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={busy !== null}>
+        {preset.helpUrl ? <Button variant="ghost" icon={<ExternalLink size={14} strokeWidth={1.5} />} onClick={() => openExternal(preset.helpUrl!)}>{preset.helpLabel ?? "Open"}</Button> : null}
+        {googleSend ? <Button variant="ghost" disabled={busy !== null} onClick={() => void sendWithGoogle()}>Sign in with Google instead</Button> : null}
+        <Button type="submit" variant="primary" className={styles.go} disabled={busy !== null}>
           {busy === "testing" ? "Checking the servers…" : busy === "adding" ? "Adding…" : "Connect"}
         </Button>
       </div>

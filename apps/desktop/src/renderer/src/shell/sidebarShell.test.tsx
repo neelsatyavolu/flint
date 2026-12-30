@@ -36,6 +36,15 @@ function mount(data: AppData, ui: React.ReactNode) {
 const dragData = (payload: string) => ({ types: [THREADS_MIME], getData: (t: string) => (t === THREADS_MIME ? payload : ""), dropEffect: "none" });
 
 describe("Sidebar rail", () => {
+  it("names the app at the top of the full sidebar, and drops the name in the rail", async () => {
+    const data = await appData();
+    const full = mount(data, <Sidebar rail={false} />);
+    expect(screen.getByText("Flint")).toBeTruthy();
+    full.unmount();
+    mount(data, <Sidebar rail />);
+    expect(screen.queryByText("Flint")).toBeNull();
+  });
+
   it("opens the whole sidebar when conversations are dragged over More, and closes it after the drop", async () => {
     navStore.setState({ narrowExpanded: false, expanded: { ...navStore.getState().expanded, more: false } });
     const data = await appData();

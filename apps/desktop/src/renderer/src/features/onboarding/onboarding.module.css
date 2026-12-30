@@ -1,17 +1,24 @@
-.welcome { height: 100%; overflow-y: auto; background: var(--plane-2); color: var(--fg); display: flex; justify-content: center; }
-.welcomeInner { width: 100%; max-width: 520px; padding: var(--s-12) var(--s-5) var(--s-8); }
-.hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); margin-bottom: var(--s-6); }
-.hero h1 { margin: 0; }
-.lede { color: var(--fg-2); max-width: 46ch; font: 400 var(--text-setting) / 22px var(--font-ui); }
-.choices { display: flex; flex-direction: column; gap: 8px; }
-.choice { display: flex; align-items: center; gap: var(--s-3); width: 100%; padding: 14px var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-card); background: transparent; color: var(--fg); text-align: left; }
+.welcome { height: 100%; overflow-y: auto; background: var(--plane-2); color: var(--fg); display: grid; justify-items: center; align-items: safe center; }
+.welcomeInner { width: 100%; max-width: 440px; padding: var(--s-12) var(--s-5); }
+.hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); margin-bottom: var(--s-6); }
+.hero h1 { margin: var(--s-3) 0 0; }
+.lede { color: var(--fg-2); max-width: 42ch; font: 400 var(--text-setting) / 22px var(--font-ui); }
+.stepHead { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-4) -6px; }
+/* One list of providers: logo, name, arrow. The tint reaches past the text so labels line up with the title. */
+.choices { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--s-3)); }
+.choice { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 48px; padding: 6px var(--s-3); border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); text-align: left; transition: background-color var(--dur-fast) var(--ease); }
 .choice:hover { background: var(--hover); }
-.choiceIcon { display: inline-flex; width: 20px; color: var(--fg-2); flex: none; }
-.choiceText { flex: 1; min-width: 0; }
-.choiceTitle { font: 600 var(--text-setting) / 20px var(--font-ui); }
-.choiceDesc { color: var(--fg-3); margin-top: 2px; }
+.choice:active { background: var(--active); }
+.choiceText { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+.choiceTitle { flex: none; font: 500 var(--text-setting) / 20px var(--font-ui); }
+.choiceNote { color: var(--fg-3); }
+.choiceGo { flex: none; color: var(--fg-4); transition: translate var(--dur-spring) var(--spring); }
+.choice:hover .choiceGo { translate: 2px 0; }
+.choiceGap { height: 1px; margin: var(--s-2) var(--s-3); background: var(--line); }
+/* Provider logos keep their own colors, so they sit on white in both themes. */
+.mark { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.markPlain { background: var(--active); box-shadow: none; color: var(--fg-2); }
 .step { display: flex; flex-direction: column; gap: var(--s-4); }
-.back { align-self: flex-start; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .label { color: var(--fg-3); }
 .err { font: 400 var(--text-data) / var(--lh-data) var(--font-ui); color: var(--danger); }
@@ -20,13 +27,19 @@
 .ok { color: var(--ok); }
 .muted { color: var(--fg-3); }
 .hint { color: var(--fg-3); max-width: 62ch; }
-/* Static summary: hairline rules, not a box. */
-.detected { padding: var(--s-3) 0; border-block: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--s-2); }
+/* What Flint will connect to, and the way to change it. */
+.detected { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.editServers { flex: none; }
 .mono { font: 400 var(--text-data) / var(--lh-data) var(--font-ui); font-variant-numeric: tabular-nums; }
-.disclosure { align-self: flex-start; }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: var(--s-2); align-items: end; }
 .grid3 { display: grid; grid-template-columns: minmax(0, 1fr) 88px auto; gap: var(--s-2); align-items: end; }
-.actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.actions { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-1); }
+/* The main action ends the row; help and other routes start it. */
+.go { margin-left: auto; }
+.wide { width: 100%; height: 40px; }
+.others { display: flex; justify-content: center; gap: var(--s-5); }
+.others button { padding: var(--s-1) 0; border: 0; background: transparent; color: var(--fg-3); }
+.others button:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .problems { display: flex; flex-direction: column; gap: 4px; }
 .steps { list-style: decimal; margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); color: var(--fg-2); }
 .steps strong { color: var(--fg); font-weight: 600; }

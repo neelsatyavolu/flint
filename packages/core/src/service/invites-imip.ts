@@ -8,7 +8,7 @@ import type { ServiceContext } from "./context";
 import { resolveRoute, selfAddressesOf } from "./calendarRouting";
 import { rsvpViaGoogle } from "./invites-google";
 import { rsvpViaCalDav, rsvpViaGoogleCalendar, serverReplies } from "./invites-calendars";
-import { openTransport, sentFolders } from "./send";
+import { filing, openTransport } from "./send";
 
 const log = logger("service.invites-imip");
 
@@ -22,8 +22,7 @@ export function realSendImip(ctx: ServiceContext): SendImip {
           from: reply.from, to: [reply.to], subject: reply.subject, text: reply.text, html: reply.html,
           icalEvent: { method: "REPLY", content: reply.ics }, date: new Date(ctx.now()),
         },
-        folders: sentFolders(ctx, account),
-        runner: ctx.syncs.get(account.id),
+        ...filing(ctx, account),
       });
     } finally {
       transport.close();

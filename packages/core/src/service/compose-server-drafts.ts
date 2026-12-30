@@ -1,5 +1,5 @@
 import { buildMime, newMessageId } from "../mail/compose";
-import { deleteDraftByUid, replaceDraft } from "../mail/send";
+import { deleteDraftByUid, findDraftUid, replaceDraft } from "../mail/send";
 import { logger } from "../log";
 import type { DraftMeta } from "../store";
 import type { ServiceContext } from "./context";
@@ -15,6 +15,8 @@ export type ServerDrafts = {
   touch(draftId: number): void;
   /** Waits for a running upload, cancels a pending one and removes the server copy. Call before deleting the local row. */
   remove(draftId: number): Promise<void>;
+  /** The draft is moving to another account: forgets its server copy there and removes it. Call before saving the new account. */
+  detach(draftId: number): void;
   /** Uploads now (tests, shutdown). */
   flush(draftId: number): Promise<void>;
   /** Cancels pending debounce timers on shutdown. */
@@ -47,7 +49,7 @@ export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER
     const draft = store.getDraft(draftId);
     if (!draft || isBlank(draft)) return;
     const account = store.getAccount(draft.accountId);
-    if (!account) return;
+    if (!account || account.sendOnly) return;
     try {
       const folder = store.ensureFolderByRole(account.id, "drafts");
       const meta = store.getDraftMeta(draftId);
@@ -55,7 +57,7 @@ export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER
       const messageId = newMessageId(draft.from);
       const mime = await buildMime({ ...input, messageId, keepBcc: true, date: new Date(ctx.now()) });
       const uid = await replaceDraft(ctx.syncs.get(account.id), folder.path, meta.serverUid, mime);
-      if (store.getDraft(draftId)) {
+      if (store.getDraft(draftId)?.accountId === account.id) {
         store.setDraftMeta(draftId, { serverUid: uid, serverMessageId: messageId });
         dropReplacedCopy(account.id, folder.id, meta, uid);
       }
@@ -82,6 +84,26 @@ export function createServerDrafts(ctx: ServiceContext, delayMs: number = SERVER
       }, delayMs);
       timer.unref();
       timers.set(draftId, timer);
+    },
+
+    detach(draftId) {
+      const draft = store.getDraft(draftId);
+      const meta = store.getDraftMeta(draftId);
+      const { serverUid, serverMessageId } = meta;
+      if (!draft || (serverUid === null && serverMessageId === null)) return;
+      store.setDraftMeta(draftId, { serverUid: null, serverMessageId: null });
+      const folder = store.getFolderByRole(draft.accountId, "drafts");
+      if (!folder) return;
+      dropReplacedCopy(draft.accountId, folder.id, meta, null);
+      // A running upload replaces this copy itself, so let it finish first.
+      void (running.get(draftId) ?? Promise.resolve())
+        .then(async () => {
+          const runner = ctx.syncs.get(draft.accountId);
+          // Some servers don't say which UID an upload got; the Message-ID still finds it.
+          const uid = serverUid ?? (serverMessageId ? await findDraftUid(runner, folder.path, serverMessageId) : null);
+          if (uid !== null) await deleteDraftByUid(runner, folder.path, uid);
+        })
+        .catch((error: Error) => log.warn("could not remove a draft from its old account", { draftId, reason: error.message }));
     },
 
     async flush(draftId) {

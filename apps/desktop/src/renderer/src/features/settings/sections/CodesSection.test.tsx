@@ -68,7 +68,7 @@ describe("Autofill in any app", () => {
     const headings = screen.getAllByText(/Autofill in any app|Detect codes|Advanced: browser extension/).map((e) => e.textContent);
     expect(headings[0]).toBe("Autofill in any app");
     await screen.findByText("Needs Accessibility permission");
-    expect(screen.getByText(/While a code is waiting/)).toBeTruthy();
+    expect(screen.getByText(/while a code is waiting/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Try it" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Enable" }));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(1));

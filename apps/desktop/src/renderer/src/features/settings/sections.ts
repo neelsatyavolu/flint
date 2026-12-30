@@ -22,26 +22,29 @@ export type SectionId =
   | "general" | "accounts" | "calendars" | "appearance" | "inbox" | "signatures" | "templates" | "rules"
   | "receipts" | "notifications" | "codes" | "devices" | "connectors" | "ai" | "agents" | "shortcuts" | "blocked" | "about";
 
-/** `keywords` are the settings inside a section, so the nav filter finds "theme" under Appearance. */
-export const SECTIONS: { id: SectionId; label: string; keywords: string }[] = [
-  { id: "general", label: "General", keywords: "mark as read after archive undo send sort storage mail kept plain text" },
-  { id: "accounts", label: "Accounts", keywords: "email add remove sign in again password aliases color photo unified sync" },
-  { id: "calendars", label: "Calendars", keywords: "calendar invitations invites rsvp google icloud fastmail caldav app-specific password" },
-  { id: "appearance", label: "Appearance", keywords: "theme dark light layout full screen density avatars sender logos photos preview lines text size" },
-  { id: "inbox", label: "Inbox", keywords: "focused remote images trackers privacy" },
-  { id: "signatures", label: "Signatures", keywords: "signature default" },
-  { id: "templates", label: "Templates", keywords: "snippets canned replies" },
-  { id: "rules", label: "Rules", keywords: "filters sort automation" },
-  { id: "receipts", label: "Read receipts", keywords: "tracking opened notify" },
-  { id: "notifications", label: "Notifications", keywords: "alerts sound dock badge" },
-  { id: "codes", label: "Verification codes", keywords: "one-time code otp 2fa two-factor autofill browser extension copy" },
-  { id: "devices", label: "Devices", keywords: "iphone phone ios pair set up qr code scan" },
-  { id: "connectors", label: "Connected apps", keywords: "connector connect pair manifest share mail permissions approval porchlight packages delivery tracking" },
-  { id: "ai", label: "+AI", keywords: "ai assistant model chatgpt grok catch up smart replies summaries translation personalization categorization" },
-  { id: "agents", label: "Agents", keywords: "cli command skill claude codex" },
-  { id: "shortcuts", label: "Shortcuts", keywords: "keyboard keys" },
-  { id: "blocked", label: "Blocked", keywords: "senders block" },
-  { id: "about", label: "About", keywords: "version updates license privacy" },
+export const SECTION_GROUPS = ["App", "Mail", "Connections", "Flint"] as const;
+export type SectionGroup = (typeof SECTION_GROUPS)[number];
+
+/** In nav order. `keywords` are the settings inside a section, so the nav filter finds "theme" under Appearance. */
+export const SECTIONS: { id: SectionId; group: SectionGroup; label: string; keywords: string }[] = [
+  { id: "general", group: "App", label: "General", keywords: "mark as read after archive undo send sort storage mail kept plain text" },
+  { id: "appearance", group: "App", label: "Appearance", keywords: "theme dark light layout full screen density avatars sender photos preview lines text size" },
+  { id: "notifications", group: "App", label: "Notifications", keywords: "alerts sound dock badge" },
+  { id: "shortcuts", group: "App", label: "Shortcuts", keywords: "keyboard keys" },
+  { id: "accounts", group: "Mail", label: "Accounts", keywords: "email add remove sign in again password aliases color photo unified sync send only smtp" },
+  { id: "inbox", group: "Mail", label: "Inbox", keywords: "focused remote images trackers privacy" },
+  { id: "signatures", group: "Mail", label: "Signatures", keywords: "signature default" },
+  { id: "templates", group: "Mail", label: "Templates", keywords: "snippets canned replies" },
+  { id: "rules", group: "Mail", label: "Rules", keywords: "filters sort automation" },
+  { id: "receipts", group: "Mail", label: "Read receipts", keywords: "tracking opened notify" },
+  { id: "codes", group: "Mail", label: "Verification codes", keywords: "one-time code otp 2fa two-factor autofill browser extension copy" },
+  { id: "blocked", group: "Mail", label: "Blocked", keywords: "senders block" },
+  { id: "calendars", group: "Connections", label: "Calendars", keywords: "calendar invitations invites rsvp google icloud fastmail caldav app-specific password" },
+  { id: "devices", group: "Connections", label: "Devices", keywords: "iphone phone ios pair set up qr code scan" },
+  { id: "ai", group: "Connections", label: "+AI", keywords: "ai assistant model chatgpt grok catch up smart replies summaries translation personalization categorization" },
+  { id: "agents", group: "Connections", label: "Agents", keywords: "cli command skill claude codex" },
+  { id: "connectors", group: "Connections", label: "Connected apps", keywords: "connector connect pair manifest share mail permissions approval porchlight packages delivery tracking" },
+  { id: "about", group: "Flint", label: "About", keywords: "version updates license privacy" },
 ];
 
 /** Sections whose label or keywords contain every word of `query`. An empty query keeps them all. */

@@ -11,7 +11,7 @@ function fill(label: string, value: string) {
 }
 
 async function openOther() {
-  fireEvent.click(screen.getByText("Other (IMAP)"));
+  fireEvent.click(screen.getByText("Other"));
   fill("Email", "sam@fastcomet.io");
   fill("Name", "Sam Lee");
   fill("Password", "secret");
@@ -20,7 +20,7 @@ async function openOther() {
 describe("AddAccount", () => {
   it("shows the welcome copy", () => {
     render(<AddAccount welcome onDone={() => {}} />);
-    expect(screen.getByText("Add your first account")).toBeTruthy();
+    expect(screen.getByText(/^Add your first account\./)).toBeTruthy();
   });
 
   it("detects servers on email blur and lets the user edit them", async () => {
@@ -59,7 +59,7 @@ describe("AddAccount", () => {
   it("validates before connecting", async () => {
     const test = vi.spyOn(flint, "testConnection");
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Other (IMAP)"));
+    fireEvent.click(screen.getByText("Other"));
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(await screen.findByText("Enter a full email address.")).toBeTruthy();
     expect(test).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ describe("AddAccount", () => {
     vi.spyOn(flint, "getSettings").mockResolvedValue({ ...real, google: { clientId: "", clientSecret: "" } });
     const update = vi.spyOn(flint, "updateSettings");
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Sign in with Google"));
+    fireEvent.click(screen.getByText("Google"));
     expect(await screen.findByText(/Desktop app/)).toBeTruthy();
     expect(screen.getByText(/https:\/\/mail\.google\.com\//)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
@@ -98,7 +98,7 @@ describe("AddAccount", () => {
     vi.spyOn(flint, "getSettings").mockResolvedValue({ ...real, google: { clientId: "1-a.apps.googleusercontent.com", clientSecret: "s" } });
     const onDone = vi.fn();
     render(<AddAccount onDone={onDone} />);
-    fireEvent.click(screen.getByText("Sign in with Google"));
+    fireEvent.click(screen.getByText("Google"));
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
@@ -107,7 +107,7 @@ describe("AddAccount", () => {
     const real = await flint.getSettings();
     vi.spyOn(flint, "getSettings").mockResolvedValue({ ...real, google: { clientId: "", clientSecret: "", builtIn: true } });
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Sign in with Google"));
+    fireEvent.click(screen.getByText("Google"));
     expect(await screen.findByRole("button", { name: "Sign in with Google" })).toBeTruthy();
     expect(screen.queryByText(/Desktop app/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use my own Google client" }));
@@ -120,7 +120,7 @@ describe("AddAccount", () => {
 describe("Proton Bridge", () => {
   it("has its own provider row that prefills the Bridge servers", async () => {
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Proton Mail (Bridge)"));
+    fireEvent.click(screen.getByText("Proton Mail"));
     expect(screen.getByText(/Use the password from Proton Mail Bridge/)).toBeTruthy();
     fill("Email", "neel@xanom.co");
     fireEvent.blur(screen.getByLabelText("Email"));
@@ -129,7 +129,7 @@ describe("Proton Bridge", () => {
 
   it("shows the Bridge servers before an address is typed, including under Edit servers", () => {
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Proton Mail (Bridge)"));
+    fireEvent.click(screen.getByText("Proton Mail"));
     expect(screen.getByText(/IMAP 127\.0\.0\.1:1143 STARTTLS · SMTP 127\.0\.0\.1:1025 SSL/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit servers" }));
     expect((screen.getByLabelText("IMAP server") as HTMLInputElement).value).toBe("127.0.0.1");
@@ -139,7 +139,7 @@ describe("Proton Bridge", () => {
 
   it("doesn't call empty placeholder servers found", () => {
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Other (IMAP)"));
+    fireEvent.click(screen.getByText("Other"));
     fireEvent.click(screen.getByRole("button", { name: "Edit servers" }));
     expect(screen.queryByText("Servers found")).toBeNull();
   });
@@ -147,7 +147,7 @@ describe("Proton Bridge", () => {
   it("switches to the Bridge note when autoconfig reports the hint", async () => {
     vi.spyOn(flint, "autoconfig").mockResolvedValue({ imapHost: "127.0.0.1", imapPort: 1143, imapSecure: false, smtpHost: "127.0.0.1", smtpPort: 1025, smtpSecure: true, username: "neel@xanom.co", hint: "proton_bridge" } as never);
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Other (IMAP)"));
+    fireEvent.click(screen.getByText("Other"));
     expect(screen.queryByText(/Proton Mail Bridge/)).toBeNull();
     fill("Email", "neel@xanom.co");
     fireEvent.blur(screen.getByLabelText("Email"));
@@ -160,10 +160,50 @@ describe("Proton Bridge", () => {
     vi.spyOn(flint, "getSettings").mockResolvedValue({ ...real, google: { clientId: "1-a.apps.googleusercontent.com", clientSecret: "s" } });
     vi.spyOn(flint, "addGoogleAccount").mockRejectedValue(new Error("This Google account doesn't have a Gmail inbox. Its mail is hosted by Proton Mail."));
     render(<AddAccount onDone={() => {}} />);
-    fireEvent.click(screen.getByText("Sign in with Google"));
+    fireEvent.click(screen.getByText("Google"));
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google" }));
     expect(await screen.findByText(/doesn't have a Gmail inbox/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Set up Proton Mail (Bridge)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up Proton Mail" }));
     expect(screen.getByText(/Use the password from Proton Mail Bridge/)).toBeTruthy();
+  });
+});
+
+describe("Send-only address", () => {
+  it("asks only for the SMTP server and adds the account as send-only", async () => {
+    vi.spyOn(flint, "autoconfig").mockResolvedValue(null);
+    const add = vi.spyOn(flint, "addAccount");
+    const onDone = vi.fn();
+    render(<AddAccount onDone={onDone} />);
+    fireEvent.click(screen.getByText("Send-only address"));
+    fill("Email", "billing@relay.example");
+    fireEvent.blur(screen.getByLabelText("Email"));
+    expect(await screen.findByLabelText("SMTP server")).toBeTruthy();
+    expect(screen.queryByLabelText("IMAP server")).toBeNull();
+    fill("Name", "Billing");
+    fill("Password", "secret");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByText("Enter the SMTP server name.")).toBeTruthy();
+    fill("SMTP server", "smtp.relay.example");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ email: "billing@relay.example", sendOnly: true }));
+  });
+
+  it("offers Google's own sign-in for a Gmail address", async () => {
+    vi.spyOn(flint, "autoconfig").mockResolvedValue({ imapHost: "imap.gmail.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.gmail.com", smtpPort: 465, smtpSecure: true, username: "me@gmail.com" } as never);
+    const google = vi.spyOn(flint, "addGoogleAccount");
+    render(<AddAccount onDone={() => {}} />);
+    fireEvent.click(screen.getByText("Send-only address"));
+    fill("Email", "me@gmail.com");
+    fireEvent.blur(screen.getByLabelText("Email"));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with Google instead" }));
+    await waitFor(() => expect(google).toHaveBeenCalledWith({ sendOnly: true }));
+  });
+
+  it("goes back to the list of providers", () => {
+    render(<AddAccount onDone={() => {}} />);
+    fireEvent.click(screen.getByText("Send-only address"));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByText("iCloud")).toBeTruthy();
   });
 });

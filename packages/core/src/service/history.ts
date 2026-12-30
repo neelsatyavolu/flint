@@ -11,7 +11,7 @@ const log = logger("service.history");
 export type HistoryApi = Pick<FlintApi, "loadOlder" | "searchServer">;
 
 const searchText = z.string().max(500);
-const accountIdSchema = z.number().int().positive();
+const accountIdSchema = z.string().min(1);
 
 const asFlintError = (error: unknown): FlintError =>
   error instanceof FlintError ? error : new FlintError("network", "Couldn't reach the mail server. Check your connection and try again.");

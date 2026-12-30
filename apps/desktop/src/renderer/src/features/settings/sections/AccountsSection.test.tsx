@@ -61,6 +61,21 @@ describe("AccountsSection", () => {
   });
 });
 
+describe("a send-only account", () => {
+  it("is labelled, and shows only what sending needs", async () => {
+    const accounts = await flint.listAccounts();
+    const relay = { ...accounts[1]!, sendOnly: true, authKind: "password" as const, imapHost: "" };
+    vi.spyOn(flint, "listAccounts").mockResolvedValue([relay]);
+    wrap(<AccountsSection />);
+    expect(await screen.findByText(/· Send only$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(await screen.findByLabelText("SMTP server")).toBeTruthy();
+    expect(screen.queryByLabelText("IMAP server")).toBeNull();
+    expect(screen.queryByText("Show in unified inbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in again" })).toBeTruthy();
+  });
+});
+
 describe("AliasEditor", () => {
   it("adds, rejects and removes aliases", () => {
     const onChange = vi.fn();

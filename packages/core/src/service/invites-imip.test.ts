@@ -8,7 +8,7 @@ import { createRsvp } from "./invites-imip";
 const sendUntracked = vi.fn(async (_t: unknown, input: { message: Record<string, unknown> }) => ({ messageId: "m", copies: 1, failed: [], sent: null, input }));
 const close = vi.fn();
 vi.mock("../mail/send", () => ({ sendUntracked: (t: unknown, i: { message: Record<string, unknown> }) => sendUntracked(t, i) }));
-vi.mock("./send", () => ({ openTransport: async () => ({ close }), sentFolders: () => ({ provider: "imap", sentPath: "Sent", trashPath: null }) }));
+vi.mock("./send", () => ({ openTransport: async () => ({ close }), filing: () => ({ folders: { provider: "imap", sentPath: "Sent", trashPath: null } }) }));
 vi.mock("../mail/connect", () => ({ resolveAuth: async () => ({ user: "me@example.com", accessToken: "tok" }) }));
 
 const NOW = Date.UTC(2026, 9, 25, 12);

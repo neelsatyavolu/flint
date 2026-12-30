@@ -59,7 +59,7 @@ function AiHome({ onOpen }: { onOpen: (p: AiPage) => void }) {
       <ToggleRow
         icon={<Sparkles size={18} strokeWidth={1.5} />}
         title="Enable +AI"
-        description="Flint uses your own ChatGPT or Grok subscription. Nothing is billed by Flint. Mail text goes to the provider you choose only when you use an AI feature, and for the automatic catch-up on Home every 3 hours, which you can turn off there."
+        description="Uses your own ChatGPT or Grok subscription. Mail text goes to that provider when you use an AI feature, and every 3 hours for the catch-up on Home, which you can turn off there."
         checked={s.ai.enabled}
         onChange={(v) => void save({ ai: { enabled: v } })}
       />

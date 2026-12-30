@@ -17,7 +17,7 @@ export async function addImapAccount(win: Page, gm: GreenMail, name: string, dis
   if (opts.dialog) {
     // Settings > Accounts > Add account is exercised by the caller; the form below is identical.
   }
-  await win.getByRole("button", { name: /Other \(IMAP\)/ }).click();
+  await win.getByRole("button", { name: /^Other/ }).click();
   await win.getByLabel("Email", { exact: true }).fill(user.email);
   await win.getByLabel("Name", { exact: true }).fill(displayName);
   await win.getByLabel("Password", { exact: true }).fill(user.password);

@@ -6,7 +6,7 @@ import type { Account, Folder as MailFolder } from "@flint/core";
 import { openAsk } from "../features/ai/events";
 import { isMac } from "../lib/host";
 import { Reveal, useGlide } from "../lib/motion";
-import { Avatar, IconButton, useToast } from "../ui";
+import { Avatar, FlintMark, IconButton, useToast } from "../ui";
 import { useApp } from "../state/AppContext";
 import type { ThreadAction } from "../state/actions";
 import { listStore } from "../state/listStore";
@@ -59,7 +59,9 @@ export function Sidebar({ rail, onNavigated }: Props) {
   };
   const counts = useMemo(() => sidebarCounts(sidebar), [sidebar]);
   const sync = useMemo(() => syncSummary(sidebar), [sidebar]);
-  const multi = accounts.length > 1;
+  // A send-only account has no inbox or trash to open.
+  const receiving = accounts.filter((a) => !a.sendOnly);
+  const multi = receiving.length > 1;
 
   const go = (target: NavTarget, label?: string) => {
     navStore.getState().go(target, label);
@@ -76,7 +78,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
   );
 
   const accountChildren = (view: NavTarget["view"], counted: boolean) =>
-    accounts.map((a) => (
+    receiving.map((a) => (
       <NavItem
         key={`${view}:${a.id}`}
         depth={1}
@@ -106,7 +108,10 @@ export function Sidebar({ rail, onNavigated }: Props) {
       <div className={clsx(styles.header, "drag", isMac() && !rail && styles.macInset)}>
         {rail ? null : (
           <>
-            <span className={styles.grow} />
+            <span className={styles.brand}>
+              <span aria-hidden="true"><FlintMark size={17} spark /></span>
+              Flint
+            </span>
             <SyncButton sync={sync} />
             <IconButton label="Hide sidebar" shortcut="mod+\\" className="no-drag" onClick={() => navStore.getState().toggleSidebar(narrow)}>
               <PanelLeft {...ICON} />

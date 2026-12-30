@@ -80,12 +80,14 @@ export function ListHeader() {
   const focused = settings.inbox.focused;
   const title = viewTitle(nav, folders, sidebar?.projects);
   const subtitle = viewSubtitle(nav, accounts);
-  const scoped = accounts.length > 1 && SCOPED_VIEWS.has(nav.view) && !(nav.searchOpen && nav.search.trim());
+  // A send-only account only has mail of its own in Drafts and Sent.
+  const scopes = nav.view === "drafts" || nav.view === "sent" ? accounts : accounts.filter((a) => !a.sendOnly);
+  const scoped = scopes.length > 1 && SCOPED_VIEWS.has(nav.view) && !(nav.searchOpen && nav.search.trim());
   const bundle = isBundleCategory(nav.category) ? nav.category : null;
 
   const scopeItems: MenuItem[] = [
     { id: "all", label: "All accounts", checked: nav.accountId === undefined, onSelect: () => navStore.getState().go({ view: nav.view }) },
-    ...accounts.map((a) => ({
+    ...scopes.map((a) => ({
       id: a.id,
       label: a.email,
       checked: nav.accountId === a.id,

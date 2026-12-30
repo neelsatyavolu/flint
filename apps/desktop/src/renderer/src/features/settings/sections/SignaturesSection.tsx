@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Download, Type } from "lucide-react";
+import { Download, Plus, Type } from "lucide-react";
 import type { Account, Signature } from "@flint/core";
 import { flint } from "../../../lib/api";
 import { useFlintQuery } from "../../../lib/hooks";
-import { Button, Checkbox, Input, MailFrame, SectionLabel, useToast } from "../../../ui";
+import { Button, Checkbox, Input, MailFrame, SectionLabel, SettingsRow, useToast } from "../../../ui";
 import { RichEditor } from "../editor/RichEditor";
 import { applyFlintFont, hasCustomFont, sanitizeHtml } from "../editor/richText";
 import { ChoiceSelect, SectionPage } from "../fields";
@@ -63,30 +63,32 @@ export function SignaturesSection() {
   };
 
   return (
-    <SectionPage title="Signatures" description="Add a signature to new mail and replies, per account.">
-      <div className={styles.inline}>
-        <Button variant="ghost" size="sm" icon={<Download size={14} strokeWidth={1.5} />} onClick={() => setImporting(true)}>Import from Spark</Button>
-        {withFonts.length > 0 ? (
-          <Button variant="ghost" size="sm" icon={<Type size={14} strokeWidth={1.5} />} onClick={() => void onFixAllFonts()}>
+    <SectionPage
+      title="Signatures"
+      description="What your mail ends with."
+      actions={<>
+        <Button variant="ghost" icon={<Download size={14} strokeWidth={1.5} />} onClick={() => setImporting(true)}>Import from Spark</Button>
+        <Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setSel("new")}>New signature</Button>
+      </>}
+    >
+      {withFonts.length > 0 ? (
+        <SettingsRow icon={<Type size={18} strokeWidth={1.5} />} title={withFonts.length === 1 ? "1 signature has its own font" : `${withFonts.length} signatures have their own font`} description="It can look different from the message above it.">
+          <Button variant="ghost" onClick={() => void onFixAllFonts()}>
             {withFonts.length === 1 ? "Use Flint's font" : `Use Flint's font on ${withFonts.length} signatures`}
           </Button>
-        ) : null}
-      </div>
+        </SettingsRow>
+      ) : null}
       <SignatureDefaults accounts={accounts ?? []} signatures={list} onImport={() => setImporting(true)} onSignatureChanged={() => sigs.refetch()} />
       <ListEditor
         items={list}
         selectedId={active}
         onSelect={setSel}
-        onNew={() => setSel("new")}
-        newLabel="New signature"
         empty="No signatures yet."
         render={(s) => ({ title: s.name || "Untitled", sub: scopeLabel(s.accountIds) })}
       >
         {current ? (
           <SignatureEditor key={active === "new" ? "new" : current.id} initial={current} accounts={accounts ?? []} onSave={onSave} onDelete={onDelete} />
-        ) : (
-          <p className={styles.muted}>Select a signature to edit it, or create a new one.</p>
-        )}
+        ) : null}
       </ListEditor>
       <SparkImportSheet
         open={importing}

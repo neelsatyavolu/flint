@@ -57,7 +57,7 @@ export function AgentsSection() {
   const d = info.data;
   const sk = skill.data;
   return (
-    <SectionPage title="Agents" description="Let local coding agents read and act on your mail through the flint command. Every call is logged in Agent activity.">
+    <SectionPage title="Agents" description="Let coding agents on this Mac work with your mail. Every call is logged in Agent activity.">
       <ToggleRow icon={<Bot size={18} strokeWidth={1.5} />} title="Allow local agents" description="Turns the command line tool and the local agent API on or off." checked={a.enabled} onChange={(v) => void save({ agents: { enabled: v } })} />
       <SelectRow
         icon={<Pencil size={18} strokeWidth={1.5} />}
@@ -89,7 +89,7 @@ export function AgentsSection() {
       <SettingsRow
         icon={<Sparkles size={18} strokeWidth={1.5} />}
         title="Skill for AI agents"
-        description="Adds a flint skill to Claude Code, Codex, Gemini CLI, Grok and the other coding agents on this Mac, so they know how to read, triage and draft your mail with the flint command. Flint keeps it up to date."
+        description="Teaches Claude Code, Codex and the other agents on this Mac to use the flint command. Flint keeps it up to date."
       >
         <div className={styles.inline}>
           {sk?.installed ? <Button variant="ghost" onClick={() => void changeSkill("remove")} disabled={skillBusy}>Remove</Button> : null}
@@ -100,7 +100,9 @@ export function AgentsSection() {
       </SettingsRow>
       {skillMsg ? <p role="status" className={skillMsg.ok ? styles.ok : styles.err} style={{ paddingTop: "var(--s-2)" }}>{skillMsg.text}</p> : null}
       {sk ? (
-        <div className={styles.stack} aria-label="Agents that get the skill">
+        <details className={styles.more}>
+        <summary className={styles.disclosure}>Agents that get the skill</summary>
+        <div aria-label="Agents that get the skill">
           {sk.targets.map((t) => (
             <div key={t.id} className={styles.row}>
               <div className={styles.rowGrow}>
@@ -112,15 +114,16 @@ export function AgentsSection() {
           ))}
           {sk.targets.filter((t) => t.note).map((t) => <p key={t.id} className={styles.muted}>{t.label}: {t.note}</p>)}
         </div>
+        </details>
       ) : null}
 
-      <div className={styles.group}>
-        <SectionLabel className={styles.groupLabel}>Data</SectionLabel>
-        <div className={styles.stack}>
+      <details className={sk ? undefined : styles.more}>
+        <summary className={styles.disclosure}>Socket and token files</summary>
+        <div>
           <PathLine label="Socket" value={d?.socketPath} />
           <PathLine label="Token" value={d?.tokenPath} />
         </div>
-      </div>
+      </details>
 
       <div className={styles.group}>
         <div className={styles.inline} style={{ justifyContent: "space-between" }}>

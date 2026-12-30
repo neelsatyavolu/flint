@@ -75,6 +75,6 @@ describe("Connected apps", () => {
     expect(screen.getByText("Connected")).toBeTruthy();
     vi.mocked(flint.listConnectors).mockResolvedValue([]);
     fireEvent.click(screen.getByRole("button", { name: "Remove Organizer" }));
-    expect(await screen.findByText("No apps connected yet.")).toBeTruthy();
+    expect(await screen.findByText("No other apps connected.")).toBeTruthy();
   });
 });

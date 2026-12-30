@@ -50,15 +50,15 @@ export function CodesSection() {
 
   const anyInstalled = Boolean(h?.browsers.some((b) => b.installed));
   return (
-    <SectionPage title="Verification codes" description="When a sign-in code arrives by email, Flint can show it, copy it, and offer it in the code field of the page you are signing in to.">
+    <SectionPage title="Verification codes" description="Sign-in codes that arrive by email, ready where you need them.">
       <AutofillBlock />
 
       <ToggleRow icon={<KeyRound size={18} strokeWidth={1.5} />} title="Detect codes" description="Looks for one-time codes in new mail. Codes stay in memory for 10 minutes and are never saved." checked={c.enabled} onChange={(v) => void save({ codes: { enabled: v } })} />
       <ToggleRow icon={<BellRing size={18} strokeWidth={1.5} />} title="Notify" description="Show a notification with a Copy code button. It follows your notification preview setting." checked={c.notify} disabled={!c.enabled} onChange={(v) => void save({ codes: { notify: v } })} />
       <ToggleRow icon={<Clipboard size={18} strokeWidth={1.5} />} title="Copy automatically" description="Put each new code on the clipboard. Flint clears it after 90 seconds if it still holds that code." checked={c.autoCopy} disabled={!c.enabled} onChange={(v) => void save({ codes: { autoCopy: v } })} />
 
-      <details className={styles.group}>
-        <summary className={styles.disclosure}>Advanced: browser extension (optional)</summary>
+      <details className={styles.more}>
+        <summary className={styles.disclosure}>Advanced: browser extension</summary>
         <p className={styles.muted} style={{ paddingTop: "var(--s-2)" }}>Autofill in any app already covers browsers. The extension is only for browsers where you prefer it, and needs a one-time setup per browser.</p>
       <div className={styles.group}>
         <SectionLabel className={styles.groupLabel}>Browser extension</SectionLabel>

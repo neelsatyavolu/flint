@@ -16,4 +16,6 @@ export const CHANNELS = {
   /** Main asks the window to save unsaved drafts before quitting; the window answers on draftsFlushed. */
   flushDrafts: "flint:flush-drafts",
   draftsFlushed: "flint:drafts-flushed",
+  /** Main tells the window whether it is full screen, where macOS hides the window buttons. */
+  fullScreen: "flint:full-screen",
 } as const;

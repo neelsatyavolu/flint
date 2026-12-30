@@ -46,7 +46,7 @@ export function RuleEditor({ initial, accounts, onSave, onDelete, onCancel }: Pr
       <div className={styles.inline}>
         <div className={styles.field}>
           <span className={`t-label ${styles.fieldLabel}`}>Account</span>
-          <ChoiceSelect label="Account" value={rule.accountId ?? ""} choices={[{ value: "", label: "All accounts" }, ...accounts.map((a) => ({ value: a.id, label: a.email }))]} onChange={(v) => setRule({ ...rule, accountId: v === "" ? null : v })} />
+          <ChoiceSelect label="Account" value={rule.accountId ?? ""} choices={[{ value: "", label: "All accounts" }, ...accounts.filter((a) => !a.sendOnly).map((a) => ({ value: a.id, label: a.email }))]} onChange={(v) => setRule({ ...rule, accountId: v === "" ? null : v })} />
         </div>
         <div className={styles.field}>
           <span className={`t-label ${styles.fieldLabel}`}>Match</span>

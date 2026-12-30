@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Plus } from "lucide-react";
 import type { Template } from "@flint/core";
 import { flint } from "../../../lib/api";
 import { useFlintQuery } from "../../../lib/hooks";
@@ -17,7 +18,9 @@ export function TemplatesSection() {
   const templates = useFlintQuery((api) => api.listTemplates(), [], { mail: false });
   const [sel, setSel] = useState<number | "new" | null>(null);
   const list = templates.data ?? [];
-  const current: Draft | null = sel === "new" ? { name: "", subject: "", html: "" } : (list.find((t) => t.id === sel) ?? null);
+  // The first template is open by default so the editor pane is never an empty box.
+  const active = sel ?? list[0]?.id ?? null;
+  const current: Draft | null = active === "new" ? { name: "", subject: "", html: "" } : (list.find((t) => t.id === active) ?? null);
 
   const onSave = async (d: Draft) => {
     try {
@@ -40,9 +43,13 @@ export function TemplatesSection() {
   };
 
   return (
-    <SectionPage title="Templates" description="Reusable subjects and bodies. Insert one from the composer.">
-      <ListEditor items={list} selectedId={sel} onSelect={setSel} onNew={() => setSel("new")} newLabel="New template" empty="No templates yet." render={(t) => ({ title: t.name || "Untitled", sub: t.subject })}>
-        {current ? <TemplateEditor key={sel === "new" ? "new" : current.id} initial={current} onSave={onSave} onDelete={onDelete} /> : <p className={styles.muted}>Select a template to edit it, or create a new one.</p>}
+    <SectionPage
+      title="Templates"
+      description="Messages you write often. Insert one while composing."
+      actions={<Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setSel("new")}>New template</Button>}
+    >
+      <ListEditor items={list} selectedId={active} onSelect={setSel} empty="No templates yet." render={(t) => ({ title: t.name || "Untitled", sub: t.subject })}>
+        {current ? <TemplateEditor key={active === "new" ? "new" : current.id} initial={current} onSave={onSave} onDelete={onDelete} /> : null}
       </ListEditor>
     </SectionPage>
   );

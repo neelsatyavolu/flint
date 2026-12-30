@@ -211,6 +211,8 @@ export type SendInput = {
   folders: SentFolders;
   /** Runs the Sent fix-up. Without it the message is sent and nothing is filed. */
   runner?: ImapRunner;
+  /** Keeps the clean copy on this computer instead of filing it on the server (accounts that only send). */
+  saveCopy?: (mime: Buffer) => Promise<void>;
 };
 
 export type SendTrackedInput = SendInput & {
@@ -230,10 +232,14 @@ export type SendOutcome = {
 };
 
 async function fileCopy(input: SendInput, messageId: string, serverCopies: number, serverCopyIsClean = false): Promise<SendOutcome["sent"]> {
-  if (!input.runner) return null;
+  if (!input.runner && !input.saveCopy) return null;
   try {
     const clean = await buildMime({ ...input.message, messageId, keepBcc: true });
-    return await fileSentCopy(input.runner, input.folders, messageId, clean, { serverCopyIsClean, serverCopies });
+    if (input.saveCopy) {
+      await input.saveCopy(clean);
+      return null;
+    }
+    return await fileSentCopy(input.runner!, input.folders, messageId, clean, { serverCopyIsClean, serverCopies });
   } catch (error) {
     log.warn("could not file the sent copy", { reason: (error as Error).message });
     return null;

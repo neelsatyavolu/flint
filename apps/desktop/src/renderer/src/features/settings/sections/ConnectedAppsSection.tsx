@@ -42,10 +42,10 @@ export function ConnectedAppsSection() {
   };
 
   return (
-    <SectionPage title="Connected apps" description="Send matching mail to apps you choose. Review what each app receives before connecting.">
-      <div className={styles.listActions}><Button variant="ghost" size="sm" onClick={() => setFlow({})}>Add app</Button></div>
+    <SectionPage title="Connected apps" description="Share matching mail with apps you choose. You see what each one gets first." actions={<Button variant="ghost" onClick={() => setFlow({})}>Add app</Button>}>
+      <PorchlightBlock />
       {error ? <p role="alert" className={styles.err}>{error}</p> : null}
-      {connections === null ? <Skeleton height={80} /> : connections.length === 0 ? <p className={styles.empty}>No apps connected yet.</p> : connections.map((connection) => (
+      {connections === null ? <Skeleton height={80} /> : connections.length === 0 ? <p className={styles.empty}>No other apps connected.</p> : connections.map((connection) => (
         <div key={connection.id} className={styles.row}>
           <Plug size={18} strokeWidth={1.5} color="var(--fg-2)" aria-hidden />
           <div className={styles.rowGrow}>
@@ -60,7 +60,6 @@ export function ConnectedAppsSection() {
           </div>
         </div>
       ))}
-      <PorchlightBlock />
       {flow ? <ConnectorSheet connection={flow.connection} onClose={() => setFlow(null)} onDone={() => { setFlow(null); void refresh(); }} /> : null}
     </SectionPage>
   );

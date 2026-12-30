@@ -262,6 +262,49 @@ try {
       await closeSettings(win);
     });
   }
+  await step("a send-only account is added without an incoming server and sends", async () => {
+    await openSettingsSection(win, "Accounts");
+    await win.getByRole("button", { name: /Add account/ }).first().click();
+    await win.getByRole("button", { name: /^Send-only address/ }).click();
+    const user = gm.user("carol");
+    await win.getByLabel("Email", { exact: true }).fill(user.email);
+    await win.getByLabel("Name", { exact: true }).fill("Carol Relay");
+    await win.getByLabel("Password", { exact: true }).fill(user.password);
+    const group = win.getByRole("group", { name: "Server settings" });
+    if (!(await group.isVisible().catch(() => false))) await win.getByRole("button", { name: "Edit servers" }).click();
+    await group.getByLabel("SMTP server").fill(gm.host);
+    await group.getByLabel("SMTP port").fill(String(gm.smtpPort));
+    if (await group.getByRole("checkbox").first().isChecked()) await group.getByRole("checkbox").first().click();
+    await group.getByLabel("Username").fill("carol");
+    await sh.shot("40-send-only-form");
+    await win.getByRole("button", { name: "Connect" }).click();
+    await win.getByText("Send only").first().waitFor({ state: "visible" });
+    await sh.shot("41-send-only-account");
+    await closeSettings(win);
+    await win.evaluate(async () => {
+      const relay = (await window.flint.listAccounts()).find((a) => a.sendOnly)!;
+      const d = await window.flint.createDraft({ mode: "new", accountId: relay.id });
+      await window.flint.updateDraft(d.id, { to: [{ name: "", address: "alice@test.local" }], subject: "From the send-only account", html: "<p>hi</p>", track: false });
+      await window.flint.sendDraft(d.id);
+    });
+    await goTo(win, "Inbox");
+    await win.locator('[role="option"]', { hasText: "From the send-only account" }).first().waitFor({ state: "visible", timeout: 30_000 });
+  });
+
+  await step("the Flint name moves to the edge in full screen", async () => {
+    await setSize(l, 1440, 900);
+    const left = () => sidebar(win).getByText("Flint", { exact: true }).first().evaluate((e) => e.getBoundingClientRect().left);
+    // The event alone: really entering full screen would take over the screen of whoever runs this.
+    const send = (on: boolean) => l.app.evaluate(({ BrowserWindow }, v) => BrowserWindow.getAllWindows()[0]!.webContents.send("flint:full-screen", v), on);
+    const beside = await left();
+    await send(true);
+    await sleep(600);
+    const edge = await left();
+    await send(false);
+    if (!(edge < beside - 40)) throw new Error(`expected the name to move left, ${beside} -> ${edge}`);
+    return `${beside} -> ${edge}`;
+  });
+
   failed = results.some((r) => !r.ok);
 } finally {
   console.log("\n--- app logs (tail) ---\n" + l.logs.join("").slice(-2500));

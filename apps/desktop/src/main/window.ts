@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, clipboard, dialog, nativeTheme, screen, shell } from "electron";
 import { logger } from "@flint/core/log";
+import { CHANNELS } from "../preload/channels";
 import { findPerchApp, linkMenuTemplate, openInPerch } from "./perch";
 import { lockNavigation } from "./security";
 import { planeBackground } from "./theme";
@@ -38,6 +39,11 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
   };
   nativeTheme.on("updated", onTheme);
   win.on("closed", () => nativeTheme.off("updated", onTheme));
+
+  const sendFullScreen = (): void => win.webContents.send(CHANNELS.fullScreen, win.isFullScreen());
+  win.on("enter-full-screen", sendFullScreen);
+  win.on("leave-full-screen", sendFullScreen);
+  win.webContents.on("did-finish-load", sendFullScreen);
 
   watchRenderer(win);
   addLinkMenu(win);

@@ -454,4 +454,7 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX IF NOT EXISTS messages_meta_cover ON messages (id, seen, draft, thread_id, account_id, date, has_attachments);
   CREATE INDEX IF NOT EXISTS messages_thread_meta ON messages (thread_id, draft, seen, date DESC, has_attachments);
   `,
+  /* 16: accounts that only send: no incoming server, no sync, Sent copies kept on this computer. */ `
+  ALTER TABLE accounts ADD COLUMN send_only INTEGER NOT NULL DEFAULT 0;
+  `,
 ];

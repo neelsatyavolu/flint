@@ -1,12 +1,14 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { memorySecrets, type Platform } from "../src/platform";
 import { createFlintService, type FlintService, type ServiceOptions } from "../src/service";
 import { SECRET_MASK, GOOGLE_SECRET_KEY } from "../src/service/googleSecret";
 import { mailHostName } from "../src/service/connectionCheck";
 import { describeConnectError, isLookupFailure } from "../src/mail/connect";
+import { openDb } from "../src/db/open";
+import { Store } from "../src/store";
 import { FlintError, type FlintEvent } from "../src/types";
 
 const services: FlintService[] = [];
@@ -53,6 +55,31 @@ describe("Google account without a Gmail inbox", () => {
     await service.updateSettings({ google: { clientId: "cid", clientSecret: "sec" } });
     const account = await service.addGoogleAccount();
     expect(account).toMatchObject({ email: "me@gmail.com", provider: "gmail", authKind: "oauth_google" });
+  });
+
+  it("checks a send-only Google account over SMTP alone, never the mailbox", async () => {
+    const mailbox = vi.fn(async () => undefined);
+    const smtp = vi.fn(async () => ({ imap: "ok", smtp: "ok" }));
+    const { service } = await boot({ googleAuth: async () => ({ ...signIn, email: "me@gmail.com" }), googleMailboxCheck: mailbox, connectionCheck: smtp });
+    await service.updateSettings({ google: { clientId: "cid", clientSecret: "sec" } });
+    expect(await service.addGoogleAccount({ sendOnly: true })).toMatchObject({ sendOnly: true, smtpHost: "smtp.gmail.com" });
+    // Signing in again keeps the mode without being told it.
+    expect(await service.addGoogleAccount()).toMatchObject({ sendOnly: true });
+    expect(mailbox).not.toHaveBeenCalled();
+    expect(smtp).toHaveBeenCalledTimes(2);
+    expect(smtp).toHaveBeenLastCalledWith(expect.objectContaining({ smtpHost: "smtp.gmail.com" }), { user: "me@gmail.com", accessToken: "AT" }, true);
+  });
+
+  it("puts Google's servers back when a password account switches to Google sign-in", async () => {
+    const dbPath = join(mkdtempSync(join(tmpdir(), "flint-w4-db-")), "flint.db");
+    const store = new Store(openDb(dbPath));
+    store.createAccount({ email: "me@gmail.com", name: "Me", provider: "imap", authKind: "password", imapHost: "imap.relay.test", imapPort: 993, imapSecure: true, smtpHost: "smtp.relay.test", smtpPort: 465, smtpSecure: true, username: "relay-user", enabled: false });
+    store.db.close();
+    const { service } = await boot({ dbPath, googleAuth: async () => ({ ...signIn, email: "me@gmail.com" }), googleMailboxCheck: async () => undefined });
+    await service.updateSettings({ google: { clientId: "cid", clientSecret: "sec" } });
+    expect(await service.addGoogleAccount()).toMatchObject({ authKind: "oauth_google", provider: "gmail", imapHost: "imap.gmail.com", smtpHost: "smtp.gmail.com", username: "me@gmail.com" });
+    const [account] = await service.listAccounts();
+    await expect(service.updateAccount(account!.id, { smtpHost: "smtp.relay.test" })).rejects.toMatchObject({ code: "invalid" });
   });
 
   it("records the calendar scope Google granted, in the account and the saved sign-in", async () => {
@@ -156,8 +183,6 @@ describe("Google client secret storage", () => {
     const dir = mkdtempSync(join(tmpdir(), "flint-w4db-"));
     const dbPath = join(dir, "flint.db");
     const secrets = memorySecrets();
-    const { Store } = await import("../src/store");
-    const { openDb } = await import("../src/db/open");
     const store = new Store(openDb(dbPath));
     store.updateSettings({ google: { clientId: "cid", clientSecret: "OLD-SECRET" } });
     store.db.close();
@@ -172,8 +197,6 @@ describe("Google client secret storage", () => {
 
 describe("startup re-categorization", () => {
   it("re-labels existing mail once, when the categorizer version is older", async () => {
-    const { Store } = await import("../src/store");
-    const { openDb } = await import("../src/db/open");
     const { msg, seedImap } = await import("../src/store/testkit");
     const dbPath = join(mkdtempSync(join(tmpdir(), "flint-w4cat-")), "flint.db");
     const store = new Store(openDb(dbPath));

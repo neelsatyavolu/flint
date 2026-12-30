@@ -175,6 +175,11 @@ export class IngestRepo {
     return this.q.all<{ uid: number }>("SELECT uid FROM messages WHERE folder_id = ? AND uid >= ? ORDER BY uid", folderId, minUid ?? 0).map((r) => r.uid);
   }
 
+  /** The highest UID in this folder, or 0 when it is empty. */
+  maxLocalUid(folderId: FolderId): number {
+    return this.q.get<{ uid: number | null }>("SELECT MAX(uid) AS uid FROM messages WHERE folder_id = ?", folderId)?.uid ?? 0;
+  }
+
   // ---- internals
 
   #folderMap(accountId: AccountId): Map<string, { id: number; role: string | null }> {

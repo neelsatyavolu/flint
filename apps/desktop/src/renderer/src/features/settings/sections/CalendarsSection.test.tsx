@@ -11,14 +11,15 @@ const wrap = (ui: React.ReactNode) => render(<ToastProvider><SettingsProvider>{u
 describe("CalendarsSection", () => {
   it("shows hint rows for mail accounts without a calendar", async () => {
     wrap(<CalendarsSection />);
-    const hints = await screen.findAllByText(/are answered by email\. Add a calendar to update your calendar too\./);
-    expect(hints.length).toBeGreaterThan(0);
+    expect(await screen.findByText("Accounts without a calendar")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Add a calendar for / }).length).toBeGreaterThan(0);
   });
 
   it("adds an iCloud calendar, validating first, and shows the addresses it covers", async () => {
     const add = vi.spyOn(flint, "addCalDavAccount");
     wrap(<CalendarsSection />);
-    fireEvent.click(await screen.findByRole("button", { name: "Add iCloud Calendar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add calendar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "iCloud Calendar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add calendar" }));
     expect(await screen.findByText("Enter your Apple ID.")).toBeTruthy();
     expect(add).not.toHaveBeenCalled();

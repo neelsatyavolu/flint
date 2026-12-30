@@ -19,7 +19,7 @@ export type AccountsApi = Pick<FlintApi,
   "listAccounts" | "autoconfig" | "testConnection" | "addAccount" | "addGoogleAccount" | "updateAccount" | "removeAccount">;
 
 const serverSchema = z.object({
-  imapHost: z.string().trim().min(1), imapPort: z.number().int().min(1).max(65535), imapSecure: z.boolean(),
+  imapHost: z.string().trim(), imapPort: z.number().int().min(1).max(65535), imapSecure: z.boolean(),
   smtpHost: z.string().trim().min(1), smtpPort: z.number().int().min(1).max(65535), smtpSecure: z.boolean(),
   username: z.string().trim().min(1),
 });
@@ -30,7 +30,9 @@ const addInput = z.object({
   password: z.string().min(1, "Enter the password."),
   provider: z.enum(["gmail", "imap"]).optional(),
   server: serverSchema.optional(),
+  sendOnly: z.boolean().optional(),
 });
+const googleOptions = z.object({ sendOnly: z.boolean().optional() });
 const patchSchema = z.object({
   name: z.string().trim().max(200),
   color: z.string().max(40).nullable(),
@@ -56,7 +58,8 @@ const serverOf = (s: ServerConfig): ServerConfig => ({
 
 type Resolved = { server: ServerConfig; provider: Provider };
 
-async function resolveServer(input: z.infer<typeof addInput>): Promise<Resolved> {
+async function resolveServer(input: z.infer<typeof addInput>, sendOnly: boolean): Promise<Resolved> {
+  if (input.server && !sendOnly && input.server.imapHost === "") throw new FlintError("invalid", "Enter the incoming mail server.");
   if (input.server) return { server: input.server, provider: input.provider ?? "imap" };
   const found = await detectServers(input.email);
   return { server: serverOf(found), provider: input.provider ?? found.provider };
@@ -70,16 +73,25 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
     await platform.secrets.set(secretKey(accountId), JSON.stringify(secret));
   }
 
+  /** Adding an account in the other mode would silently start or stop its incoming mail, so that takes removing it first. */
+  function requireSameMode(existing: Account | null, sendOnly: boolean | undefined): void {
+    if (!existing || sendOnly === undefined || sendOnly === existing.sendOnly) return;
+    throw new FlintError("conflict", existing.sendOnly
+      ? `${existing.email} is already added for sending only. Remove it first to receive its mail too.`
+      : `${existing.email} is already added, and you can send from it.`);
+  }
+
   /** Logs in to the new servers with the saved credentials; throws unless both answer. Returns the patch to save. */
   async function checkNewServer(before: Account, patch: z.infer<typeof patchSchema>): Promise<z.infer<typeof patchSchema>> {
     const server = serverOf({ ...before, ...patch });
+    if (!before.sendOnly && server.imapHost === "") throw new FlintError("invalid", "Enter the incoming mail server.");
     const auth = await resolveAuth({ ...before, username: server.username }, {
       secrets: platform.secrets,
       google: () => ctx.googleClient() ?? { clientId: "", clientSecret: "" },
       fetch: (url, init) => ctx.fetch(url, init),
       now: ctx.now,
     });
-    const result = await checkConnection(server, auth);
+    const result = await checkConnection(server, auth, before.sendOnly);
     if (result.imap !== "ok") throw new FlintError("auth", result.imap);
     if (result.smtp !== "ok") throw new FlintError("auth", result.smtp);
     return result.smtpSecure === undefined ? patch : { ...patch, smtpSecure: result.smtpSecure };
@@ -103,28 +115,31 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
 
     async testConnection(raw) {
       const input = parse(addInput, raw);
-      const { server } = await resolveServer(input);
-      return checkConnection(server, { user: server.username, pass: input.password });
+      const sendOnly = input.sendOnly ?? store.getAccountByEmail(input.email)?.sendOnly ?? false;
+      const { server } = await resolveServer(input, sendOnly);
+      return checkConnection(server, { user: server.username, pass: input.password }, sendOnly);
     },
 
     async addAccount(raw) {
       const input = parse(addInput, raw);
-      const { server, provider } = await resolveServer(input);
+      const existing = store.getAccountByEmail(input.email);
+      requireSameMode(existing, input.sendOnly);
+      const sendOnly = existing?.sendOnly ?? input.sendOnly ?? false;
+      const { server, provider } = await resolveServer(input, sendOnly);
       const password = provider === "gmail" ? input.password.replace(/\s+/g, "") : input.password;
-      const result = await checkConnection(server, { user: server.username, pass: password });
+      const result = await checkConnection(server, { user: server.username, pass: password }, sendOnly);
       if (result.imap !== "ok") throw new FlintError("auth", result.imap);
       if (result.smtp !== "ok") throw new FlintError("auth", result.smtp);
 
       // Bridge: the SMTP mode that worked (STARTTLS instead of implicit SSL) is what gets saved.
       const working = result.smtpSecure === undefined ? server : { ...server, smtpSecure: result.smtpSecure };
-      const existing = store.getAccountByEmail(input.email);
       let account: Account;
       if (existing) {
         // Signing in again: keep the mail, replace the credentials and server settings, reconnect.
         account = store.updateAccount(existing.id, { ...working, provider, authKind: "password", enabled: true });
         await saveCredentials(account.id, { password });
       } else {
-        account = store.createAccount({ email: input.email, name: input.name, provider, authKind: "password", ...working });
+        account = store.createAccount({ email: input.email, name: input.name, provider, authKind: "password", ...working, sendOnly });
         applyRememberedSparkDefaults(ctx, account);
         await saveCredentials(account.id, { password });
       }
@@ -133,26 +148,33 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
       return account;
     },
 
-    async addGoogleAccount() {
+    async addGoogleAccount(rawOptions) {
+      const { sendOnly } = parse(googleOptions, rawOptions ?? {});
       const client = ctx.googleClient();
       if (!client) throw new FlintError("invalid", "Add a Google client ID and secret in Settings, then try again.");
       const signIn = await (ctx.options.googleAuth ?? startGoogleAuth)({ ...client, openExternal: platform.openExternal, now: ctx.now });
       const secret = { accessToken: signIn.accessToken, refreshToken: signIn.refreshToken, expiresAt: signIn.expiresAt, ...(signIn.scope ? { scope: signIn.scope } : {}) };
       const calendarScope = hasCalendarScope(signIn.scope);
       const email = signIn.email.toLowerCase();
-      // A Google account can exist without Gmail (mail hosted elsewhere). Find out before saving anything.
-      await (ctx.options.googleMailboxCheck ?? checkGoogleMailbox)({ ...serverOf({ ...KNOWN_PROVIDERS["gmail.com"]!, username: email }) }, email, signIn.accessToken, ctx.options.resolveMx);
       const existing = store.getAccountByEmail(email);
+      requireSameMode(existing, sendOnly);
+      const server = serverOf({ ...KNOWN_PROVIDERS["gmail.com"]!, username: email });
+      if (existing?.sendOnly ?? sendOnly) {
+        const result = await (ctx.options.connectionCheck ?? checkConnection)(server, { user: email, accessToken: signIn.accessToken }, true);
+        if (result.smtp !== "ok") throw new FlintError("auth", result.smtp);
+      } else {
+        // A Google account can exist without Gmail (mail hosted elsewhere). Find out before saving anything.
+        await (ctx.options.googleMailboxCheck ?? checkGoogleMailbox)(server, email, signIn.accessToken, ctx.options.resolveMx);
+      }
       let account: Account;
       if (existing) {
-        account = store.updateAccount(existing.id, { authKind: "oauth_google", enabled: true, calendarScope });
+        // Google's own servers replace whatever was saved, so its token never goes to another host.
+        account = store.updateAccount(existing.id, { ...server, provider: "gmail", authKind: "oauth_google", enabled: true, calendarScope });
         await saveCredentials(account.id, secret);
       } else {
-        const gmail = KNOWN_PROVIDERS["gmail.com"]!;
         account = store.createAccount({
-          email, name: signIn.name, provider: "gmail", authKind: "oauth_google", username: email,
-          imapHost: gmail.imapHost, imapPort: gmail.imapPort, imapSecure: gmail.imapSecure,
-          smtpHost: gmail.smtpHost, smtpPort: gmail.smtpPort, smtpSecure: gmail.smtpSecure,
+          email, name: signIn.name, provider: "gmail", authKind: "oauth_google", ...server,
+          sendOnly: sendOnly ?? false,
         });
         if (calendarScope) account = store.updateAccount(account.id, { calendarScope });
         applyRememberedSparkDefaults(ctx, account);
@@ -169,6 +191,8 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
       const patch = parse(patchSchema, rawPatch);
       const before = store.requireAccount(id);
       const serverChanged = SERVER_FIELDS.some((key) => patch[key] !== undefined && patch[key] !== before[key]);
+      // Checking a server signs in to it, and a Google token must only ever reach Google.
+      if (serverChanged && before.authKind === "oauth_google") throw new FlintError("invalid", "This account signs in with Google, so its servers can't be changed.");
       const checked = serverChanged ? await checkNewServer(before, patch) : patch;
       const account = store.updateAccount(id, checked);
       if (serverChanged || (patch.enabled !== undefined && patch.enabled !== before.enabled)) await ctx.syncs.restart(id);

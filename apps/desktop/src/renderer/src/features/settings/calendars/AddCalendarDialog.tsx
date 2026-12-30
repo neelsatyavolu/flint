@@ -13,6 +13,8 @@ type Props = {
   /** An address to cover from the start, e.g. the one an invitation was sent to. */
   address?: string;
   onClose: () => void;
+  /** Back to the list of providers. */
+  onBack: () => void;
   onAdded: (account: CalendarAccount) => void;
 };
 
@@ -58,15 +60,15 @@ function HowTo({ kind }: { kind: CalendarKind }) {
 }
 
 /** One dialog for all four ways to add a calendar. The form is remounted per kind so fields start empty. */
-export function AddCalendarDialog({ kind, address, onClose, onAdded }: Props): JSX.Element {
+export function AddCalendarDialog({ kind, address, onClose, onBack, onAdded }: Props): JSX.Element {
   return (
-    <Dialog open={kind !== null} onClose={onClose} title={kind ? `Add ${KIND_LABEL[kind]}` : "Add calendar"} width={520}>
+    <Dialog open={kind !== null} onClose={onClose} onBack={onBack} title={kind ? `Add ${KIND_LABEL[kind]}` : "Add calendar"} width={460}>
       {kind ? <AddForm key={kind} kind={kind} address={address} onClose={onClose} onAdded={onAdded} /> : null}
     </Dialog>
   );
 }
 
-function AddForm({ kind, address, onClose, onAdded }: Omit<Props, "kind"> & { kind: CalendarKind }) {
+function AddForm({ kind, address, onClose, onAdded }: Omit<Props, "kind" | "onBack"> & { kind: CalendarKind }) {
   const [url, setUrl] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

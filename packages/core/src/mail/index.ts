@@ -15,6 +15,7 @@ export {
 export { ServerActions, type ActionError, type ActionReport } from "./actions";
 export { oneShotRunner, withMailbox, type ImapRunner } from "./runner";
 export { AccountSync, type AccountSyncOptions } from "./sync/accountSync";
+export { SendOnlySync, storeSentCopy } from "./sendOnly";
 export { walkStructure } from "./sync/bodystructure";
 export { classifyMailboxes, gmailLabelPaths } from "./sync/folders";
 export { safeFilename } from "./sync/attachments";

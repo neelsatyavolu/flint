@@ -51,6 +51,8 @@ function idleFocus(): boolean {
 export function escapeStep(): boolean {
   const n = navStore.getState();
   if (n.overlay !== null) return false;
+  // A dialog, menu or list over Settings closes itself and leaves Settings open.
+  if (n.settingsOpen && document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return false;
   if (n.selected.length) n.clearSelected();
   else if (n.openId !== null) n.openThread(null);
   else if (n.searchOpen) n.closeSearch();

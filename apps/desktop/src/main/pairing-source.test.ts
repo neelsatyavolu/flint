@@ -6,7 +6,7 @@ import { macName, serviceBundleSource } from "./pairing-source";
 
 const account = (id: string, authKind: Account["authKind"]): Account => ({
   id, email: `${id}@example.com`, name: id, provider: authKind === "oauth_google" ? "gmail" : "imap", authKind, color: null, sortOrder: 0, enabled: true, aliases: [],
-  createdAt: 1, showInUnified: true, avatarSource: null, avatarUpdatedAt: null, calendarScope: false, imapHost: "imap.example.com", imapPort: 993, imapSecure: true,
+  createdAt: 1, sendOnly: false, showInUnified: true, avatarSource: null, avatarUpdatedAt: null, calendarScope: false, imapHost: "imap.example.com", imapPort: 993, imapSecure: true,
   smtpHost: "smtp.example.com", smtpPort: 465, smtpSecure: true, username: `${id}@example.com`,
 });
 

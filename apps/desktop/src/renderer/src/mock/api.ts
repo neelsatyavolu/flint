@@ -118,7 +118,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       const cfg = input.server ?? (await api.autoconfig(input.email)) ?? { imapHost: "", imapPort: 993, imapSecure: true, smtpHost: "", smtpPort: 587, smtpSecure: false, username: input.email };
       const account: Account = {
         ...cfg, id: `acc_${nextId(state, "account")}x`, email: input.email, name: input.name, provider: input.provider ?? "imap", authKind: "password", color: "#8f7fb5",
-        sortOrder: state.accounts.length, enabled: true, aliases: [], createdAt: now(), showInUnified: true, avatarSource: null, avatarUpdatedAt: null, calendarScope: false,
+        sortOrder: state.accounts.length, enabled: true, sendOnly: input.sendOnly ?? false, aliases: [], createdAt: now(), showInUnified: true, avatarSource: null, avatarUpdatedAt: null, calendarScope: false,
       };
       state.accounts = [...state.accounts, account];
       const roles = [["inbox", "Inbox"], ["sent", "Sent"], ["drafts", "Drafts"], ["archive", "Archive"], ["trash", "Trash"], ["spam", "Spam"]] as const;
@@ -127,9 +127,9 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       emit({ type: "mail_changed", accountId: account.id, threadIds: [] });
       return account;
     },
-    async addGoogleAccount() {
+    async addGoogleAccount(options) {
       await sleep(Math.max(latency, 600));
-      return api.addAccount({ email: `new.account${state.accounts.length}@gmail.com`, name: "Alex Rivera", password: "oauth", provider: "gmail" });
+      return api.addAccount({ email: `new.account${state.accounts.length}@gmail.com`, name: "Alex Rivera", password: "oauth", provider: "gmail", sendOnly: options?.sendOnly });
     },
     async updateAccount(id, patch) {
       const current = state.accounts.find((a) => a.id === id);

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import type { Account } from "@flint/core";
 import { flint } from "../../../lib/api";
-import { Avatar, Button, Dialog, Toggle, useToast } from "../../../ui";
+import { Avatar, Button, Toggle, useToast } from "../../../ui";
 import { AddAccount } from "../../onboarding/AddAccount";
 import { AccountDetail } from "../accounts/AccountDetail";
-import { describeStatus } from "../accounts/accountStatus";
+import { accountStatus } from "../accounts/accountStatus";
 import { SectionPage } from "../fields";
 import { errorText, useAccounts, useUpdateAccount } from "../useAccounts";
 import styles from "../settings.module.css";
@@ -65,13 +65,14 @@ export function AccountsSection({ page }: { page?: string }) {
 
   const list = accounts ?? [];
   return (
-    <SectionPage title="Accounts" description="Mail accounts Flint syncs. Changes apply at once.">
-      <div className={styles.listActions}>
-        <Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setAdding(true)}>Add account</Button>
-      </div>
+    <SectionPage
+      title="Accounts"
+      description="Switch an account off to pause it. Its mail stays on this computer."
+      actions={<Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setAdding(true)}>Add account</Button>}
+    >
       <div className={styles.listTop}>
         {list.map((a) => {
-          const status = describeStatus(syncOf(a.id), a.enabled);
+          const status = accountStatus(a, syncOf(a.id));
           const isOpen = open === a.id;
           return (
             <div key={a.id} className={styles.hair}>
@@ -83,16 +84,14 @@ export function AccountsSection({ page }: { page?: string }) {
                   aria-label={`${a.email}, ${isOpen ? "hide" : "show"} details`}
                   onClick={() => setOpen(isOpen ? null : a.id)}
                 >
-                  {isOpen ? <ChevronDown size={14} strokeWidth={1.5} color="var(--fg-3)" aria-hidden /> : <ChevronRight size={14} strokeWidth={1.5} color="var(--fg-3)" aria-hidden />}
                   <Avatar address={a.email} name={a.name} accountId={a.id} size={32} />
                   <span className={styles.rowGrow}>
                     <span className={`${styles.rowTitle} ${styles.block}`}>{a.email}</span>
-                    <span className={`${styles.mono} ${styles[status.tone]} ${styles.block}`}>{a.name} · {status.text}</span>
+                    <span className={`${styles.mono} ${status.tone === "ok" ? styles.muted : styles[status.tone]} ${styles.block}`}>{a.name} · {status.text}</span>
                   </span>
-                  <span className={styles.dot} style={{ background: a.color ?? "var(--line-strong)" }} aria-hidden />
+                  <ChevronDown size={16} strokeWidth={1.5} className={`${styles.chevron} ${isOpen ? styles.chevronOpen : ""}`} aria-hidden />
                 </button>
-                <span className={`t-data ${styles.muted}`} aria-hidden>Sync</span>
-                <Toggle checked={a.enabled} label={`Sync ${a.email}`} onChange={(enabled) => void patch(a.id, { enabled })} />
+                <Toggle checked={a.enabled} label={a.sendOnly ? `Send from ${a.email}` : `Sync ${a.email}`} onChange={(enabled) => void patch(a.id, { enabled })} />
               </div>
               {isOpen ? (
                 <AccountDetail
@@ -110,12 +109,8 @@ export function AccountsSection({ page }: { page?: string }) {
         {!loading && list.length === 0 ? <p className={styles.empty}>No accounts yet. Add one to start syncing.</p> : null}
       </div>
 
-      <Dialog open={adding} onClose={() => setAdding(false)} title="Add account" width={520}>
-        <AddAccount onDone={() => { setAdding(false); refetch(); }} onCancel={() => setAdding(false)} />
-      </Dialog>
-      <Dialog open={reauth !== null} onClose={() => setReauth(null)} title="Sign in again" width={520}>
-        {reauth ? <AddAccount reauth={reauth} onDone={() => { setReauth(null); refetch(); }} onCancel={() => setReauth(null)} /> : null}
-      </Dialog>
+      {adding ? <AddAccount onDone={() => { setAdding(false); refetch(); }} onCancel={() => setAdding(false)} /> : null}
+      {reauth ? <AddAccount reauth={reauth} onDone={() => { setReauth(null); refetch(); }} onCancel={() => setReauth(null)} /> : null}
     </SectionPage>
   );
 }

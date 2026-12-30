@@ -1,6 +1,7 @@
 import { logger } from "../log";
 import type { Platform } from "../platform";
 import { resolveAuth, type GoogleClient } from "../mail/connect";
+import { SendOnlySync } from "../mail/sendOnly";
 import { AccountSync, type AccountSyncOptions } from "../mail/sync/accountSync";
 import type { Store } from "../store";
 import type { AccountId, FlintEvent, Settings, SyncStatus } from "../types";
@@ -112,7 +113,8 @@ export class SyncManager {
 
   #create(accountId: AccountId): AccountSync {
     const { store, platform, getSettings, googleClient, emit, fetch: fetchImpl, tuning } = this.#d;
-    const sync = new AccountSync({
+    const Sync = store.getAccount(accountId)?.sendOnly ? SendOnlySync : AccountSync;
+    const sync = new Sync({
       store,
       accountId,
       dataDir: platform.dataDir,

@@ -69,7 +69,7 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 ## 5. Screens
 
-**Sidebar.** Icon and label on every row, count at right. Home, Inbox (accounts under it), Pins, Snoozed, Drafts, Sent. More holds Scheduled, Archive, Trash, Spam, Blocked, Read receipts, Agent activity and folders. Agent activity moves up when an agent waits for approval. Then Projects and Recents. Ask Flint and Settings stay at the bottom. More opens when mail is dragged over it, so everything in it remains a drop target.
+**Sidebar.** The mark and "Flint" at the top, beside the window buttons; in full screen they move to the left edge, and the icon rail leaves them out. Icon and label on every row, count at right. Home, Inbox (accounts under it), Pins, Snoozed, Drafts, Sent. More holds Scheduled, Archive, Trash, Spam, Blocked, Read receipts, Agent activity and folders. Agent activity moves up when an agent waits for approval. Then Projects and Recents. Ask Flint and Settings stay at the bottom. More opens when mail is dragged over it, so everything in it remains a drop target.
 
 **List.** 64px rows, two lines: sender and time; subject with the message text after it. 36px picture, unread dot at its left, account color as a small dot on the picture. Trailing marks are limited to what changes a decision: an event's time, a code, the message count. Hover shows a checkbox over the picture and the four quick actions over the time. Filters, Focused inbox and selection share one menu.
 
@@ -81,13 +81,17 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 **Home.** Greeting and who is waiting, then approvals, Needs reply, Catch me up, Today, unread mail from people, pinned, awaiting reply, receipts and drafts. Blocks with nothing in them don't show, and nobody is listed under both Needs reply and Unread. A photo background is optional; text sits on it only in the band at the top, over a scrim.
 
-**Settings and lists.** A 720–760px column. Settings rows: icon, title, one-line explanation, control. Row lines are `--line`; groups are separated by space.
+**Settings and lists.** The section list is grouped: App, Mail, Connections, Flint. A 720–760px column. A page's one main action sits at the right of its title. Long explanations and rarely used options fold behind a line with a chevron. Settings rows: icon, title, one-line explanation, control. Row lines are `--line`; groups are separated by space.
+
+**Adding an account.** One list of providers, each with its own logo in full color on a white tile, then a line, then Send-only address. The only place other companies' colors appear. One step shows at a time, with a back arrow by the title, and the first-run page uses the same list under the mark.
 
 **Empty and error states.** One plain line in `--fg-3` and at most one ghost button.
 
 ## 6. Icons
 
 Lucide, 16–17px, stroke 1.5–1.75, `--fg-2`, `--fg` when current. Never filled, never colored except for state.
+
+**The mark.** An F of three cut facets, like knapped stone: two in `--fg`, and the short arm in `--accent`, the spark. `ui/FlintMark.tsx` in the app, `apps/desktop/build/icon.svg` for the icon, `site/public/favicon.svg` on the site and `FlintMark` in the iPhone app. Don't recolor it, outline it or put it on a tint.
 
 ## 7. Motion
 
@@ -108,7 +112,7 @@ Plain and short, sentence case, no exclamation marks. Buttons are verbs. Errors 
 
 ## 9. Don'ts
 
-- Orange on anything but unread, focus and Send.
+- Orange on anything but unread, focus, Send and the mark.
 - Colored left borders, gradients, glass, glow.
 - Two rules in a row, or a rule directly under a heading.
 - A second typeface, uppercase labels, letterspacing.

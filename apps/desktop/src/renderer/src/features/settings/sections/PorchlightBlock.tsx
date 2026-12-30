@@ -61,8 +61,7 @@ export function PorchlightBlock() {
 
   const connection = status?.connection ?? null;
   return (
-    <div className={styles.group}>
-      <h3 className={`t-label ${styles.groupLabel}`}>Porchlight</h3>
+    <div>
       {status === null ? <Skeleton height={80} /> : (
         <div className={styles.row}>
           <Package size={18} strokeWidth={1.5} color="var(--fg-2)" aria-hidden />
@@ -82,7 +81,7 @@ export function PorchlightBlock() {
             ) : (
               <p className={styles.muted}>Track packages from your shipping mail in Porchlight.</p>
             )}
-            <p className={`${styles.muted} ${styles.padTop}`}>Flint sends the carrier, tracking number, sender name, subject and date of shipping mail from the last 30 days and new mail. Never the message itself.</p>
+            <p className={styles.muted}>Flint sends the carrier, tracking number, sender name, subject and date of shipping mail from the last 30 days and new mail. Never the message itself.</p>
           </div>
           <div className={styles.inline}>
             {connection ? <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void disconnect()}>{busy === "disconnect" ? "Disconnecting…" : "Disconnect"}</Button> : null}

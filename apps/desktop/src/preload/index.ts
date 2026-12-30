@@ -61,6 +61,11 @@ ipcRenderer.on(CHANNELS.flushDrafts, () => {
     .finally(() => ipcRenderer.send(CHANNELS.draftsFlushed));
 });
 
+// The sidebar header moves into the window buttons' place while they are hidden.
+ipcRenderer.on(CHANNELS.fullScreen, (_e, on: unknown) => {
+  document.documentElement.toggleAttribute("data-fullscreen", on === true);
+});
+
 const flintHost: FlintHost = {
   platform: process.platform,
   openExternal: (url) => ipcRenderer.invoke(CHANNELS.openExternal, url) as Promise<void>,

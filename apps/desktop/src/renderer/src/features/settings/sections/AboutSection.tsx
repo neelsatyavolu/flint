@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, HardDrive, Scale } from "lucide-react";
 import { FlintMark, SettingsRow } from "../../../ui";
 import { SectionPage, SelectRow } from "../fields";
 import { useSettingsStore } from "../settingsStore";
@@ -12,7 +12,7 @@ const UPDATE_COPY = {
 } as const;
 
 /** Keep in step with apps/desktop/package.json. */
-export const APP_VERSION = "1.2.1";
+export const APP_VERSION = "1.3.0";
 
 export function AboutSection() {
   const { settings, save } = useSettingsStore();
@@ -20,14 +20,12 @@ export function AboutSection() {
   return (
     <SectionPage title="About">
       <div className={styles.inline} style={{ padding: "var(--s-5) 0" }}>
-        <FlintMark size={40} />
+        <FlintMark size={40} spark />
         <div>
           <div className="t-title">Flint</div>
           <div className={`${styles.mono} ${styles.muted}`}>Version {APP_VERSION}</div>
         </div>
       </div>
-      <SettingsRow title="Free" description="Flint is free. No account, no tracking of you." />
-      <SettingsRow title="License" description="MIT. You can read, change and share the source at github.com/neelsatyavolu/flint." />
       <SelectRow
         icon={<Download size={18} strokeWidth={1.5} />}
         title="Updates"
@@ -41,7 +39,8 @@ export function AboutSection() {
         ]}
         onChange={(v) => void save({ updates: { mode: v } })}
       />
-      <SettingsRow title="Your mail stays on this computer" description="Mail is cached in a local database. Flint talks to your mail provider, and to an AI provider only when you use an AI feature." />
+      <SettingsRow icon={<HardDrive size={18} strokeWidth={1.5} />} title="Your mail stays on this computer" description="Flint talks to your mail provider, and to an AI provider only for AI features." />
+      <SettingsRow icon={<Scale size={18} strokeWidth={1.5} />} title="Free and open source" description="No account, no tracking of you. MIT license, source at github.com/neelsatyavolu/flint." />
     </SectionPage>
   );
 }

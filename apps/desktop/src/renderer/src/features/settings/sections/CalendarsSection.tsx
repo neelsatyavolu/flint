@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, Plus } from "lucide-react";
 import { calendarCovers, type CalendarAccount } from "@flint/core/types";
 import { flint } from "../../../lib/api";
 import { Button, Dialog, useToast } from "../../../ui";
+import { ProviderList, ProviderRow } from "../../onboarding/ProviderRow";
 import { SectionPage } from "../fields";
 import { errorText, useAccounts } from "../useAccounts";
 import { AddCalendarDialog } from "../calendars/AddCalendarDialog";
@@ -12,7 +13,6 @@ import { useCalendars } from "../calendars/useCalendars";
 import styles from "../settings.module.css";
 
 const KINDS: CalendarKind[] = ["google", "icloud", "fastmail", "other"];
-const ADD_LABEL: Record<CalendarKind, string> = { google: "Add Google Calendar", icloud: "Add iCloud Calendar", fastmail: "Add Fastmail Calendar", other: "Add other CalDAV" };
 
 /** The deep-link page under Calendars: an email address opens the chooser with that address filled in. */
 export function calendarPage(page: string | undefined): string | null {
@@ -30,6 +30,7 @@ export function CalendarsSection({ page }: { page?: string }) {
   const { calendars, loading, refetch } = useCalendars();
   const { accounts } = useAccounts();
   const [open, setOpen] = useState<string | null>(null);
+  // Open while not null; holds the address a calendar is wanted for, or "".
   const [choosing, setChoosing] = useState<string | null>(null);
   const [kind, setKind] = useState<CalendarKind | null>(null);
   const [address, setAddress] = useState<string | undefined>(undefined);
@@ -44,7 +45,7 @@ export function CalendarsSection({ page }: { page?: string }) {
   }, [page]);
 
   const list = calendars ?? [];
-  const uncovered = (accounts ?? []).filter((a) => a.enabled && !calendarCovers(a, list));
+  const uncovered = (accounts ?? []).filter((a) => a.enabled && !a.sendOnly && !calendarCovers(a, list));
 
   const start = (k: CalendarKind, addr?: string) => { setChoosing(null); setAddress(addr); setKind(k); };
   const guard = async (fn: () => Promise<unknown>, fallback: string) => {
@@ -57,12 +58,11 @@ export function CalendarsSection({ page }: { page?: string }) {
   };
 
   return (
-    <SectionPage title="Calendars" description="Where Flint answers invitations, whatever mail account they arrive on. Changes apply at once.">
-      <div className={styles.calendarAdds}>
-        {KINDS.map((k) => (
-          <Button key={k} size="sm" variant={k === "google" ? "primary" : "ghost"} icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => start(k)}>{ADD_LABEL[k]}</Button>
-        ))}
-      </div>
+    <SectionPage
+      title="Calendars"
+      description="Where Flint answers invitations, whichever account they arrive on."
+      actions={<Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setChoosing("")}>Add calendar</Button>}
+    >
       <div className={styles.listTop}>
         {list.map((c) => {
           const isOpen = open === c.id;
@@ -71,13 +71,13 @@ export function CalendarsSection({ page }: { page?: string }) {
             <div key={c.id} className={styles.hair}>
               <div className={`${styles.row} ${styles.rowBare}`}>
                 <button type="button" className={`${styles.rowGrow} ${styles.bareBtn} ${styles.disclosure}`} aria-expanded={isOpen} aria-label={`${c.name}, ${isOpen ? "hide" : "show"} details`} onClick={() => setOpen(isOpen ? null : c.id)}>
-                  {isOpen ? <ChevronDown size={14} strokeWidth={1.5} color="var(--fg-3)" aria-hidden /> : <ChevronRight size={14} strokeWidth={1.5} color="var(--fg-3)" aria-hidden />}
                   <CalendarDays size={18} strokeWidth={1.5} color="var(--fg-2)" aria-hidden />
                   <span className={styles.rowGrow}>
                     <span className={`${styles.rowTitle} ${styles.block}`}>{c.name}</span>
                     <span className={`${styles.mono} ${styles.muted} ${styles.block}`}>{c.kind === "google" ? "Google" : c.preset === "icloud" ? "iCloud" : c.preset === "fastmail" ? "Fastmail" : "CalDAV"} · {c.addresses.join(", ")}</span>
-                    <span className={`${styles.mono} ${styles[status.tone]} ${styles.block}`}>{status.text}</span>
+                    {status.tone === "ok" && status.text === "Connected" ? null : <span className={`${styles.mono} ${status.tone === "ok" ? styles.muted : styles[status.tone]} ${styles.block}`}>{status.text}</span>}
                   </span>
+                  <ChevronDown size={16} strokeWidth={1.5} className={`${styles.chevron} ${isOpen ? styles.chevronOpen : ""}`} aria-hidden />
                 </button>
               </div>
               {isOpen ? (
@@ -97,31 +97,34 @@ export function CalendarsSection({ page }: { page?: string }) {
 
       {uncovered.length > 0 ? (
         <div className={styles.group}>
-          <h3 className={`t-label ${styles.groupLabel}`}>Mail accounts without a calendar</h3>
+          <h3 className={`t-label ${styles.groupLabel}`}>Accounts without a calendar</h3>
+          <p className={styles.muted}>Invitations to these are answered by email only.</p>
           <div className={styles.listTop}>
             {uncovered.map((a) => (
               <div key={a.id} className={styles.row}>
                 <span className={styles.rowGrow}>
                   <span className={`${styles.rowTitle} ${styles.block}`}>{a.email}</span>
-                  <span className={`${styles.muted} ${styles.block}`}>Invites to {a.email} are answered by email. Add a calendar to update your calendar too.</span>
                 </span>
-                <Button variant="ghost" onClick={() => setChoosing(a.email)}>Add calendar</Button>
+                <Button variant="ghost" aria-label={`Add a calendar for ${a.email}`} onClick={() => setChoosing(a.email)}>Add calendar</Button>
               </div>
             ))}
           </div>
         </div>
       ) : null}
 
-      <Dialog open={choosing !== null} onClose={() => setChoosing(null)} title="Add a calendar" width={440}>
+      <Dialog open={choosing !== null} onClose={() => setChoosing(null)} title="Add a calendar" width={460}>
         <div className={styles.stack}>
-          {choosing ? <p className={styles.prose}>Pick where {choosing} keeps its calendar.</p> : null}
-          {KINDS.map((k) => <Button key={k} variant="ghost" onClick={() => start(k, choosing ?? undefined)}>{KIND_LABEL[k]}</Button>)}
+          {choosing ? <p>Pick where {choosing} keeps its calendar.</p> : null}
+          <ProviderList>
+            {KINDS.map((k) => <ProviderRow key={k} mark={k} label={KIND_LABEL[k]} onClick={() => start(k, choosing || undefined)} />)}
+          </ProviderList>
         </div>
       </Dialog>
       <AddCalendarDialog
         kind={kind}
         address={address}
         onClose={() => setKind(null)}
+        onBack={() => { setKind(null); setChoosing(address ?? ""); }}
         onAdded={(c) => { setKind(null); setOpen(c.id); refetch(); toast.show({ message: `${c.name} added` }); }}
       />
     </SectionPage>

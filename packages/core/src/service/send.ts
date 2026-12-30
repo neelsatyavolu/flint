@@ -2,7 +2,8 @@ import { logger } from "../log";
 import { newMessageId } from "../mail/compose";
 import { resolveAuth } from "../mail/connect";
 import { openSmtp } from "../mail/bridgeSmtp";
-import { sendTracked, sendUntracked, type SendOutcome, type SentFolders, type Smtp } from "../mail/send";
+import { assertMaySend, storeSentCopy } from "../mail/sendOnly";
+import { sendTracked, sendUntracked, type SendInput, type SendOutcome, type SentFolders, type Smtp } from "../mail/send";
 import { injectPixel } from "../receipts";
 import { FlintError, type Account, type Address, type Draft } from "../types";
 import { assertAttachmentsExist, draftMimeInput } from "./compose-mime";
@@ -28,11 +29,18 @@ export async function openTransport(ctx: ServiceContext, account: Account): Prom
   return transport;
 }
 
-export function sentFolders(ctx: ServiceContext, account: Account): SentFolders {
+function sentFolders(ctx: ServiceContext, account: Account): SentFolders {
   const { store } = ctx;
   const gmail = account.provider === "gmail";
   const sent = store.getFolderByRole(account.id, "sent") ?? (gmail ? null : store.ensureFolderByRole(account.id, "sent"));
   return { provider: account.provider, sentPath: sent?.path ?? null, trashPath: store.getFolderByRole(account.id, "trash")?.path ?? null };
+}
+
+/** Where the copy of a sent message goes: the server's Sent folder, or this computer for an account that only sends. */
+export function filing(ctx: ServiceContext, account: Account): Omit<SendInput, "message"> {
+  const folders = sentFolders(ctx, account);
+  if (!account.sendOnly) return { folders, runner: ctx.syncs.get(account.id) };
+  return { folders, saveCopy: (mime) => storeSentCopy(ctx.store, ctx.platform.dataDir, account.id, mime, ctx.now()) };
 }
 
 /** The tracked row of a send that never went out is removed, so the receipts list has no phantom message. */
@@ -64,14 +72,13 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
   const settings = ctx.getSettings();
   const plain = settings.compose.plainTextOnly;
   const base = { ...draftMimeInput(ctx.store, draft, account, plain), messageId };
-  const folders = sentFolders(ctx, account);
-  const runner = ctx.syncs.get(account.id);
+  const filed = filing(ctx, account);
   const transport = await openTransport(ctx, account);
   let ref: string | null = null;
   try {
     if (!draft.track || plain || !ctx.receipts.isConfigured()) {
       const block = draft.track ? (trackingBlock(ctx, plain) ?? { note: "Receipts unavailable for this message", toast: "read receipts aren't available right now" }) : null;
-      const outcome = await sendUntracked(transport, { message: base, folders, runner });
+      const outcome = await sendUntracked(transport, { message: base, ...filed });
       // Only after the mail left, so a failed send leaves no phantom row.
       if (block) {
         ctx.receipts.recordUntracked({
@@ -91,13 +98,13 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
       const own = new Set(ctx.store.ownAddresses());
       const toSelfOnly = recipients.every((r) => own.has(r.address.toLowerCase()));
       return {
-        outcome: await sendUntracked(transport, { message, folders, runner }), ref,
+        outcome: await sendUntracked(transport, { message, ...filed }), ref,
         untrackedReason: toSelfOnly ? null : "the receipts service couldn't be reached",
       };
     }
     const pixels = new Map(prepared.perRecipient.map((r) => [r.token, r.pixelUrl]));
     const outcome = await sendTracked(transport, {
-      message, folders, runner,
+      message, ...filed,
       tracked: prepared.perRecipient.map((r) => ({ address: r.address.address, token: r.token })),
       untracked: prepared.untracked.map((a) => a.address),
       injectPixel: (html, token) => injectPixel(html, pixels.get(token) ?? ""),
@@ -124,7 +131,8 @@ async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, de
     if (draft.sourceMessageId !== null && (draft.mode === "reply" || draft.mode === "replyAll")) {
       const locs = store.getMessageLocations([draft.sourceMessageId]);
       for (const l of locs) store.applyFlags(l.folderId, [{ uid: l.uid, answered: true }]);
-      const report = await ctx.syncs.get(account.id).actions.setAnswered(locs);
+      // The original can live in another account than the one the reply went out from.
+      const report = await ctx.syncs.get(locs[0]?.accountId ?? account.id).actions.setAnswered(locs);
       if (!report.ok) log.warn("could not mark the original as answered", { reason: report.errors[0]?.message });
     }
     if (outcome.failed.length > 0) {
@@ -156,6 +164,7 @@ export function createSendJob(ctx: ServiceContext): NonNullable<ComposeHooks["se
     if (!draft) throw new FlintError("not_found", "The draft was deleted before it could be sent.");
     if (draft.to.length + draft.cc.length + draft.bcc.length === 0) throw new FlintError("invalid", "Add at least one recipient.");
     const account = store.requireAccount(draft.accountId);
+    assertMaySend(account);
     await assertAttachmentsExist(draft);
     const row = store.requireScheduled(scheduledId);
     const messageId = row.messageId ?? newMessageId(draft.from);
@@ -174,8 +183,7 @@ export function createSendRaw(ctx: ServiceContext): NonNullable<ComposeHooks["se
     try {
       await sendUntracked(transport, {
         message: { from: { name: account.name, address: account.email }, to, subject, text, html: `<div style="white-space:pre-wrap">${escapeHtml(text)}</div>` },
-        folders: sentFolders(ctx, account),
-        runner: ctx.syncs.get(account.id),
+        ...filing(ctx, account),
       });
     } finally {
       transport.close();

@@ -17,8 +17,8 @@ const sameServer = (a: ServerConfig, b: ServerConfig): boolean =>
 
 const validPort = (port: number): boolean => Number.isInteger(port) && port >= 1 && port <= 65535;
 
-const isComplete = (s: ServerConfig): boolean =>
-  s.imapHost.trim() !== "" && s.smtpHost.trim() !== "" && s.username.trim() !== "" && validPort(s.imapPort) && validPort(s.smtpPort);
+const isComplete = (s: ServerConfig, sendOnly: boolean): boolean =>
+  (sendOnly || (s.imapHost.trim() !== "" && validPort(s.imapPort))) && s.smtpHost.trim() !== "" && s.username.trim() !== "" && validPort(s.smtpPort);
 
 /** Edits a password account's IMAP and SMTP settings. Saving logs in to the new servers first; a failure keeps the old settings. */
 export function ServerEditor({ account, onSave }: Props) {
@@ -43,10 +43,10 @@ export function ServerEditor({ account, onSave }: Props) {
   return (
     <div className={styles.field}>
       <span className={`t-label ${styles.fieldLabel}`}>Servers</span>
-      <ServerFields server={draft} onChange={setDraft} />
+      <ServerFields server={draft} onChange={setDraft} sendOnly={account.sendOnly} />
       {dirty ? (
         <div className={styles.inline}>
-          <Button variant="primary" disabled={busy || !isComplete(draft)} onClick={() => void save()}>
+          <Button variant="primary" disabled={busy || !isComplete(draft, account.sendOnly)} onClick={() => void save()}>
             {busy ? "Checking…" : "Save servers"}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={() => setDraft(saved)}>Cancel</Button>

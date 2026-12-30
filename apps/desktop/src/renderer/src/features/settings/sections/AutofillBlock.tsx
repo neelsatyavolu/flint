@@ -119,5 +119,5 @@ export function AutofillBlock() {
 }
 
 function permissionDescription(): string {
-  return "While a code is waiting, Flint reads the focused field's label and the page address to recognize code fields and match the sender. It doesn't watch your typing or use the clipboard. In Chrome, Arc and other Chromium based apps it turns on accessibility support for that time.";
+  return "Only while a code is waiting, Flint reads the focused field's label and the page address, and turns on accessibility support in Chromium apps. It never reads your typing or clipboard.";
 }

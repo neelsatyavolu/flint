@@ -5,6 +5,8 @@ export type ProviderId = "gmail-app" | "icloud" | "outlook" | "yahoo" | "fastmai
 export type ProviderPreset = {
   id: ProviderId;
   label: string;
+  /** What someone should know before picking this row. */
+  note?: string;
   provider: Provider;
   /** Known servers. Null means detect them from the address. */
   servers: ((email: string) => ServerConfig) | null;
@@ -51,13 +53,13 @@ export const PROVIDERS: ProviderPreset[] = [
     passwordHint: "Use an app password with mail access. Create one in Fastmail under Privacy and Security.",
   },
   {
-    id: "proton-bridge", label: "Proton Mail (Bridge)", provider: "imap",
+    id: "proton-bridge", label: "Proton Mail", note: "Needs Proton Mail Bridge", provider: "imap",
     // Proton Bridge listens on this computer: IMAP 1143 with STARTTLS, SMTP 1025 with SSL.
     servers: (e) => ({ imapHost: "127.0.0.1", imapPort: 1143, imapSecure: false, smtpHost: "127.0.0.1", smtpPort: 1025, smtpSecure: true, username: e }),
     passwordHint: PROTON_BRIDGE_HINT,
   },
   {
-    id: "other", label: "Other (IMAP)", provider: "imap", servers: null,
+    id: "other", label: "Other", note: "Any provider with IMAP", provider: "imap", servers: null,
     passwordHint: "The password for this mailbox. Flint looks up the servers from your address.",
   },
 ];

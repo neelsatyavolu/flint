@@ -1,14 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="#161615"/>
-  <!-- faceted flint stone -->
-  <polygon points="470,250 690,330 760,560 610,780 380,740 270,520 330,330" fill="#4C8DFF" fill-opacity="0.22"/>
-  <polygon points="470,250 690,330 560,470" fill="#4C8DFF" fill-opacity="0.9"/>
-  <polygon points="470,250 560,470 330,330" fill="#4C8DFF" fill-opacity="0.55"/>
-  <polygon points="330,330 560,470 270,520" fill="#4C8DFF" fill-opacity="0.35"/>
-  <polygon points="690,330 760,560 560,470" fill="#4C8DFF" fill-opacity="0.65"/>
-  <polygon points="560,470 760,560 610,780" fill="#4C8DFF" fill-opacity="0.42"/>
-  <polygon points="560,470 610,780 380,740" fill="#4C8DFF" fill-opacity="0.28"/>
-  <polygon points="270,520 560,470 380,740" fill="#4C8DFF" fill-opacity="0.18"/>
-  <!-- spark -->
-  <path d="M790 200 L808 262 L870 280 L808 298 L790 360 L772 298 L710 280 L772 262 Z" fill="#EDEBE5"/>
+  <rect width="1024" height="1024" rx="230" fill="#171716"/>
+  <!-- An F struck from three pieces of flint; the short one is lit. ui/FlintMark.tsx has the same shapes. -->
+  <g transform="translate(512 512) scale(1.36) translate(-523 -535)" fill="#F4F3F0" stroke="#F4F3F0" stroke-width="22" stroke-linejoin="round">
+    <polygon points="330,300 716,300 640,416 446,416"/>
+    <polygon points="330,356 440,470 440,724 330,770"/>
+    <polygon points="492,486 640,486 580,590 492,590" fill="#FF7A4D" stroke="#FF7A4D"/>
+  </g>
 </svg>

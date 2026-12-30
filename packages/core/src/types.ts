@@ -49,6 +49,8 @@ export type Account = ServerConfig & {
    * the scope was added (they can grant it with FlintApi.connectGoogleCalendar).
    */
   calendarScope: boolean;
+  /** True: Flint only sends from this account (SMTP). It never signs in to incoming mail, and Sent copies are kept on this computer. */
+  sendOnly: boolean;
 };
 
 /** What getAvatars is asked for: one of the user's accounts, or a sender's address. */
@@ -64,6 +66,8 @@ export type AddAccountInput = {
   password: string;
   provider?: Provider;
   server?: ServerConfig; // omitted = autoconfig
+  /** Only send from this account. Incoming servers are neither needed nor checked. Omitted when signing in again: the account stays as it is. */
+  sendOnly?: boolean;
 };
 
 export type MailboxRole = "inbox" | "sent" | "drafts" | "trash" | "spam" | "archive" | "all" | "flagged" | "important";

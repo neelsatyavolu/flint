@@ -134,7 +134,7 @@ export function useAppCommands() {
       toggleFocused: () => void updateSettings({ inbox: { focused: !settings.inbox.focused } }),
       setLayout: (layout: "split" | "full") => void updateSettings({ appearance: { layout } }),
       goAccount: (index: number) => {
-        const a = accounts[index];
+        const a = accounts.filter((x) => !x.sendOnly)[index];
         if (a) navStore.getState().go({ view: "inbox", accountId: a.id }, a.email);
       },
     };

@@ -78,7 +78,8 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
   const trackDefault = (): boolean => { const r = ctx.getSettings().receipts; return r.enabled && r.defaultOn; };
 
   function firstAccount(): Account {
-    const account = store.listAccounts().find((a) => a.enabled) ?? store.listAccounts()[0];
+    const accounts = store.listAccounts();
+    const account = accounts.find((a) => a.enabled && !a.sendOnly) ?? accounts.find((a) => a.enabled) ?? accounts[0];
     if (!account) throw new FlintError("invalid", "Add an account before writing mail.");
     return account;
   }
@@ -270,6 +271,7 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
         signatureId = sig?.id ?? null;
       }
       const { from: _from, accountId: _account, signatureId: _sig, html: _html, ...rest } = patch;
+      if (accountChanged) serverDrafts.detach(draft.id);
       const updated = store.updateDraft(draft.id, {
         ...rest, accountId: sender.account.id, from: sender.from, html, signatureId,
       }, ctx.now());

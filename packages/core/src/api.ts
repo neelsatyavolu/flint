@@ -31,7 +31,7 @@ export interface FlintApi {
   testConnection(input: AddAccountInput): Promise<{ imap: "ok" | string; smtp: "ok" | string }>;
   addAccount(input: AddAccountInput): Promise<Account>;
   /** Opens the system browser for Google sign-in and resolves once the loopback callback lands. */
-  addGoogleAccount(): Promise<Account>;
+  addGoogleAccount(options?: { sendOnly?: boolean }): Promise<Account>;
   /** Server fields (host, port, SSL, username) are checked with a test connection first; the account keeps its old settings if it fails. */
   updateAccount(id: AccountId, patch: Partial<Pick<Account, "name" | "color" | "sortOrder" | "enabled" | "aliases" | "showInUnified" | ServerField>>): Promise<Account>;
   removeAccount(id: AccountId): Promise<void>;

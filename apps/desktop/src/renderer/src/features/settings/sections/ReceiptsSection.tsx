@@ -47,22 +47,22 @@ export function ReceiptsSection() {
       <ToggleRow icon={<Eye size={18} strokeWidth={1.5} />} title="Enable read receipts" checked={r.enabled} onChange={(v) => void save({ receipts: { enabled: v } })} />
       <ToggleRow icon={<EyeOff size={18} strokeWidth={1.5} />} title="Track new mail by default" description="You can turn it off for a single message in the composer." checked={r.defaultOn} disabled={!r.enabled} onChange={(v) => void save({ receipts: { defaultOn: v } })} />
       <ToggleRow icon={<BellRing size={18} strokeWidth={1.5} />} title="Notify when opened" checked={r.notifyOnOpen} disabled={!r.enabled} onChange={(v) => void save({ receipts: { notifyOnOpen: v } })} />
-      <SettingsRow icon={<Link2 size={18} strokeWidth={1.5} />} title="Receipts service" description="The address of the service that serves the pixel. Anyone can run their own for free.">
+      <SettingsRow icon={<Link2 size={18} strokeWidth={1.5} />} title="Receipts service" description="Records the opens. You can run your own.">
         <div className={styles.inline}>
           <DebouncedText label="Receipts service address" className={styles.wide} value={r.endpoint} placeholder="https://receipts.example.com" invalid={draftError !== null} onCommit={commit} />
           <Button variant="ghost" onClick={() => void test()} disabled={status.kind === "checking"}>Test</Button>
         </div>
       </SettingsRow>
-      <div aria-live="polite" style={{ minHeight: 28, paddingTop: "var(--s-2)" }}>
+      <div aria-live="polite" className={styles.note}>
         {draftError ? <span className={styles.err}>{draftError}</span> : null}
         {!draftError && status.kind === "ok" ? <span className={styles.ok}>{status.text}</span> : null}
         {!draftError && status.kind === "error" ? <span className={styles.err}>{status.text}</span> : null}
         {!draftError && status.kind === "checking" ? <span className={styles.muted}>Checking…</span> : null}
       </div>
 
-      <div className={styles.group}>
+      <details className={styles.more}>
+        <summary className={styles.disclosure}>How read receipts work</summary>
         <div className={styles.prose}>
-          <h3>How it works</h3>
           <p>Flint adds one tiny private image to the copy of the message each recipient receives. Every recipient gets their own address for it, so an open is tied to one person and never to the whole group.</p>
           <p>When the image loads, the receipts service records the hit and classifies it. Only hits that look like a person opening the mail count as opened. Security scanners, link previews and bots are filtered out. A reply counts as read.</p>
           <h3>What can't be known</h3>
@@ -72,7 +72,7 @@ export function ReceiptsSection() {
           <h3>What is stored</h3>
           <p>The service stores no IP addresses. It keeps a one-way fingerprint that can be compared but not reversed, plus the mail app and rough location needed to tell opens from scanners. Events are deleted after 180 days.</p>
         </div>
-      </div>
+      </details>
     </SectionPage>
   );
 }

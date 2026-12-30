@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { FloatingFocusManager, FloatingOverlay, FloatingPortal, useDismiss, useFloating, useInteractions, useRole } from "@floating-ui/react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import clsx from "clsx";
 import { leaveRef } from "../lib/motion";
 import { IconButton } from "./IconButton";
@@ -9,6 +9,8 @@ import styles from "./Dialog.module.css";
 type Common = {
   open: boolean;
   onClose: () => void;
+  /** Shows a back arrow before the title, for a dialog with steps. */
+  onBack?: () => void;
   title: string;
   /** Hides the visible title but keeps it as the accessible name. */
   hideTitle?: boolean;
@@ -17,7 +19,7 @@ type Common = {
   className?: string;
 };
 
-function Layer({ variant, width, open, onClose, title, hideTitle, children, footer, className }: Common & { variant: "dialog" | "sheet"; width: number }) {
+function Layer({ variant, width, open, onClose, onBack, title, hideTitle, children, footer, className }: Common & { variant: "dialog" | "sheet"; width: number }) {
   const { refs, context } = useFloating({ open, onOpenChange: (o) => !o && onClose() });
   const { getFloatingProps } = useInteractions([useDismiss(context, { outsidePressEvent: "mousedown" }), useRole(context, { role: "dialog" })]);
   if (!open) return null;
@@ -34,6 +36,7 @@ function Layer({ variant, width, open, onClose, title, hideTitle, children, foot
             {...getFloatingProps()}
           >
             <header className={styles.header}>
+              {onBack ? <IconButton label="Back" onClick={onBack} className={styles.back}><ArrowLeft size={16} strokeWidth={1.5} /></IconButton> : null}
               <h2 className={clsx("t-headline-sm", hideTitle && "sr-only")}>{title}</h2>
               <IconButton label="Close" shortcut="Escape" onClick={onClose} className={styles.close}><X size={16} strokeWidth={1.5} /></IconButton>
             </header>

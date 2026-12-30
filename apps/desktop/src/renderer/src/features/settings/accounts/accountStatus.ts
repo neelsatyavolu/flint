@@ -1,4 +1,4 @@
-import type { SyncStatus } from "@flint/core";
+import type { Account, SyncStatus } from "@flint/core";
 import { formatListTime } from "../../../lib/format";
 
 export type StatusTone = "ok" | "warn" | "err" | "muted";
@@ -22,6 +22,12 @@ export function describeStatus(sync: SyncStatus | undefined, enabled: boolean, n
     default:
       return { text: sync.lastSyncAt ? `Synced ${formatListTime(sync.lastSyncAt, now)}` : "Up to date", tone: "ok", needsSignIn: false };
   }
+}
+
+/** describeStatus for a whole account: a send-only one has no sync to report. */
+export function accountStatus(account: Pick<Account, "enabled" | "sendOnly">, sync: SyncStatus | undefined, now?: number): AccountStatus {
+  if (account.sendOnly) return { text: account.enabled ? "Send only" : "Send only, paused", tone: "muted", needsSignIn: false };
+  return describeStatus(sync, account.enabled, now);
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

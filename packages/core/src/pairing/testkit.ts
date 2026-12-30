@@ -9,7 +9,7 @@ import { decodeOffer, type PairingOffer } from "./qr";
 
 const account = (over: Partial<Account>): Account => ({
   id: "a1", email: "neel@example.com", name: "Neel", provider: "imap", authKind: "password", color: "#4C8DFF", sortOrder: 0, enabled: true,
-  aliases: ["n@example.com"], createdAt: 1, showInUnified: true, avatarSource: null, avatarUpdatedAt: null, calendarScope: false,
+  aliases: ["n@example.com"], createdAt: 1, showInUnified: true, avatarSource: null, avatarUpdatedAt: null, calendarScope: false, sendOnly: false,
   imapHost: "imap.example.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.example.com", smtpPort: 465, smtpSecure: true, username: "neel@example.com", ...over,
 });
 

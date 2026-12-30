@@ -58,6 +58,8 @@ export type ServiceOptions = {
   googleAuth?: typeof import("../mail/google-oauth").startGoogleAuth;
   /** Logs in to Gmail IMAP after Google sign-in and throws when the account has no Gmail inbox (tests replace it). */
   googleMailboxCheck?: typeof import("./connectionCheck").checkGoogleMailbox;
+  /** Checks a send-only Google account over SMTP (tests replace it). */
+  connectionCheck?: typeof import("./connectionCheck").checkConnection;
   /** MX lookup used to name the provider that hosts an address (tests). */
   resolveMx?: (domain: string) => Promise<{ exchange: string; priority: number }[]>;
   /** Home directory searched for Spark Desktop's settings (tests; default is the real home). */

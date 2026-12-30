@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { useContext, useEffect, useRef, useState, Fragment, type JSX, type KeyboardEvent } from "react";
 import {
   Bot, CalendarDays, Eye, FileText, Filter, Info, Inbox, Keyboard, KeyRound, type LucideIcon, Bell, Ban, Palette, PenLine, Plug, Search, SlidersHorizontal, Smartphone, Sparkles, UserRound, X,
 } from "lucide-react";
@@ -78,14 +78,17 @@ export function SettingsView(props: { section?: string; onClose: () => void; onS
         </div>
         <div className={styles.navList}>
           {shown.length === 0 ? <p className={`t-body ${styles.navEmpty}`}>No matching settings</p> : null}
-          {shown.map((s) => {
+          {shown.map((s, i) => {
             const Icon = ICONS[s.id];
             const on = s.id === target.id;
             return (
-              <button key={s.id} type="button" className={`${styles.navItem} ${on ? styles.navOn : ""}`} aria-current={on ? "page" : undefined} onClick={() => setTarget({ id: s.id })}>
+              <Fragment key={s.id}>
+              {s.group !== shown[i - 1]?.group ? <div className={styles.navGroup}>{s.group}</div> : null}
+              <button type="button" className={`${styles.navItem} ${on ? styles.navOn : ""}`} aria-current={on ? "page" : undefined} onClick={() => setTarget({ id: s.id })}>
                 <Icon size={16} strokeWidth={1.5} aria-hidden />
                 {s.label}
               </button>
+              </Fragment>
             );
           })}
         </div>

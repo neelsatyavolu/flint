@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="sharp" data-buttons="tonal" data-motion>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="tonal" data-motion>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,14 +14,14 @@
 <meta property="og:image" content="https://flint.xanom.co/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0e0e0d" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171716" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/system.css">
 <link rel="stylesheet" href="assets/ui/cards.css">
 <link rel="stylesheet" href="assets/motion/motion.css">
@@ -40,7 +40,7 @@
 <body>
 <!-- type: software (a Mac mail client)
      deal: hero collage, nav centre, close word, footer dark, rhythm space, buttons tonal, mark: Flint's own logo
-     brand kept (owner): Ledger palette and Newsreader / Geist / Geist Mono from DESIGN.md, radius sharp (4/6/8);
+     brand kept (owner): Quiet palette and Geist from DESIGN.md, radius soft (8/12/20), orange only for the spark;
      no lit ground, effect or scene (the brand has no gradients, glow or grain)
      moments: counter-rolls in #rest (the four figures roll once as the row comes on screen) -->
 <header class="nav nav--centre">
@@ -73,7 +73,7 @@
           <a class="btn btn--primary" href="https://github.com/neelsatyavolu/flint/releases/latest/download/Flint-arm64.dmg">Download for Apple silicon<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
           <a class="btn btn--secondary" href="https://github.com/neelsatyavolu/flint/releases/latest/download/Flint-x64.dmg">Download for Intel Mac</a>
         </div>
-        <p class="hero__proof">$0, MIT licensed · <span data-version>Version 1.1.2</span> · Signed and notarized · <a href="https://github.com/neelsatyavolu/flint/releases">All releases</a></p>
+        <p class="hero__proof">$0, MIT licensed · <span data-version>Version 1.3.0</span> · Signed and notarized · <a href="https://github.com/neelsatyavolu/flint/releases">All releases</a></p>
       </div>
       <div class="hero__art span-6 start-7" role="img" aria-label="Flint's unified inbox with a thread open, and the read status of a sent message: opened by two of three recipients">
         <div class="ly-piece ly-piece--main" aria-hidden="true">
@@ -97,31 +97,31 @@
       <div class="grid grid--top">
         <h2 class="span-5" id="inbox-h">Flint puts all your mail in one inbox</h2>
         <div class="span-6 start-7 stack-4">
-          <p class="t-lead">Mail from people sits at the top. Notifications and newsletters fold into bundles, and a long thread opens with a summary of what is waiting on you.</p>
+          <p class="t-lead">Mail waiting on your reply sits at the top, under Needs you. Notifications and newsletters fold into bundles, and a long thread opens with a short summary.</p>
           <a class="link" href="#ai">See the AI features</a>
         </div>
       </div>
       <div class="ui app fill" role="img" aria-label="Flint's inbox list beside an open thread with a summary and two messages">
         <div class="app__pane app__pane--list">
           <div class="fl-list">
-            <div class="fl-list__head"><b>Inbox</b><span>All accounts · 14 unread</span></div>
+            <div class="fl-list__head"><b>Inbox</b><span>Compose</span></div>
+            <div class="fl-group">Needs you</div>
+            <div class="fl-row is-on"><span class="fl-av" style="--h:210">MH</span><b>Marta Holm</b><time>9:52</time><p><i>Venue contract, signed copy</i>They want the deposit by Friday</p></div>
+            <div class="fl-row is-unread"><span class="fl-av" style="--h:30">JA</span><b>Joss Albright</b><time>9:40</time><p><i>Budget for the spring trip</i>Can you check the hotel line?</p></div>
             <div class="fl-group">Today</div>
-            <div class="fl-row is-on is-unread"><span class="fl-av" style="--h:210">MH</span><b>Marta Holm</b><time>9:52</time><p>Venue contract, signed copy <span>· 5</span></p></div>
-            <div class="fl-row is-unread"><span class="fl-av" style="--h:30">JA</span><b>Joss Albright</b><time>9:40</time><p>Re: Budget for the spring trip</p></div>
-            <div class="fl-row"><span class="fl-av" style="--h:150">NK</span><b>Notifications</b><time>9:31</time><p>GitHub, Linear and 4 more <span>· 6</span></p></div>
-            <div class="fl-row is-unread"><span class="fl-av" style="--h:300">DK</span><b>Dov Kessel</b><time>8:58</time><p>Photos from Saturday</p></div>
-            <div class="fl-row"><span class="fl-av" style="--h:90">NL</span><b>Newsletters</b><time>8:12</time><p>Three new issues <span>· 3</span></p></div>
+            <div class="fl-row is-unread"><span class="fl-av fl-av--plain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 21a2 2 0 0 0 3.4 0M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.500 18 8A6 6 0 0 0 6 8c0 4.500-1.400 6-2.700 7.300"/></svg></span><b>Notifications</b><time>9:31</time><p>GitHub, Linear and 4 more</p></div>
+            <div class="fl-row is-unread"><span class="fl-av" style="--h:300">DK</span><b>Dov Kessel</b><time>8:58</time><p><i>Photos from Saturday</i>All 84 are in the shared album</p></div>
+            <div class="fl-row"><span class="fl-av fl-av--plain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18h-5M18 14h-8M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect x="10" y="6" width="8" height="4" rx="1"/></svg></span><b>Newsletters</b><time>8:12</time><p>Three new issues</p></div>
             <div class="fl-group">Yesterday</div>
-            <div class="fl-row"><span class="fl-av" style="--h:250">ES</span><b>Elin Sato</b><time>Tue</time><p>Draft agenda for Thursday</p></div>
-            <div class="fl-row"><span class="fl-av" style="--h:20">TB</span><b>Theo Brandt</b><time>Tue</time><p>Invoice 2041 is paid</p></div>
-            <div class="fl-row"><span class="fl-av" style="--h:180">AC</span><b>Ada Castell</b><time>Tue</time><p>Can we move the call to 4?</p></div>
-            <div class="fl-row"><span class="fl-av" style="--h:120">RV</span><b>Rui Valente</b><time>Mon</time><p>Keys are with the front desk</p></div>
+            <div class="fl-row"><span class="fl-av" style="--h:250">ES</span><b>Elin Sato</b><time>Tue</time><p><i>Draft agenda for Thursday</i>Four items, forty minutes</p></div>
+            <div class="fl-row"><span class="fl-av" style="--h:90">TB</span><b>Theo Brandt</b><time>Tue</time><p><i>Invoice 2041 is paid</i>Thanks for the quick turnaround</p></div>
+            <div class="fl-row"><span class="fl-av" style="--h:180">AC</span><b>Ada Castell</b><time>Tue</time><p><i>Moving the call to 4</i>That works for everyone here</p></div>
           </div>
         </div>
         <div class="app__pane app__pane--open">
           <div class="fl-read">
             <h3>Venue contract, signed copy</h3>
-            <p class="fl-read__meta">People · Work account · 5 messages</p>
+            <p class="fl-read__meta">Work account · 5 messages</p>
             <div class="fl-sum">
               <span class="fl-sum__label">Summary</span>
               <p>Marta sent the signed venue contract. The deposit of 1,200 is due Friday, and the caterer still needs a final head count.</p>
@@ -150,11 +150,11 @@
           <p><a class="link" href="/privacy">Read the privacy policy</a></p>
         </div>
         <div class="frame frame--split span-6 start-7">
-          <div class="stage stage--fade-br">
-            <div class="at-corner to-edge shot-piece" style="--ax:56px;--ay:56px">
+          <div class="stage">
+            <div class="at-corner fit to-edge shot-piece" style="--ax:40px;--ay:40px">
               <picture>
                 <source data-light srcset="img/receipts-light.webp" media="(prefers-color-scheme: light)">
-                <img src="img/receipts-dark.webp" width="1400" height="1005" loading="lazy" alt="Read statuses for a sent message: Opened, Replied, No open detected, and Can't confirm opens for Apple Mail Privacy Protection." data-source="client" data-subject="Flint's read status list">
+                <img src="img/receipts-dark.webp" width="1280" height="1280" loading="lazy" alt="Read statuses for a sent message: Opened, Replied, No open detected, and Can't confirm opens for Apple Mail Privacy Protection." data-source="client" data-subject="Flint's read status list">
               </picture>
             </div>
           </div>
@@ -225,7 +225,7 @@
       <div class="grid grid--top">
         <div class="span-5 split-copy">
           <h2 id="agents-h">The flint command for your local agents</h2>
-          <p class="t-lead">The <code>flint</code> command lets agents list, read, search, draft, archive, snooze and send. Each call shows up in Agent Activity, and sending waits for your approval.</p>
+          <p class="t-lead">The <code>flint</code> command lets agents list, read, search, draft, archive, snooze and send. Each call shows up in Agent activity, and sending waits for your approval.</p>
           <p class="t-small muted">One click in Settings adds a flint skill to:</p>
           <ul class="agent-tools">
             <li><img class="ic ic-20" src="assets/icons/claude-code.svg" alt="" loading="lazy" width="20" height="13">Claude Code</li>
@@ -240,11 +240,11 @@
           </ul>
         </div>
         <div class="frame frame--split span-6 start-7">
-          <div class="stage stage--fade-br">
-            <div class="at-corner to-edge shot-piece" style="--ax:56px;--ay:56px">
+          <div class="stage">
+            <div class="at-corner fit to-edge shot-piece" style="--ax:40px;--ay:40px">
               <picture>
                 <source data-light srcset="img/agents-light.webp" media="(prefers-color-scheme: light)">
-                <img src="img/agents-dark.webp" width="1400" height="1005" loading="lazy" alt="Agent Activity: an email an agent wants to send, waiting for Approve or Deny, above a log of what agents read, drafted and archived." data-source="client" data-subject="Flint's Agent Activity view">
+                <img src="img/agents-dark.webp" width="1280" height="1280" loading="lazy" alt="Agent activity: an email an agent wants to send, waiting for Approve or Deny, above a log of what agents read, drafted and archived." data-source="client" data-subject="Flint's Agent activity view">
               </picture>
             </div>
             <div class="at-over" style="--bx:24px;--by:24px;width:340px">
@@ -254,7 +254,7 @@
                 <div><span class="k">$</span> flint reply 4821 --body "Paid today."</div>
                 <div class="c">Draft 97 created.</div>
                 <div><span class="k">$</span> flint send 97</div>
-                <div>Waiting for approval in Agent Activity</div>
+                <div>Waiting for approval in Agent activity</div>
               </div>
             </div>
           </div>
@@ -273,7 +273,7 @@
         <div class="span-3"><p class="t-stat">6 h</p><p class="t-small">between checks for a new version</p></div>
       </div>
       <ul class="grid rest-rows">
-        <li class="span-4"><b>Smart inbox</b><p>People first; notifications and newsletters in bundles.</p></li>
+        <li class="span-4"><b>Smart inbox</b><p>Needs you first; notifications and newsletters in bundles.</p></li>
         <li class="span-4"><b>Pins and snooze</b><p>Plus send later, undo send and follow-up reminders.</p></li>
         <li class="span-4"><b>Signatures</b><p>A default per account, and a one-click import from Spark.</p></li>
         <li class="span-4"><b>Calendar invites</b><p>Yes, Maybe or No updates Google Calendar or CalDAV.</p></li>

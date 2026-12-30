@@ -4,12 +4,16 @@ import { Input, SettingsRow, TextArea, Toggle, Select } from "../../ui";
 import rowStyles from "../../ui/SettingsRow.module.css";
 import styles from "./settings.module.css";
 
-export function SectionPage({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
+/** `actions` are the page's own buttons (Add account, New rule), at the right of the title. */
+export function SectionPage({ title, description, actions, children }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title}>
       <header className={styles.pageHead}>
-        <h2 className="t-headline-sm">{title}</h2>
-        {description ? <p className={styles.pageDesc}>{description}</p> : null}
+        <div className={styles.pageText}>
+          <h2 className="t-headline-sm">{title}</h2>
+          {description ? <p className={styles.pageDesc}>{description}</p> : null}
+        </div>
+        {actions ? <div className={styles.pageActions}>{actions}</div> : null}
       </header>
       {children}
     </section>

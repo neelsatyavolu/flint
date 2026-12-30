@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { shortcuts } from "../../lib/shortcuts";
+import { escapeStep } from "../../shell/useGlobalShortcuts";
 import { navStore, useNav } from "../../state/nav";
 import { ToastProvider } from "../../ui";
 import { SettingsView } from "./SettingsView";
@@ -53,7 +54,7 @@ describe("SettingsView", () => {
     mount({ section: "shortcuts" });
     expect(await screen.findByRole("region", { name: "Shortcuts" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "About" }));
-    expect(await screen.findByText("Flint is free. No account, no tracking of you.")).toBeTruthy();
+    expect(await screen.findByText(/^No account, no tracking of you\./)).toBeTruthy();
   });
 
   it("Appearance's Text size follows View > Zoom", async () => {
@@ -86,6 +87,16 @@ describe("SettingsView", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     shortcuts.dispatch(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays open when Escape closes a dialog over it", async () => {
+    navStore.getState().openSettings("accounts");
+    mount({ section: "accounts" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add account" }));
+    expect(await screen.findByRole("dialog", { name: "Add account" })).toBeTruthy();
+    expect(escapeStep()).toBe(false);
+    expect(navStore.getState().settingsOpen).toBe(true);
+    act(() => navStore.getState().closeSettings());
   });
 
   it("filters the nav; Enter opens the first match and Esc clears, then closes", async () => {
@@ -121,7 +132,7 @@ describe("SettingsView", () => {
     navStore.getState().openSettings(link);
     render(<Shell />);
     const cancel = async () => {
-      fireEvent.click(within(await screen.findByRole("dialog", { name: "Sign in again" })).getByRole("button", { name: "Cancel" }));
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "Sign in again" })).getByRole("button", { name: "Close" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sign in again" })).toBeNull());
     };
     await cancel();

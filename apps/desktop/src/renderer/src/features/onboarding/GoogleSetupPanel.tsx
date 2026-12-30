@@ -7,7 +7,7 @@ import { CONSOLE_URL, GOOGLE_STEPS, SAVED_SECRET_MASK, checkClient } from "./goo
 import styles from "./onboarding.module.css";
 
 /** Walks the user through creating a free Desktop OAuth client and saves it to settings.google. */
-export function GoogleSetupPanel({ initialId = "", initialSecret = "", onSaved, onCancel }: { initialId?: string; initialSecret?: string; onSaved: () => void; onCancel?: () => void }) {
+export function GoogleSetupPanel({ initialId = "", initialSecret = "", onSaved, onCancel, onAppPassword }: { initialId?: string; initialSecret?: string; onSaved: () => void; onCancel?: () => void; onAppPassword?: () => void }) {
   const [clientId, setClientId] = useState(initialId);
   // A saved secret comes back masked; keep it unless the user chooses to replace it.
   const [savedSecret, setSavedSecret] = useState(initialSecret === SAVED_SECRET_MASK);
@@ -40,7 +40,7 @@ export function GoogleSetupPanel({ initialId = "", initialSecret = "", onSaved, 
           <li key={s.title}><strong>{s.title}.</strong> {s.body}</li>
         ))}
       </ol>
-      <div><Button variant="ghost" size="sm" icon={<ExternalLink size={14} strokeWidth={1.5} />} onClick={() => openExternal(CONSOLE_URL)}>Open Google Cloud Console</Button></div>
+      <div><Button variant="ghost" icon={<ExternalLink size={14} strokeWidth={1.5} />} onClick={() => openExternal(CONSOLE_URL)}>Open Google Cloud Console</Button></div>
       <label className={styles.field}>
         <span className={`t-label ${styles.label}`}>Client ID</span>
         <Input aria-label="Client ID" value={clientId} invalid={!!errors.clientId} placeholder="1234567890-abc.apps.googleusercontent.com" spellCheck={false} onChange={(e) => setClientId(e.target.value)} />
@@ -60,8 +60,9 @@ export function GoogleSetupPanel({ initialId = "", initialSecret = "", onSaved, 
       </label>
       {errors.save ? <p role="alert" className={styles.err}>{errors.save}</p> : null}
       <div className={styles.actions}>
-        <Button variant="primary" disabled={busy} onClick={() => void save()}>Save and continue</Button>
-        {onCancel ? <Button variant="ghost" onClick={onCancel}>Cancel</Button> : null}
+        {onAppPassword ? <Button variant="ghost" className={styles.go} onClick={onAppPassword}>Use an app password instead</Button> : null}
+        {onCancel ? <Button variant="ghost" className={styles.go} onClick={onCancel}>Cancel</Button> : null}
+        <Button variant="primary" className={onCancel || onAppPassword ? undefined : styles.go} disabled={busy} onClick={() => void save()}>Save and continue</Button>
       </div>
     </div>
   );

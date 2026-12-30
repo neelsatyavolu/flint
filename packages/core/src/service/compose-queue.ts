@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sendRule } from "../agent/policy";
 import type { FlintApi } from "../api";
+import { assertMaySend } from "../mail/sendOnly";
 import type { ScheduledSendRow } from "../store";
 import { FlintError, type ScheduledSend } from "../types";
 import type { ServiceContext } from "./context";
@@ -47,6 +48,7 @@ export function queueApi(ctx: ServiceContext): QueueApi {
       const opts = parse(sendOpts, rawOpts) ?? {};
       const draft = store.requireDraft(parse(id, draftId));
       if (draft.to.length + draft.cc.length + draft.bcc.length === 0) throw new FlintError("invalid", "Add at least one recipient before sending.");
+      assertMaySend(store.requireAccount(draft.accountId));
       if (store.findOpenScheduledForDraft(draft.id)) throw new FlintError("conflict", "This message is already queued to send.");
       const settings = ctx.getSettings();
       const agent = ctx.caller();

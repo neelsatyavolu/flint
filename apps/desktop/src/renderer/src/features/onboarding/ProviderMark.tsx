@@ -1,23 +1,52 @@
 import type { JSX } from "react";
-import { Cloud, KeyRound, Mailbox, Server, ShieldCheck, Zap } from "lucide-react";
+import { AtSign, KeyRound, Send } from "lucide-react";
 import type { ProviderId } from "./providers";
+import styles from "./onboarding.module.css";
 
-export type MarkId = ProviderId | "google";
+export type MarkId = ProviderId | "google" | "send-only";
 
-const SVG = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
-
-/** Quiet monochrome marks: simple glyphs that tell the rows apart, not brand logos. */
-export function ProviderMark({ id }: { id: MarkId }): JSX.Element {
+/** Each provider's own logo. Single-color paths are from simple-icons (CC0); Fastmail's is the icon on its site. */
+function Logo({ id }: { id: MarkId }): JSX.Element | null {
   switch (id) {
     case "google":
-      return <svg {...SVG}><path d="M19 7.5A8 8 0 1 0 20 12h-8" /></svg>;
+      return (
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+        </svg>
+      );
+    case "icloud":
+      return <Mono color="#3693F3" d="M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z" />;
+    case "outlook":
+      return <Mono color="#0078D4" d="M7.88 12.04q0 .45-.11.87-.1.41-.33.74-.22.33-.58.52-.37.2-.87.2t-.85-.2q-.35-.21-.57-.55-.22-.33-.33-.75-.1-.42-.1-.86t.1-.87q.1-.43.34-.76.22-.34.59-.54.36-.2.87-.2t.86.2q.35.21.57.55.22.34.31.77.1.43.1.88zM24 12v9.38q0 .46-.33.8-.33.32-.8.32H7.13q-.46 0-.8-.33-.32-.33-.32-.8V18H1q-.41 0-.7-.3-.3-.29-.3-.7V7q0-.41.3-.7Q.58 6 1 6h6.5V2.55q0-.44.3-.75.3-.3.75-.3h12.9q.44 0 .75.3.3.3.3.75V10.85l1.24.72h.01q.1.07.18.18.07.12.07.25zm-6-8.25v3h3v-3zm0 4.5v3h3v-3zm0 4.5v1.83l3.05-1.83zm-5.25-9v3h3.75v-3zm0 4.5v3h3.75v-3zm0 4.5v2.03l2.41 1.5 1.34-.8v-2.73zM9 3.75V6h2l.13.01.12.04v-2.3zM5.98 15.98q.9 0 1.6-.3.7-.32 1.19-.86.48-.55.73-1.28.25-.74.25-1.61 0-.83-.25-1.55-.24-.71-.71-1.24t-1.15-.83q-.68-.3-1.55-.3-.92 0-1.64.3-.71.3-1.2.85-.5.54-.75 1.3-.25.74-.25 1.63 0 .85.26 1.56.26.72.74 1.23.48.52 1.17.81.69.3 1.56.3zM7.5 21h12.39L12 16.08V17q0 .41-.3.7-.29.3-.7.3H7.5zm15-.13v-7.24l-5.9 3.54Z" />;
     case "yahoo":
-      return <svg {...SVG}><path d="M5 5l7 9 7-9M12 14v6" /></svg>;
-    case "gmail-app": return <KeyRound size={18} strokeWidth={1.5} />;
-    case "icloud": return <Cloud size={18} strokeWidth={1.5} />;
-    case "outlook": return <Mailbox size={18} strokeWidth={1.5} />;
-    case "fastmail": return <Zap size={18} strokeWidth={1.5} />;
-    case "proton-bridge": return <ShieldCheck size={18} strokeWidth={1.5} />;
-    default: return <Server size={18} strokeWidth={1.5} />;
+      return <Mono color="#6001D2" d="M18.86 1.56L14.27 11.87H19.4L24 1.56H18.86M0 6.71L5.15 18.27L3.3 22.44H7.83L14.69 6.71H10.19L7.39 13.44L4.62 6.71H0M15.62 12.87C13.95 12.87 12.71 14.12 12.71 15.58C12.71 17 13.91 18.19 15.5 18.19C17.18 18.19 18.43 16.96 18.43 15.5C18.43 14.03 17.23 12.87 15.62 12.87Z" />;
+    case "proton-bridge":
+      return <Mono color="#6D4AFF" d="m15.24 8.998 3.656-3.073v15.81H2.482C1.11 21.735 0 20.609 0 19.223V6.944l7.58 6.38a2.186 2.186 0 0 0 2.871-.042l4.792-4.284h-.003zm-5.456 3.538 1.809-1.616a2.438 2.438 0 0 1-1.178-.533L.905 2.395A.552.552 0 0 0 0 2.826v2.811l8.226 6.923a1.186 1.186 0 0 0 1.558-.024zM23.871 2.463a.551.551 0 0 0-.776-.068l-3.199 2.688v16.653h1.623c1.371 0 2.481-1.127 2.481-2.513V2.824a.551.551 0 0 0-.129-.36z" />;
+    case "fastmail":
+      return (
+        <svg width="22" height="22" viewBox="0 0 40 40" aria-hidden>
+          <path fill="#FFC107" d="M19.9998 19.9995L11.6665 14.2695V25.7279L16.8748 24.1645L19.9998 19.9995Z" />
+          <path fill="#1b1e20" d="M11.6665 25.7298H27.2915C27.8665 25.7298 28.3332 25.2632 28.3332 24.6882V14.2715L11.6665 25.7298Z" />
+          <path fill="#69B3E7" d="M32.8707 11.151C34.6034 13.6674 35.6234 16.7129 35.6234 20.0001C35.6234 28.6292 28.6271 35.6256 19.998 35.6256C14.6562 35.6256 9.94344 32.9401 7.12707 28.8492L4.37435 28.7492L3.52344 31.3274C7.13071 36.5638 13.1616 40.0001 19.9998 40.0001C31.0453 40.0001 39.9998 31.0456 39.9998 20.0001C39.9998 15.7929 38.6943 11.8947 36.4762 8.67285L33.7507 8.74921L32.8707 11.151Z" />
+          <path fill="#0067B9" d="M4.37455 20C4.37455 11.3709 11.3709 4.37455 20 4.37455C25.3418 4.37455 30.0545 7.06 32.8709 11.1509L36.4745 8.67273C32.8691 3.43636 26.8382 0 20 0C8.95455 0 0 8.95455 0 20C0 24.2073 1.30545 28.1055 3.52364 31.3273L7.12727 28.8491C5.39455 26.3327 4.37455 23.2873 4.37455 20Z" />
+        </svg>
+      );
+    default:
+      return null;
   }
+}
+
+function Mono({ color, d }: { color: string; d: string }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill={color} aria-hidden><path d={d} /></svg>;
+}
+
+/** The tile before a provider's name: its logo on white, or a plain glyph for what has none. */
+export function ProviderMark({ id }: { id: MarkId }): JSX.Element {
+  const logo = Logo({ id });
+  if (logo) return <span className={styles.mark}>{logo}</span>;
+  const Glyph = id === "send-only" ? Send : id === "gmail-app" ? KeyRound : AtSign;
+  return <span className={`${styles.mark} ${styles.markPlain}`}><Glyph size={16} strokeWidth={1.5} aria-hidden /></span>;
 }

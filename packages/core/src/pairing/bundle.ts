@@ -117,6 +117,7 @@ export type BundleSource = {
 export async function countPasswordAccounts(source: Pick<BundleSource, "listAccounts" | "password">): Promise<number> {
   let count = 0;
   for (const account of await source.listAccounts()) {
+    if (account.sendOnly) continue;
     if (account.authKind === "password" && (await source.password(account.id))) count++;
   }
   return count;
@@ -152,9 +153,11 @@ function pickSettings(s: Settings): Bundle["settings"] {
 
 /** Builds the bundle for one approved session. */
 export async function buildBundle(source: BundleSource, opts: { includePasswords: boolean }): Promise<Bundle> {
-  const [accounts, signatures, templates, rules, blocked, settings] = await Promise.all([
+  const [allAccounts, signatures, templates, rules, blocked, settings] = await Promise.all([
     source.listAccounts(), source.listSignatures(), source.listTemplates(), source.listRules(), source.listBlocked(), source.getSettings(),
   ]);
+  // Flint for iPhone has no accounts that only send, so they stay on the Mac.
+  const accounts = allAccounts.filter((a) => !a.sendOnly);
   const emailOf = new Map(accounts.map((a) => [a.id, a.email] as const));
   const emails = (ids: AccountId[]): string[] => ids.flatMap((id) => emailOf.get(id) ?? []);
   const bundle: Bundle = {

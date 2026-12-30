@@ -1,7 +1,7 @@
-import { Bell, BellRing, Eye, Mail, Music, Users, Volume2 } from "lucide-react";
+import { Bell, BellRing, Eye, Music, Users, Volume2 } from "lucide-react";
 import { NOTIFICATION_SOUNDS } from "@flint/core/types";
 import { flint } from "../../../lib/api";
-import { Button, SectionLabel, SettingsRow, useToast } from "../../../ui";
+import { Avatar, Button, SectionLabel, SettingsRow, useToast } from "../../../ui";
 import { SectionPage, SelectRow, ToggleRow } from "../fields";
 import { useSettingsStore } from "../settingsStore";
 import { errorText, useAccounts } from "../useAccounts";
@@ -15,6 +15,7 @@ export function NotificationsSection() {
   const { accounts } = useAccounts();
   const n = s.notifications;
   const off = !n.enabled;
+  const receiving = (accounts ?? []).filter((a) => !a.sendOnly);
 
   const setAccount = (id: string, on: boolean) => {
     const rest = n.disabledAccounts.filter((x) => x !== id);
@@ -29,34 +30,17 @@ export function NotificationsSection() {
   };
 
   return (
-    <SectionPage title="Notifications" description="Alerts for new mail. Clicking one opens the conversation. On a Mac you can also archive it or mark it read from the alert.">
-      <ToggleRow icon={<Bell size={18} strokeWidth={1.5} />} title="Show notifications" description="A system notification for new mail." checked={n.enabled} onChange={(v) => void save({ notifications: { enabled: v } })} />
+    <SectionPage title="Notifications" description="Click an alert to open the conversation, or archive it from the alert on a Mac. Mail that arrives together makes one alert.">
+      <ToggleRow icon={<Bell size={18} strokeWidth={1.5} />} title="Show notifications" checked={n.enabled} onChange={(v) => void save({ notifications: { enabled: v } })} />
       <SelectRow
         icon={<Users size={18} strokeWidth={1.5} />}
         title="Notify for"
-        description="People only means mail Flint files under people, not notifications or newsletters. A rule can still ask for an alert."
+        description="People only leaves out newsletters and automated mail. A rule can still ask for an alert."
         value={n.scope}
         disabled={off}
         choices={[{ value: "all", label: "All new mail" }, { value: "people", label: "People only" }, { value: "none", label: "None" }]}
         onChange={(v) => void save({ notifications: { scope: v } })}
       />
-      {accounts && accounts.length > 1 ? (
-        <div className={styles.group}>
-          <SectionLabel className={styles.groupLabel}>Accounts</SectionLabel>
-          {accounts.map((a) => (
-            <ToggleRow
-              key={a.id}
-              icon={<Mail size={18} strokeWidth={1.5} />}
-              title={a.email}
-              label={`Notify for ${a.email}`}
-              description="Alerts for new mail that matches Notify for above."
-              checked={!n.disabledAccounts.includes(a.id)}
-              disabled={off || n.scope === "none"}
-              onChange={(v) => setAccount(a.id, v)}
-            />
-          ))}
-        </div>
-      ) : null}
       <ToggleRow icon={<Volume2 size={18} strokeWidth={1.5} />} title="Sound" checked={n.sound} disabled={off} onChange={(v) => void save({ notifications: { sound: v } })} />
       <SelectRow
         icon={<Music size={18} strokeWidth={1.5} />}
@@ -70,7 +54,7 @@ export function NotificationsSection() {
       <SelectRow
         icon={<Eye size={18} strokeWidth={1.5} />}
         title="Preview"
-        description="What an alert shows. Choose Just New mail to keep subjects off your screen."
+        description="What an alert shows."
         value={n.preview}
         disabled={off}
         choices={[
@@ -83,7 +67,7 @@ export function NotificationsSection() {
       <SelectRow
         icon={<BellRing size={18} strokeWidth={1.5} />}
         title="Dock badge"
-        description="The number on the Flint icon. The unified inbox leaves out accounts you hid from it."
+        description="The number on the Flint icon."
         value={n.badge}
         choices={[
           { value: "unified_unread", label: "Unread in unified inbox" },
@@ -92,10 +76,25 @@ export function NotificationsSection() {
         ]}
         onChange={(v) => void save({ notifications: { badge: v } })}
       />
-      <SettingsRow icon={<Bell size={18} strokeWidth={1.5} />} title="Try it" description="Sends one alert now with your sound.">
+      <SettingsRow icon={<Bell size={18} strokeWidth={1.5} />} title="Try it">
         <Button variant="ghost" onClick={() => void sendTest()}>Send a test notification</Button>
       </SettingsRow>
-      <span className={styles.muted} style={{ display: "block", padding: "var(--s-3) 0" }}>Several new messages that arrive together become one alert.</span>
+      {receiving.length > 1 ? (
+        <div className={styles.group}>
+          <SectionLabel className={styles.groupLabel}>Notify me about</SectionLabel>
+          {receiving.map((a) => (
+            <ToggleRow
+              key={a.id}
+              icon={<Avatar address={a.email} name={a.name} accountId={a.id} size={24} />}
+              title={a.email}
+              label={`Notify for ${a.email}`}
+              checked={!n.disabledAccounts.includes(a.id)}
+              disabled={off || n.scope === "none"}
+              onChange={(v) => setAccount(a.id, v)}
+            />
+          ))}
+        </div>
+      ) : null}
     </SectionPage>
   );
 }

@@ -8,7 +8,9 @@
 .navFilter .navFilterInput::-webkit-search-cancel-button { display: none; }
 .navEmpty { padding: var(--s-2); color: var(--fg-3); }
 .navList { flex: 1; overflow-y: auto; padding: var(--s-2); display: flex; flex-direction: column; gap: 1px; }
-.navItem { display: flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-2); font: 500 var(--text-body) / 1 var(--font-ui); text-align: left; }
+.navGroup { padding: var(--s-4) 10px 6px; color: var(--fg-3); font: 500 var(--text-data) / 16px var(--font-ui); }
+.navGroup:first-child { padding-top: var(--s-1); }
+.navItem { flex: none; display: flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-2); font: 500 var(--text-body) / 1 var(--font-ui); text-align: left; }
 .navItem:hover { background: var(--hover); }
 .navItem svg { flex: none; color: var(--fg-2); }
 .navOn { background: var(--active); color: var(--fg); }
@@ -19,9 +21,11 @@
 .column > * { animation: section 340ms var(--spring) backwards; }
 @keyframes section { from { opacity: 0; translate: 0 12px; } 50% { opacity: 1; } }
 .column { max-width: 720px; margin-inline: auto; padding: 52px var(--s-8) 96px; }
-.pageHead { margin-bottom: var(--s-4); }
+.pageHead { display: flex; align-items: flex-start; gap: var(--s-5); margin-bottom: var(--s-4); }
+.pageText { flex: 1; min-width: 0; }
+.pageActions { flex: none; display: flex; gap: var(--s-2); }
 .pageHead h2 { color: var(--fg); }
-.pageDesc { margin-top: var(--s-1); color: var(--fg-3); }
+.pageDesc { margin-top: var(--s-1); color: var(--fg-3); max-width: 60ch; text-wrap: pretty; }
 /* Groups are set apart by space and a small heading, never a second rule. */
 .group { margin-top: 40px; }
 .group:not(:last-child) { margin-bottom: 40px; }
@@ -38,7 +42,7 @@
 .hair { border-bottom: 1px solid var(--line); }
 .row { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-bottom: 1px solid var(--line); }
 /* A settings row that opens a page. SettingsRow metrics; the hover tint reaches 8px past the column so text never touches its edge. */
-.rowBtn { position: relative; display: flex; align-items: center; gap: var(--s-4); width: calc(100% + 16px); margin: 0 -8px; padding: var(--s-5) 8px; border: 0; border-radius: var(--r-control); background: transparent; color: inherit; text-align: left; }
+.rowBtn { position: relative; display: flex; align-items: center; gap: var(--s-4); width: calc(100% + 16px); margin: 0 -8px; padding: var(--s-4) 8px; border: 0; border-radius: var(--r-control); background: transparent; color: inherit; text-align: left; }
 .rowBtn::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 1px; background: var(--line); }
 .rowBtn:hover { background: var(--hover); }
 .rowBtn > svg { flex: none; color: var(--fg-3); }
@@ -58,7 +62,6 @@
 .detail { padding: var(--s-4) 0 var(--s-5); gap: var(--s-5); }
 .rowTitle { font-weight: 500; }
 .rowSub { color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 /* 28px hit targets around 22px swatches; the chosen one gets a ring with a gap and a check. */
 .swatches { display: flex; flex-wrap: wrap; gap: 2px; }
 .swatch { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
@@ -77,7 +80,7 @@
 .prose p + p { margin-top: var(--s-3); }
 .prose h3 { font-weight: 600; color: var(--fg); margin-top: var(--s-5); margin-bottom: 2px; }
 .code { display: block; padding: var(--s-3); background: var(--plane-3); border: 1px solid var(--line); border-radius: var(--r-card); font-variant-ligatures: none; font: 400 var(--text-data) / 18px var(--font-mono); white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; }
-.split { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--s-6); margin-top: var(--s-4); }
+.split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s-6); margin-top: var(--s-4); }
 .list { display: flex; flex-direction: column; gap: 1px; margin-top: var(--s-2); }
 .listItem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: var(--s-2) 10px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); text-align: left; }
 .listItem:hover { background: var(--hover); }
@@ -119,6 +122,11 @@
 .disclosure { cursor: pointer; padding: var(--s-2) 0; font-weight: 500; color: var(--fg-2); }
 .disclosure:hover { color: var(--fg); }
 
-/* Settings > Calendars: the four add buttons sit in an even 2 x 2 grid instead of wrapping 3 + 1. */
-.calendarAdds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin-bottom: var(--s-4); }
-.calendarAdds > * { justify-content: center; }
+/* Longer explanations fold away under one line. */
+.more { margin-top: var(--s-5); }
+.more > :not(summary) { animation: section 300ms var(--spring) backwards; }
+.chevron { flex: none; color: var(--fg-3); transition: rotate var(--dur-spring) var(--spring); }
+.chevronOpen { rotate: 180deg; }
+.note:not(:empty) { padding-top: var(--s-2); }
+summary.disclosure::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid var(--fg-3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate var(--dur-spring) var(--spring); }
+details[open] > summary.disclosure::after { margin-top: 3px; rotate: -135deg; }

@@ -9,7 +9,7 @@ import { errorText, type AccountPatch } from "../useAccounts";
 import { AccountPhoto } from "./AccountPhoto";
 import { AliasEditor } from "./AliasEditor";
 import { ServerEditor } from "./ServerEditor";
-import { describeStatus } from "./accountStatus";
+import { accountStatus } from "./accountStatus";
 
 type Props = {
   account: Account;
@@ -26,7 +26,7 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const status = describeStatus(sync, account.enabled);
+  const status = accountStatus(account, sync);
 
   const run = (fn: () => Promise<void>) => {
     setBusy(true);
@@ -49,7 +49,7 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         <DebouncedText label="Account name" value={account.name} onCommit={(name) => name.trim() !== "" && onPatch({ name: name.trim() })} />
       </label>
       <AccountPhoto account={account} onChanged={() => onChanged?.()} />
-      <SettingsRow
+      {account.sendOnly ? null : <SettingsRow
         title="Show in unified inbox"
         description={
           account.showInUnified
@@ -58,8 +58,8 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         }
       >
         <Toggle checked={account.showInUnified} label={`Show ${account.email} in the unified inbox`} onChange={(showInUnified) => onPatch({ showInUnified })} />
-      </SettingsRow>
-      {account.authKind === "oauth_google" ? (
+      </SettingsRow>}
+      {account.authKind === "oauth_google" && !account.sendOnly ? (
         <SettingsRow
           title="Google Calendar"
           description={account.calendarScope
@@ -83,13 +83,13 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         <div className={styles.field}>
           <span className={`t-label ${styles.fieldLabel}`}>Servers</span>
           <span className={`${styles.mono} ${styles.muted}`}>
-            IMAP {account.imapHost}:{account.imapPort} · SMTP {account.smtpHost}:{account.smtpPort} · Google sign-in
+            {account.sendOnly ? "" : `IMAP ${account.imapHost}:${account.imapPort} · `}SMTP {account.smtpHost}:{account.smtpPort} · Google sign-in
           </span>
         </div>
       )}
       <div className={styles.inline}>
-        {status.needsSignIn ? (
-          <Button variant="primary" disabled={busy} onClick={() => run(onSignIn)}>Sign in again</Button>
+        {status.needsSignIn || account.sendOnly ? (
+          <Button variant={status.needsSignIn ? "primary" : "ghost"} disabled={busy} onClick={() => run(onSignIn)}>Sign in again</Button>
         ) : null}
         <Button variant="danger" onClick={() => setConfirm(true)}>Remove account</Button>
       </div>
@@ -105,7 +105,9 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         }
       >
         <p className={styles.prose}>
-          {account.email} and its mail stored on this computer will be removed from Flint. Your mail stays with your provider.
+          {account.sendOnly
+            ? `${account.email} will be removed from Flint, along with the copies of mail you sent from it. Those copies are only on this computer, so they can't be brought back.`
+            : `${account.email} and its mail stored on this computer will be removed from Flint. Your mail stays with your provider.`}
         </p>
       </Dialog>
     </div>

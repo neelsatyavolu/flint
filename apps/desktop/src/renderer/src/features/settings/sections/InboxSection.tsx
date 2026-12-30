@@ -5,7 +5,7 @@ import { useSettingsStore } from "../settingsStore";
 export function InboxSection() {
   const { settings: s, save } = useSettingsStore();
   return (
-    <SectionPage title="Inbox" description="Smart inbox keeps mail from people in the list and folds notifications and newsletters into bundles.">
+    <SectionPage title="Inbox" description="Mail from people stays in the list. Notifications and newsletters fold into bundles.">
       <ToggleRow
         icon={<Inbox size={18} strokeWidth={1.5} />}
         title="Focused inbox by default"
@@ -16,7 +16,7 @@ export function InboxSection() {
       <SelectRow
         icon={<Image size={18} strokeWidth={1.5} />}
         title="Remote images"
-        description="Images in mail are loaded from the sender's server, which tells them you opened it. Safe images loads images that look the same for every recipient, so they can't tell it was you; a careful sender can still disguise one."
+        description="Loading an image can tell the sender you opened their mail. Safe images loads only ones that look the same for everyone, though a careful sender can still disguise one."
         value={s.inbox.remoteImages}
         choices={[{ value: "never", label: "Never load" }, { value: "known_senders", label: "Known senders" }, { value: "safe", label: "Safe images" }, { value: "always", label: "Always load" }]}
         onChange={(v) => void save({ inbox: { remoteImages: v } })}

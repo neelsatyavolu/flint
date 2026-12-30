@@ -172,8 +172,9 @@ function preferenceEntries(env: PaletteEnv): Entry[] {
 function navigationEntries(env: PaletteEnv): Entry[] {
   const n = () => navStore.getState();
   const out: Entry[] = VIEWS.map((v) => ({ id: `go:${v.label}`, label: v.label, group: "Go to", kind: "go", icon: v.icon, shortcut: v.shortcut, keywords: v.keywords, run: () => n().go(v.target) }));
-  if (env.accounts.length > 1) {
-    env.accounts.forEach((a, i) =>
+  const receiving = env.accounts.filter((a) => !a.sendOnly);
+  if (receiving.length > 1) {
+    receiving.forEach((a, i) =>
       out.push({ id: `acct:${a.id}`, label: `Inbox: ${a.email}`, group: "Go to", kind: "go", icon: <Inbox {...I} />, shortcut: i < 9 ? `mod+${i + 1}` : undefined, keywords: `${a.name} account`, run: () => n().go({ view: "inbox", accountId: a.id }, a.email) }),
     );
   }

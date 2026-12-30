@@ -26,7 +26,7 @@ export function GoogleStep({ onDone, onSwitch }: Props) {
         initialId={g.clientId}
         initialSecret={g.clientSecret}
         onSaved={() => { setEditing(false); settings.refetch(); }}
-        {...(ownClient || g.builtIn ? { onCancel: () => setEditing(false) } : {})}
+        {...(ownClient || g.builtIn ? { onCancel: () => setEditing(false) } : onSwitch ? { onAppPassword: () => onSwitch("gmail-app") } : {})}
       />
     );
   }
@@ -35,7 +35,7 @@ export function GoogleStep({ onDone, onSwitch }: Props) {
     setError(null);
     setWaiting(true);
     try {
-      onDone(await flint.addGoogleAccount());
+      onDone(await flint.addGoogleAccount({ sendOnly: false }));
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "Google sign-in didn't finish. Try again.");
       setWaiting(false);
@@ -48,16 +48,19 @@ export function GoogleStep({ onDone, onSwitch }: Props) {
       {waiting ? (
         <div className={styles.wait} role="status"><span className={styles.pulse} aria-hidden /><span>Waiting for Google…</span></div>
       ) : (
-        <div className={styles.actions}>
-          <Button variant="primary" onClick={() => void signIn()}>Sign in with Google</Button>
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>{ownClient ? "Change Google client" : "Use my own Google client"}</Button>
-        </div>
+        <>
+          <Button variant="primary" className={styles.wide} onClick={() => void signIn()}>Sign in with Google</Button>
+          <div className={styles.others}>
+            {onSwitch ? <button type="button" onClick={() => onSwitch("gmail-app")}>Use an app password</button> : null}
+            <button type="button" onClick={() => setEditing(true)}>{ownClient ? "Change Google client" : "Use my own Google client"}</button>
+          </div>
+        </>
       )}
       {error ? (
         <div role="alert" className={styles.errorWell}>
           <p>{error}</p>
           {onSwitch && /proton/i.test(error) ? (
-            <div><Button variant="ghost" size="sm" onClick={() => onSwitch("proton-bridge")}>Set up Proton Mail (Bridge)</Button></div>
+            <div><Button variant="ghost" size="sm" onClick={() => onSwitch("proton-bridge")}>Set up Proton Mail</Button></div>
           ) : null}
         </div>
       ) : null}

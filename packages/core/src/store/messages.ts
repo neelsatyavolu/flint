@@ -69,6 +69,11 @@ export class MessagesRepo {
     return r ? { ...this.#toInfo(r), messageRowId: r.message_id, part: r.part, cachedPath: r.cached_path } : null;
   }
 
+  /** Attachment ids of one message with the body part each came from. */
+  listAttachments(messageRowId: MessageRowId): { id: number; part: string }[] {
+    return this.q.all<{ id: number; part: string }>("SELECT id, part FROM attachments WHERE message_id = ? ORDER BY id", messageRowId);
+  }
+
   setAttachmentCachedPath(id: number, path: string | null): void {
     this.q.run("UPDATE attachments SET cached_path = ? WHERE id = ?", path, id);
   }

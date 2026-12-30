@@ -6,18 +6,22 @@ import { FlintError, type ServerConfig } from "../types";
 
 export type ConnectionResult = { imap: "ok" | string; smtp: "ok" | string; /** The SMTP encryption mode that worked, when it differs from the one asked for (Bridge STARTTLS). */ smtpSecure?: boolean };
 
-/** Checks IMAP and SMTP separately so the form can point at the server that failed. */
-export async function checkConnection(server: ServerConfig, auth: MailAuth): Promise<ConnectionResult> {
-  let imap: ConnectionResult["imap"] = "ok";
+async function checkImap(server: ServerConfig, auth: MailAuth): Promise<ConnectionResult["imap"]> {
   const client = createImapClient(server, auth);
   client.on("error", () => undefined);
   try {
     await client.connect();
     await client.logout();
+    return "ok";
   } catch (error) {
     client.close();
-    imap = describeConnectError(error, "IMAP", server.imapHost).message;
+    return describeConnectError(error, "IMAP", server.imapHost).message;
   }
+}
+
+/** Checks IMAP and SMTP separately so the form can point at the server that failed. A send-only account has no IMAP to check. */
+export async function checkConnection(server: ServerConfig, auth: MailAuth, sendOnly = false): Promise<ConnectionResult> {
+  const imap = sendOnly ? "ok" : await checkImap(server, auth);
   let smtp: ConnectionResult["smtp"] = "ok";
   let smtpSecure: boolean | undefined;
   try {
