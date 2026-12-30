@@ -56,6 +56,18 @@ describe("list store", () => {
     expect(s.getState().items[0]?.id).toBe(1);
   });
 
+  it("keeps items in the order categories show them, so moving through the list follows the screen", async () => {
+    const s = createListStore(api());
+    s.getState().setQuery({ view: "project", projectId: 1 });
+    await vi.waitFor(() => expect(s.getState().status).toBe("ready"));
+    const ids = s.getState().items.map((i) => i.id);
+    s.getState().setCategories(["A"]);
+    expect(s.getState().items.map((i) => i.id)).toEqual(ids);
+    expect(s.getState().entries[0]).toMatchObject({ section: { category: "Not sorted yet" } });
+    s.getState().setCategories(null);
+    expect(s.getState().entries[0]).not.toHaveProperty("section");
+  });
+
   it("ignores a repeated query and clears on null", async () => {
     const a = api();
     const s = createListStore(a);

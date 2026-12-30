@@ -11,6 +11,8 @@
 /* Group labels: quiet text on the plane, no rules. In-flow and sticky labels share one band. */
 .label, .sticky { display: flex; align-items: flex-end; height: 32px; padding: 0 24px 6px; background: var(--plane-1); }
 .sticky { position: sticky; top: 0; z-index: 3; margin-bottom: -32px; }
+.labelParent { color: var(--fg-2); }
+.labelSlash { margin: 0 6px; color: var(--fg-4); }
 .clearance { height: var(--bottom-clearance, 0px); }
 .progress { width: 160px; height: 3px; border-radius: var(--r-round); background: var(--active); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--fg); transition: width var(--dur-fast) var(--ease); }

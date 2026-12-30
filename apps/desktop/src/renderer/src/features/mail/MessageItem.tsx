@@ -74,7 +74,7 @@ function CollapsedMessage({ message: m, onToggle, now }: Props) {
 
 function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Props) {
   const toast = useToast();
-  // "Show original" needs the adapted HTML; work it out only once the ... menu is opened (the body has its own copy).
+  // "Show original" needs the rewritten HTML; work it out only once the ... menu is opened (the body has its own copy).
   const [menuOpened, setMenuOpened] = useState(false);
   const appearance = useMailAppearance(m, menuOpened);
   const sender = senderOf(m);
@@ -88,8 +88,11 @@ function ExpandedMessage({ message: m, selfAddresses, onToggle, onUpdated }: Pro
     { id: "replyAll", label: "Reply all", shortcut: "a", onSelect: () => reply("replyAll") },
     { id: "forward", label: "Forward", shortcut: "f", onSelect: () => reply("forward") },
     { type: "separator", id: "s1" },
-    ...(appearance.canToggle
-      ? [{ id: "original", label: appearance.showingOriginal ? "Use adapted colors" : "Show original", onSelect: appearance.toggleOriginal } as MenuItem]
+    ...(appearance.canClean
+      ? [{ id: "clean", label: appearance.clean ? "Show original" : "Show clean view", onSelect: appearance.toggleClean } as MenuItem]
+      : []),
+    ...(appearance.canToggle && !appearance.clean
+      ? [{ id: "original", label: appearance.showingOriginal ? "Use adapted colors" : "Use original colors", onSelect: appearance.toggleOriginal } as MenuItem]
       : []),
     {
       id: "unread",

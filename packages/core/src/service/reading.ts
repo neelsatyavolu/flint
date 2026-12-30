@@ -89,7 +89,7 @@ export function readingApi(ctx: ServiceContext): ReadingApi {
       const data = store.getSidebarData(ctx.now());
       return {
         counts: data.counts,
-        projects: data.projects,
+        projects: data.projects.map((p) => ({ ...p, sortState: ctx.projectSorter.state(p.id) })),
         accounts: data.accounts.map((a) => ({ ...a, sync: ctx.syncs.status(a.account.id) })),
       };
     },
@@ -102,12 +102,14 @@ export function readingApi(ctx: ServiceContext): ReadingApi {
       await syncUserFolderOnce(query);
       const listed = store.listThreads(query, ctx.now());
       const chips = chipsForThreads(ctx, listed.items.map((t) => t.id));
+      const groups = query.view === "project" && query.projectId !== undefined ? store.projectGroups(query.projectId) : null;
       const page = {
         ...listed,
         items: listed.items.map((t) => {
           const verificationCode = badgeFor(ctx, { threadId: t.id });
           const invite = chips.get(t.id);
-          return { ...t, ...(verificationCode ? { verificationCode } : {}), ...(invite ? { invite } : {}) };
+          const group = groups?.get(t.id);
+          return { ...t, ...(group ? { group } : {}), ...(verificationCode ? { verificationCode } : {}), ...(invite ? { invite } : {}) };
         }),
       };
       return page.nextCursor ? page : { ...page, olderOnServer: hasOlderOnServer(store, query) };

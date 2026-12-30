@@ -1,11 +1,11 @@
-import type { Bundle, ThreadListItem } from "@flint/core";
+import type { Bundle, ProjectGroup, ThreadListItem } from "@flint/core";
 import { createDateGrouper } from "../lib/format";
 
-export type ThreadEntry = { kind: "thread"; key: string; item: ThreadListItem; needsYou?: true };
+export type ThreadEntry = { kind: "thread"; key: string; item: ThreadListItem; needsYou?: true; section?: ProjectGroup };
 export type BundleEntry = { kind: "bundle"; key: string; bundle: Bundle };
 export type ListEntry = ThreadEntry | BundleEntry;
 
-export type LabelRow = { kind: "label"; key: string; label: string };
+export type LabelRow = { kind: "label"; key: string; label: string; sub?: string };
 export type DisplayRow = LabelRow | ListEntry;
 
 export const threadKey = (id: number): string => `t${id}`;
@@ -49,16 +49,34 @@ export function buildEntries(items: ThreadListItem[], bundles: Bundle[], sort: "
   return out;
 }
 
-/** Inserts a label before the first entry of each group: "Needs you", then dates. */
+export const UNSORTED = "Not sorted yet";
+
+/**
+ * A project's conversations under its categories, in the given order, each split by subcategory. What the AI has not
+ * read yet comes first. Within a group the order of `items` stays.
+ */
+export function buildSections(items: ThreadListItem[], categories: readonly string[]): ThreadEntry[] {
+  const place = new Map(categories.map((c, i) => [c, i]));
+  const rank = (i: ThreadListItem) => (i.group ? place.get(i.group.category) ?? categories.length : -1);
+  const subs = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b));
+  return [...items]
+    .sort((a, b) => rank(a) - rank(b) || (a.group?.category ?? "").localeCompare(b.group?.category ?? "") || subs(a.group?.subcategory ?? null, b.group?.subcategory ?? null))
+    .map((item) => ({ kind: "thread", key: threadKey(item.id), item, section: item.group ?? { category: UNSORTED, subcategory: null } }));
+}
+
+/** Inserts a label before the first entry of each group: a project category, "Needs you", or a date. */
 export function groupByDate(entries: ListEntry[], now: number = Date.now()): DisplayRow[] {
   const rows: DisplayRow[] = [];
   const labelFor = createDateGrouper(now);
   let current = "";
   for (const entry of entries) {
-    const label = entry.kind === "thread" && entry.needsYou ? "Needs you" : labelFor(entryDate(entry));
-    if (label !== current) {
-      current = label;
-      rows.push({ kind: "label", key: `l:${label}:${rows.length}`, label });
+    const section = entry.kind === "thread" ? entry.section : undefined;
+    const label = section?.category ?? (entry.kind === "thread" && entry.needsYou ? "Needs you" : labelFor(entryDate(entry)));
+    const sub = section?.subcategory ?? undefined;
+    const id = sub ? `${label}/${sub}` : label;
+    if (id !== current) {
+      current = id;
+      rows.push({ kind: "label", key: `l:${id}:${rows.length}`, label, ...(sub ? { sub } : {}) });
     }
     rows.push(entry);
   }

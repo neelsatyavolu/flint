@@ -1,6 +1,6 @@
 import type {
   AgentSkillStatus,
-  Account, AccountId, AgentActivity, CalendarAccount, BrowserHelperStatus, AutofillStatus, VerificationCode, AiStatus, Category, Draft, Folder, FolderId, MessageView, Project, ProjectId, Rule, ReceiptDetail,
+  Account, AccountId, AgentActivity, CalendarAccount, BrowserHelperStatus, AutofillStatus, VerificationCode, AiStatus, Category, Draft, Folder, FolderId, MessageView, Project, ProjectGroup, ProjectId, ProjectSortState, Rule, ReceiptDetail,
   ScheduledSend, Settings, Signature, SyncStatus, Template, ThreadId, TrackedMessage,
 } from "@flint/core";
 
@@ -19,6 +19,8 @@ export type MThread = {
   folderIds: FolderId[];
   /** The project it is filed under. */
   projectId?: ProjectId | null;
+  /** Its category there, once the mock sorter has read it. */
+  group?: ProjectGroup;
   blocked: boolean;
   messages: MessageView[];
   draftIds: number[];
@@ -29,7 +31,7 @@ export type MockState = {
   /** Calendar accounts the user added (Settings > Calendars). Gmail sign-ins with the calendar scope are derived from `accounts`. */
   calendars: CalendarAccount[];
   folders: Folder[];
-  projects: Project[];
+  projects: (Project & { categories: string[]; sortState: ProjectSortState })[];
   threads: MThread[];
   drafts: Draft[];
   scheduled: ScheduledSend[];

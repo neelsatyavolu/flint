@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Columns2, Palette, UserRound, AlignLeft, Rows3, Brush, Image, Moon, Type } from "lucide-react";
+import { Columns2, Palette, UserRound, AlignLeft, Rows3, Brush, Image, Moon, Newspaper, Type } from "lucide-react";
 import { applyTextSize, readTextSize, TEXT_SIZES, type TextSize } from "../../../lib/host";
 import { useAccounts, useUpdateAccount } from "../useAccounts";
-import { Avatar, SectionLabel, SegmentedControl, SettingsRow } from "../../../ui";
+import { Avatar, Button, SectionLabel, SegmentedControl, SettingsRow } from "../../../ui";
 import { ColorSwatches } from "../ColorSwatches";
 import { SectionPage, SelectRow, ToggleRow } from "../fields";
 import { useSettingsStore } from "../settingsStore";
@@ -61,10 +61,22 @@ export function AppearanceSection() {
         choices={[{ value: "split", label: "Split view" }, { value: "full", label: "Full screen" }]}
         onChange={(v) => void save({ appearance: { layout: v } })}
       />
+      <ToggleRow
+        icon={<Newspaper size={18} strokeWidth={1.5} />}
+        title="Clean view"
+        description="Show formatted mail as plain text, pictures and buttons in Flint's own style. Mail that only works as designed keeps its look."
+        checked={a.cleanMail}
+        onChange={(v) => void save({ appearance: { cleanMail: v } })}
+      />
+      {a.cleanMail && a.originalSenders.length > 0 ? (
+        <SettingsRow title="Senders shown as sent" description={`${a.originalSenders.length} ${a.originalSenders.length === 1 ? "sender keeps" : "senders keep"} the original design.`}>
+          <Button size="sm" onClick={() => void save({ appearance: { originalSenders: [] } })}>Reset</Button>
+        </SettingsRow>
+      ) : null}
       <SelectRow
         icon={<Moon size={18} strokeWidth={1.5} />}
         title="Email in dark mode"
-        description="Recolor formatted mail to suit the dark theme, or keep its white page."
+        description="For mail shown in its original design: recolor it to suit the dark theme, or keep its white page."
         value={a.emailAppearance}
         choices={[{ value: "match", label: "Match the theme" }, { value: "light", label: "Always original" }]}
         onChange={(v) => void save({ appearance: { emailAppearance: v } })}

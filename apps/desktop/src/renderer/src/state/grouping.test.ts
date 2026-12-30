@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEntries, groupByDate, pickNeedsYou, rangeIds, stepKey, threadIdOf, threadKey } from "./grouping";
+import { buildEntries, buildSections, groupByDate, pickNeedsYou, rangeIds, stepKey, threadIdOf, threadKey } from "./grouping";
 import { bundle, item } from "./testFixtures";
 
 const NOW = Date.UTC(2026, 9, 25, 15);
@@ -26,6 +26,15 @@ describe("grouping", () => {
   it("inserts a label before each date group", () => {
     const rows = groupByDate(buildEntries([item(1), item(2, { lastDate: NOW - 3 * 86_400_000 })], []), NOW);
     expect(rows.map((r) => r.kind)).toEqual(["label", "thread", "label", "thread"]);
+  });
+
+  it("groups a project by category in its order, then subcategory, with unsorted mail first", () => {
+    const g = (category: string, subcategory: string | null = null) => ({ group: { category, subcategory } });
+    const items = [item(1, g("Other")), item(2, g("Dining", "Tokyo")), item(3), item(4, g("Dining")), item(5, g("Dining", "Kyoto")), item(6, g("Activities")), item(7, g("Dining", "Tokyo"))];
+    const rows = groupByDate(buildSections(items, ["Activities", "Dining", "Other"]), NOW);
+    expect(rows.map((r) => (r.kind === "label" ? [r.label, r.sub].filter(Boolean).join("/") : r.key))).toEqual([
+      "Not sorted yet", "t3", "Activities", "t6", "Dining/Kyoto", "t5", "Dining/Tokyo", "t2", "t7", "Dining", "t4", "Other", "t1",
+    ]);
   });
 
   it("lifts mail that needs you above everything, newest first", () => {

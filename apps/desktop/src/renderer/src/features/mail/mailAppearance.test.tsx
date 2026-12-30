@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook } from "@testing-library/react";
 import type { MessageView, Settings } from "@flint/core";
 import { AppContext, type AppData } from "../../state/AppContext";
@@ -8,13 +8,13 @@ import { useMailAppearance, useOriginalChoice } from "./mailAppearance";
 import { BACKGROUND_IMAGE_NEWSLETTER } from "../../lib/mailDark/fixtures/backgroundImageNewsletter";
 import { GMAIL_REPLY } from "../../lib/mailDark/fixtures/gmailReply";
 
-const base = { id: 1, html: GMAIL_REPLY, text: null } as unknown as MessageView;
+const base = { id: 1, html: GMAIL_REPLY, text: null, subject: "Plans", from: [{ name: "Sam", address: "Sam@Example.com" }] } as unknown as MessageView;
 const message = (over: Partial<MessageView> = {}): MessageView => ({ ...base, ...over });
 
-function wrapperFor(emailAppearance: Settings["appearance"]["emailAppearance"]) {
+function wrapperFor(emailAppearance: Settings["appearance"]["emailAppearance"], appearance: Partial<Settings["appearance"]> = { cleanMail: false }, updateSettings?: AppData["updateSettings"]) {
   const settings = defaultSettings();
-  settings.appearance.emailAppearance = emailAppearance;
-  const app = { settings } as unknown as AppData;
+  settings.appearance = { ...settings.appearance, emailAppearance, ...appearance };
+  const app = { settings, updateSettings } as unknown as AppData;
   return ({ children }: { children: React.ReactNode }) => <AppContext.Provider value={app}>{children}</AppContext.Provider>;
 }
 
@@ -115,5 +115,36 @@ describe("MailFrame sheet", () => {
     expect(f.getAttribute("srcdoc")).toContain("#ffffff");
     expect(f.getAttribute("data-sheet")).toBeNull();
     expect(f.style.borderRadius).toBe("");
+  });
+});
+
+describe("clean view", () => {
+  const RECEIPT = '<table width="600"><tr><td bgcolor="#eee"><p>Thanks for your order. It ships on Monday and arrives by Friday.</p></td></tr></table>';
+
+  it("is the default, and remembers a sender shown as sent", () => {
+    const save = vi.fn();
+    const { result } = renderHook(() => useMailAppearance(message({ html: RECEIPT })), { wrapper: wrapperFor("match", {}, save) });
+    expect(result.current.clean?.body).toContain("Thanks for your order.");
+    expect(result.current).toMatchObject({ canClean: true, designed: true });
+    result.current.toggleClean();
+    expect(save).toHaveBeenCalledWith({ appearance: { originalSenders: ["sam@example.com"] } });
+  });
+
+  it("shows that sender's mail as sent and offers the way back", () => {
+    const save = vi.fn();
+    const { result } = renderHook(() => useMailAppearance(message({ html: RECEIPT })), { wrapper: wrapperFor("match", { originalSenders: ["a@b.c", "sam@example.com"] }, save) });
+    expect(result.current).toMatchObject({ clean: null, canClean: true });
+    result.current.toggleClean();
+    expect(save).toHaveBeenCalledWith({ appearance: { originalSenders: ["a@b.c"] } });
+  });
+
+  it("is not offered for mail that only works as designed", () => {
+    const { result } = renderHook(() => useMailAppearance(message({ html: '<center><img src="https://x.example/a.jpg" width="600"></center>' })), { wrapper: wrapperFor("match", {}) });
+    expect(result.current).toMatchObject({ clean: null, canClean: false });
+  });
+
+  it("keeps quoted history apart", () => {
+    const { result } = renderHook(() => useMailAppearance(message()), { wrapper: wrapperFor("match", {}) });
+    expect(result.current.clean?.quoted?.clean).toBe(true);
   });
 });

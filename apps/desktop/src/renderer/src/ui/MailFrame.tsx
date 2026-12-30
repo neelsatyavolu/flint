@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { MAIL_FRAME_SANDBOX, buildSrcdoc, interceptLinks, observeFrameHeight, uncapCollapsedImages } from "../lib/html";
+import { lendFonts } from "../lib/frameFonts";
 import { openExternal } from "../lib/host";
 import { readFrameColors, useResolvedTheme } from "../lib/theme";
 
@@ -15,6 +16,8 @@ type Props = {
    */
   sheet?: "theme" | "light-sheet";
   padding?: number;
+  /** The html came from cleanMail. */
+  clean?: boolean;
   title?: string;
   className?: string;
   onLink?: (url: string) => void;
@@ -40,15 +43,15 @@ function rememberHeight(key: string, px: number): void {
 const LIGHT = { bg: "#ffffff", fg: "#0a0a0c", link: "#2f6fe0" };
 
 /** Sandboxed mail iframe that sizes itself to its content. See lib/html.ts for why same-origin is needed. */
-export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colors, sheet, padding, title = "Message", className, onLink, onReady }: Props) {
+export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colors, sheet, padding, clean = false, title = "Message", className, onLink, onReady }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
   const theme = useResolvedTheme();
   const themed = sheet === "theme" && !colors;
   const frameColors = useMemo(() => colors ?? (themed ? readFrameColors(theme) : undefined), [colors, themed, theme]);
   const scheme = themed && theme === "dark" ? "dark" : "light";
   const srcDoc = useMemo(
-    () => buildSrcdoc({ html, allowRemoteImages, colors: frameColors, scheme, padding }),
-    [html, allowRemoteImages, frameColors, scheme, padding],
+    () => buildSrcdoc({ html, allowRemoteImages, colors: frameColors, scheme, padding, clean }),
+    [html, allowRemoteImages, frameColors, scheme, padding, clean],
   );
 
   const key = useMemo(() => docKey(srcDoc), [srcDoc]);
@@ -90,6 +93,7 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
     let stopLinks = () => {};
     let stopImages = () => {};
     const bind = () => {
+      if (clean) lendFonts(frame);
       stopLinks();
       stopImages();
       stopLinks = interceptLinks(frame, (url) => (onLinkRef.current ?? openExternal)(url));
@@ -104,7 +108,7 @@ export const MailFrame = memo(function MailFrame({ html, allowRemoteImages, colo
       stopImages();
       stopHeight();
     };
-  }, [srcDoc, key]);
+  }, [srcDoc, key, clean]);
 
   return (
     <iframe

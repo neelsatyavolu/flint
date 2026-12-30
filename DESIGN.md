@@ -87,6 +87,10 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 **Empty and error states.** One plain line in `--fg-3` and at most one ghost button.
 
+**Clean view.** Formatted mail is shown as its content in Flint's own type: headings 20/26 and 15.5/22 at 600, text 14.5/22, tables with hairlines only, amounts right-aligned in tabular figures, one filled button per message and the rest outlined, pictures at 6px radius and at most 420px tall. The sender's fonts, fills, banners, logos and icons go. Legal text folds under "Unsubscribe and sender details". Nothing readable may go missing: if a word with a digit, a link, or more than one word in a hundred would, the message keeps its own design, as do picture mail, image maps and charts. "Show original" sits under every designed message and is remembered per sender. Replies, forwards and printing use the original.
+
+**Project categories.** A sorted project groups its list by category in place of dates. A subcategory follows its category in the same label, "Dining / Kyoto", the category one step darker. Mail the AI has not read yet comes first under "Not sorted yet". One quiet line under the header says when sorting runs or is stuck.
+
 ## 6. Icons
 
 Lucide, 16–17px, stroke 1.5–1.75, `--fg-2`, `--fg` when current. Never filled, never colored except for state.

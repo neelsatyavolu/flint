@@ -10,6 +10,8 @@
  * additionally sanitizes the HTML before it reaches the renderer.
  */
 
+import { cleanCss } from "./mailClean";
+
 export const MAIL_FRAME_SANDBOX = "allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
 export type SrcdocOptions = {
@@ -21,6 +23,8 @@ export type SrcdocOptions = {
   /** "dark" tells the frame to use dark scrollbars and form controls. Defaults to light, like the white sheet. */
   scheme?: "light" | "dark";
   padding?: number;
+  /** Mail rewritten by cleanMail: adds its styles. */
+  clean?: boolean;
 };
 
 const WHITE_SHEET: NonNullable<SrcdocOptions["colors"]> = { bg: "#ffffff", fg: "#0a0a0c", link: "#2f6fe0" };
@@ -105,8 +109,8 @@ img[width],img:not([height]){height:auto}
 table{max-width:100%}
 blockquote{margin:0 0 0 4px;padding-left:12px;border-left:2px solid ${c.line ?? "rgba(128,128,128,.35)"};color:inherit;opacity:.85}
 pre{white-space:pre-wrap}
-body>:last-child{margin-bottom:0}
-</style></head><body>${html}</body></html>`;
+body>:last-child{margin-bottom:0}${opts.clean ? cleanCss(c) : ""}
+</style></head><body${opts.clean && opts.scheme === "dark" ? ' class="fl-dark"' : ""}>${html}</body></html>`;
 }
 
 /** Visible text of an HTML fragment, whitespace collapsed. Parsing runs no script and loads nothing. */

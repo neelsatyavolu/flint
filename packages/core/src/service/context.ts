@@ -2,7 +2,9 @@ import { join } from "node:path";
 import type { InviteHooks } from "../calendar/contracts";
 import { createCodeRegistry, type CodeRegistry } from "../codes/registry";
 import { createAiEngine, type AiEngine } from "../ai";
+import type { ProjectSorter } from "../ai";
 import { startCategorizer } from "./categorizerWiring";
+import { startProjectSorter } from "./projectSortWiring";
 import { currentAgent } from "../agent/context";
 import type { AgentServerHandle } from "../agent/server";
 import { openDb } from "../db/open";
@@ -64,6 +66,7 @@ export type ServiceContext = {
   readonly scheduler: Scheduler;
   readonly receipts: ReceiptsClient;
   readonly ai: AiEngine;
+  readonly projectSorter: ProjectSorter;
   readonly compose: ComposeHooks;
   readonly agent: { handle: AgentServerHandle | null };
   /** Recent verification codes, in memory only. */
@@ -129,13 +132,15 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
     },
   });
 
-  const engine = createAiEngine(buildAiContext({ store, syncs, platform, getSettings, now, fetch: fetchImpl }), {
+  const aiContext = buildAiContext({ store, syncs, platform, getSettings, now, fetch: fetchImpl });
+  const engine = createAiEngine(aiContext, {
     onChange: () => bus.emit({ type: "settings", settings: getSettings() }),
   });
   // Background AI categorization: runs only with settings.ai.autoCategorize on and a connected provider.
   const stopCategorizer = startCategorizer({ store, bus, engine, getSettings, now });
-  // service.stop() disposes the engine, so the categorizer goes down with it.
-  const ai: AiEngine = { ...engine, dispose: () => { stopCategorizer(); engine.dispose(); } };
+  const { sorter: projectSorter, stop: stopProjectSorter } = startProjectSorter({ store, bus, engine, getSettings, now, thread: aiContext.getThreadForAi });
+  // service.stop() disposes the engine, so the categorizer and the project sorter go down with it.
+  const ai: AiEngine = { ...engine, dispose: () => { stopCategorizer(); stopProjectSorter(); engine.dispose(); } };
 
   return {
     platform, options, store, bus, emit: bus.emit, now, fetch: fetchImpl, caller: currentAgent,
@@ -148,7 +153,7 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
     },
     googleClient, secretsReady,
     ensureBodies: (ids, opts) => ensureBodies(store, syncs, ids, opts),
-    syncs, undo, optimistic, scheduler, receipts, ai, compose, agent: { handle: null }, codes: createCodeRegistry(now),
+    syncs, undo, optimistic, scheduler, receipts, ai, projectSorter, compose, agent: { handle: null }, codes: createCodeRegistry(now),
     invites: { ...options.calendar },
     inviteState: createInviteState(),
   };

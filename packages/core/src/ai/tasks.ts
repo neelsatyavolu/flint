@@ -147,7 +147,7 @@ export async function planTask(task: AiTask, ctx: AiContext): Promise<TaskPlan> 
       return {
         system: replyPrompt(voice, thread.self),
         messages: [{ role: "user", content: `${threadMaterial(thread.subject, body)}\n\n${extra}\n\nWrite the reply.` }],
-        effort: "medium",
+        effort: "low",
         streamText: true,
       };
     }
@@ -178,7 +178,7 @@ export async function planTask(task: AiTask, ctx: AiContext): Promise<TaskPlan> 
       return {
         system: composePrompt(voice, hasDraft),
         messages: [{ role: "user", content: `${draftBlock}Instructions: ${task.prompt}` }],
-        effort: "medium",
+        effort: "low",
         streamText: true,
       };
     }

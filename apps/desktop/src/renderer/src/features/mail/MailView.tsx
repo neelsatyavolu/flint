@@ -5,6 +5,7 @@ import { useNav } from "../../state/nav";
 import { SearchField } from "../search/SearchField";
 import { BatchBar } from "./BatchBar";
 import { ListHeader } from "./ListHeader";
+import { ProjectOrder, ProjectSortNote } from "./ProjectCategories";
 import { Reader } from "./Reader";
 import { ThreadList } from "./ThreadList";
 import { useMailList } from "./useMailList";
@@ -26,10 +27,12 @@ export function MailView() {
 
   return (
     <div className={styles.mail}>
+      <ProjectOrder />
       {split || openId === null ? (
         <div className={clsx(styles.list, !split && styles.listFull)} style={split ? { width } : undefined}>
           {selectedCount > 1 ? <BatchBar /> : <ListHeader />}
           {searchOpen ? <SearchField /> : null}
+          <ProjectSortNote />
           <ThreadList />
         </div>
       ) : null}

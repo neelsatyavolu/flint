@@ -5,10 +5,11 @@ import type { NavTarget } from "../state/nav";
 import { ContextMenu, IconButton } from "../ui";
 import { NavItem } from "./NavItem";
 import { DeleteProjectDialog, ProjectNameDialog } from "./ProjectDialogs";
+import { ProjectSortDialog } from "./ProjectSortDialog";
 import { Section } from "./SidebarSection";
 
 const ICON = { size: 17, strokeWidth: 1.6 } as const;
-type Open = { kind: "new" } | { kind: "rename" | "delete"; project: Project } | null;
+type Open = { kind: "new" } | { kind: "rename" | "sort" | "delete"; project: Project } | null;
 
 type Props = {
   projects: SidebarData["projects"];
@@ -18,7 +19,7 @@ type Props = {
   onDropThreads: (project: Project, ids: number[]) => void;
 };
 
-/** The Projects section: one row per project (a drop target), the + in its heading adds one, right-click to rename or delete. */
+/** The Projects section: one row per project (a drop target), the + in its heading adds one, right-click to rename, sort into categories or delete. */
 export function SidebarProjects({ projects, rail, isActive, go, onDropThreads }: Props) {
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
@@ -31,6 +32,7 @@ export function SidebarProjects({ projects, rail, isActive, go, onDropThreads }:
         key={p.id}
         items={[
           { id: "rename", label: "Rename…", onSelect: () => setOpen({ kind: "rename", project: p }) },
+          { id: "sort", label: "Categories…", onSelect: () => setOpen({ kind: "sort", project: p }) },
           { id: "delete", label: "Delete…", danger: true, onSelect: () => setOpen({ kind: "delete", project: p }) },
         ]}
       >
@@ -48,6 +50,7 @@ export function SidebarProjects({ projects, rail, isActive, go, onDropThreads }:
       )}
       {open?.kind === "new" ? <ProjectNameDialog onClose={close} /> : null}
       {open?.kind === "rename" ? <ProjectNameDialog project={open.project} onClose={close} /> : null}
+      {open?.kind === "sort" ? <ProjectSortDialog project={open.project} onClose={close} /> : null}
       {open?.kind === "delete" ? <DeleteProjectDialog project={open.project} onClose={close} /> : null}
     </>
   );

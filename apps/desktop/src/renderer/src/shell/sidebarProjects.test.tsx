@@ -12,8 +12,9 @@ import { ToastProvider } from "../ui";
 import { THREADS_MIME } from "./NavItem";
 import { Sidebar } from "./Sidebar";
 
-const TRIP = { id: 7, name: "Japan trip", unread: 2 };
-const HOME = { id: 8, name: "Apartment", unread: 0 };
+const PLAIN = { sort: "off" as const, instructions: "", categories: [] as string[], sortState: "idle" as const };
+const TRIP = { id: 7, name: "Japan trip", unread: 2, ...PLAIN };
+const HOME = { id: 8, name: "Apartment", unread: 0, ...PLAIN };
 
 async function mount(projects: SidebarData["projects"], ui: React.ReactNode) {
   const api = createMockApi({ now: Date.UTC(2026, 9, 25, 15) });
@@ -27,7 +28,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("Projects in the sidebar", () => {
   it("creates a project and opens it", async () => {
-    const create = vi.spyOn(flint, "createProject").mockResolvedValue({ id: 9, name: "Lisbon" });
+    const create = vi.spyOn(flint, "createProject").mockResolvedValue({ id: 9, name: "Lisbon", sort: "off", instructions: "" });
     await mount([], <Sidebar rail={false} />);
     fireEvent.click(screen.getByRole("button", { name: "New project" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Project name" }), { target: { value: "Lisbon" } });

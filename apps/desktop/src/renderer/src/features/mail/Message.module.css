@@ -69,6 +69,9 @@
 .noticeAction { padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); font: inherit; }
 .noticeAction:hover { text-decoration: underline; text-underline-offset: 3px; }
 .noticeAction:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.layoutToggle { display: block; margin-top: 14px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-3); }
+.layoutToggle:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.layoutToggle:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .trackers { margin: 0 0 8px; color: var(--fg-3); }
 .skeleton { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .messageText { font: 400 var(--text-message, 14.5px) / var(--lh-message, 22px) var(--font-ui); max-width: none; }

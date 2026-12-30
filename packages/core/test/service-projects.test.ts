@@ -22,10 +22,18 @@ describe("projects over the service", () => {
   it("creates, renames and deletes, telling the sidebar each time", async () => {
     const p = await service.createProject("Japan trip");
     await service.renameProject(p.id, "Japan 2027");
-    expect((await service.getSidebar()).projects).toEqual([{ id: p.id, name: "Japan 2027", unread: 0 }]);
+    expect((await service.getSidebar()).projects).toEqual([{ id: p.id, name: "Japan 2027", unread: 0, sort: "off", instructions: "", categories: [], sortState: "idle" }]);
     await service.deleteProject(p.id);
     expect((await service.getSidebar()).projects).toEqual([]);
     expect(events).toEqual(["projects", "projects", "projects"]);
+  });
+
+  it("keeps how a project sorts, and waits for AI only when there is mail to sort", async () => {
+    const p = await service.createProject("Osaka");
+    await expect(service.setProjectSort(p.id, { mode: "custom", instructions: "  " })).rejects.toThrow(/how you want/);
+    expect(await service.setProjectSort(p.id, { mode: "custom", instructions: " By city " })).toMatchObject({ sort: "custom", instructions: "By city" });
+    expect((await service.getSidebar()).projects).toMatchObject([{ id: p.id, sort: "custom", sortState: "idle" }]);
+    expect(await service.setProjectSort(p.id, { mode: "off", instructions: "By city" })).toMatchObject({ sort: "off", instructions: "By city" });
   });
 
   it("rejects bad input", async () => {

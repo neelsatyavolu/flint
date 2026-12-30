@@ -34,27 +34,38 @@ function QuotePill({ open, onClick }: { open: boolean; onClick: () => void }) {
   );
 }
 
+type Part = { html: string; clean: boolean };
+
 /** HTML mail: the newest text in one frame, quoted history in a second frame behind the pill. */
-function HtmlBody({ html, subject, allowed, title, sheet }: { html: string; subject: string; allowed: boolean; title: string; sheet: "theme" | "light-sheet" }) {
+function HtmlBody({ body, quoted, allowed, title, sheet }: { body: Part; quoted: Part | null; allowed: boolean; title: string; sheet: "theme" | "light-sheet" }) {
   const [showQuoted, setShowQuoted] = useState(false);
-  const { body, quoted } = useMemo(() => splitQuotedHtml(html, subject), [html, subject]);
   const ready = useFrameGate();
   const cls = styles.sheet;
-  // Themed mail sits flush with the avatar and header. The light sheet keeps its inset only on a dark card; on the
-  // light theme the card is already white, so an inset would just indent the text.
   const theme = useResolvedTheme();
-  const flush = sheet === "theme" || theme === "light" ? 0 : undefined;
+  const frame = (part: Part, name: string, onReady?: () => void) => {
+    const own = part.clean ? "theme" : sheet;
+    // Themed mail sits flush with the avatar and header. The light sheet keeps its inset only on a dark card; on the
+    // light theme the card is already white, so an inset would just indent the text.
+    const flush = own === "theme" || theme === "light" ? 0 : undefined;
+    return <MailFrame html={part.html} clean={part.clean} allowRemoteImages={allowed} sheet={own} padding={flush} title={name} {...(onReady ? { onReady } : {})} />;
+  };
   return (
     <>
-      <div className={cls}><MailFrame html={body} allowRemoteImages={allowed} sheet={sheet} padding={flush} title={title} onReady={ready} /></div>
-      {quoted !== null ? (
+      <div className={cls}>{frame(body, title, ready)}</div>
+      {quoted ? (
         <>
           <QuotePill open={showQuoted} onClick={() => setShowQuoted((s) => !s)} />
-          {showQuoted ? <div className={clsx(cls, styles.quotedFrame)}><MailFrame html={quoted} allowRemoteImages={allowed} sheet={sheet} padding={flush} title={`${title}, earlier messages`} /></div> : null}
+          {showQuoted ? <div className={clsx(cls, styles.quotedFrame)}>{frame(quoted, `${title}, earlier messages`)}</div> : null}
         </>
       ) : null}
     </>
   );
+}
+
+/** Splits the original into its newest text and the history behind it. */
+function OriginalBody({ html, subject, ...rest }: { html: string; subject: string; allowed: boolean; title: string; sheet: "theme" | "light-sheet" }) {
+  const { body, quoted } = useMemo(() => splitQuotedHtml(html, subject), [html, subject]);
+  return <HtmlBody body={{ html: body, clean: false }} quoted={quoted === null ? null : { html: quoted, clean: false }} {...rest} />;
 }
 
 function blockedText(message: MessageView): string {
@@ -88,6 +99,7 @@ export function MessageBody({ message, onUpdated }: { message: MessageView; onUp
     );
   }
 
+  const title = `Message from ${message.from[0]?.name || message.from[0]?.address || "sender"}`;
   return (
     <div className={styles.bodyWrap}>
       {blockedNotice ? (
@@ -98,11 +110,16 @@ export function MessageBody({ message, onUpdated }: { message: MessageView; onUp
         </div>
       ) : null}
       {message.hasTrackers && !blockedNotice ? <p className={clsx("t-label", styles.trackers)}>Flint removed tracking pixels from this message.</p> : null}
-      {message.html !== null && appearance.html !== null ? (
-        <HtmlBody html={appearance.html} subject={message.subject} allowed={allowed} sheet={appearance.sheet} title={`Message from ${message.from[0]?.name || message.from[0]?.address || "sender"}`} />
+      {appearance.clean ? (
+        <HtmlBody body={{ html: appearance.clean.body, clean: true }} quoted={appearance.clean.quoted} allowed={allowed} sheet={appearance.sheet} title={title} />
+      ) : message.html !== null && appearance.html !== null ? (
+        <OriginalBody html={appearance.html} subject={message.subject} allowed={allowed} sheet={appearance.sheet} title={title} />
       ) : (
         <PlainBody text={message.text ?? ""} />
       )}
+      {appearance.canClean && appearance.designed ? (
+        <button type="button" className={clsx("t-label", styles.layoutToggle)} onClick={appearance.toggleClean}>{appearance.clean ? "Show original" : "Show clean view"}</button>
+      ) : null}
     </div>
   );
 }

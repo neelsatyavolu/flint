@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ListFilter, PenSquare, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, LayoutList, ListFilter, PenSquare, Search } from "lucide-react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { ThreadId } from "@flint/core";
 import { Button, Dialog, IconButton, Menu, Tooltip, useToast } from "../../ui";
 import type { MenuItem } from "../../ui";
+import { ProjectSortDialog } from "../../shell/ProjectSortDialog";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { useApp } from "../../state/AppContext";
 import { attachmentsFilterable, filterable, navStore, useNav, type ListFilter as Filter } from "../../state/nav";
@@ -76,6 +77,8 @@ export function ListHeader() {
     view: s.view, accountId: s.accountId, folderId: s.folderId, projectId: s.projectId, category: s.category, search: s.search, searchOpen: s.searchOpen, listFilter: s.listFilter,
   })));
   const { triage, dialog } = useBundleTriage();
+  const [sorting, setSorting] = useState(false);
+  const project = nav.view === "project" && !(nav.searchOpen && nav.search.trim()) ? sidebar?.projects.find((p) => p.id === nav.projectId) : undefined;
   const folders = sidebar?.accounts.flatMap((a) => a.folders) ?? [];
   const focused = settings.inbox.focused;
   const title = viewTitle(nav, folders, sidebar?.projects);
@@ -152,6 +155,11 @@ export function ListHeader() {
       }
     >
       {bundle ? <BundleSummary category={bundle} /> : null}
+      {project ? (
+        <IconButton label="Categories" pressed={project.sort !== "off"} onClick={() => setSorting(true)}>
+          <LayoutList {...ICON} />
+        </IconButton>
+      ) : null}
       <Menu
         items={viewItems}
         placement="bottom-end"
@@ -168,6 +176,7 @@ export function ListHeader() {
         <Button variant="primary" size="sm" className={styles.compose} icon={<PenSquare size={15} strokeWidth={1.6} />} onClick={compose} data-compose-origin="">Compose</Button>
       </Tooltip>
       {dialog}
+      {project && sorting ? <ProjectSortDialog project={project} onClose={() => setSorting(false)} /> : null}
     </PaneHeader>
   );
 }

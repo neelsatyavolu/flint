@@ -47,7 +47,7 @@ export async function planAsk(task: AskTask, ctx: AiContext): Promise<{ plan: Ta
   const fallback = hits.length === 0;
   if (fallback) hits = await recentHits(ctx);
   if (hits.length === 0) {
-    return { hits, plan: { system: "", messages: [], effort: "medium", streamText: true, immediate: NO_MATCH } };
+    return { hits, plan: { system: "", messages: [], effort: "low", streamText: true, immediate: NO_MATCH } };
   }
   const excerpts = await buildAskContext(ctx, hits);
   const prior = history.slice(-MAX_HISTORY);
@@ -59,7 +59,7 @@ export async function planAsk(task: AskTask, ctx: AiContext): Promise<{ plan: Ta
         ...prior,
         { role: "user", content: `${fallback ? `${RECENT_NOTE}\n` : ""}<mail_excerpts>\n${excerpts}\n</mail_excerpts>\n\nQuestion: ${task.question}` },
       ],
-      effort: "medium",
+      effort: "low",
       streamText: true,
     },
   };

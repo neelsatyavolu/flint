@@ -1,0 +1,244 @@
+import { z } from "zod";
+import { logger } from "../log";
+import { FlintError, type ProjectGroup, type ProjectId, type ProjectSortMode, type ProjectSortState, type ThreadId } from "../types";
+import type { AiContext } from "./ports";
+import { formatAddress, neutralizeTags } from "./context";
+import { projectSortPrompt } from "./prompts";
+
+// Sorts the conversations of a project into categories ("Dining", with "Kyoto" under it), either by the user's own
+// instructions or by what the mail suggests. Each conversation is read once; new ones are sorted as they are filed.
+
+const log = logger("ai-project-sort");
+
+export const SORT_BATCH = 30;
+const EXCERPT_CHARS = 900;
+const MAX_NAME = 40;
+const MAX_CATEGORIES = 24;
+const MAX_SUBCATEGORIES = 40;
+/** Conversations read at once, so sorting does not crowd out mail the user opens. */
+const READ_AT_ONCE = 5;
+const RETRY_AFTER_MS = 10 * 60_000;
+export const OTHER = "Other";
+
+export type SortableProject = {
+  id: ProjectId;
+  name: string;
+  mode: Exclude<ProjectSortMode, "off">;
+  instructions: string;
+  /** Goes up each time the user sets how to sort, so an answer to an earlier choice is recognized. */
+  revision: number;
+  /** Names in use, in display order. */
+  categories: string[];
+  /** Pairs in use, so later mail joins the same groups. */
+  groups: ProjectGroup[];
+};
+
+export type ProjectSorterPorts = {
+  now(): number;
+  projects(): SortableProject[];
+  /** Conversations in the project that have no group yet, newest first. */
+  unsorted(projectId: ProjectId): ThreadId[];
+  thread: AiContext["getThreadForAi"];
+  /** +AI is on and a provider is signed in. */
+  connected(): Promise<boolean>;
+  complete(system: string, user: string): Promise<string>;
+  /** Stores a batch. Does nothing when the user set the sorting again while the model was working. */
+  save(project: SortableProject, categories: string[], groups: Map<ThreadId, ProjectGroup>): ThreadId[];
+  /** A project's state or its groups changed. */
+  onChanged(threadIds: ThreadId[]): void;
+};
+
+const answerSchema = z.object({
+  categories: z.array(z.string()).default([]),
+  items: z.array(z.object({ id: z.number().int().positive(), category: z.string(), subcategory: z.string().nullish() })).min(1),
+});
+
+/** The first JSON object in the model output, validated. Throws when unusable. */
+export function parseSortAnswer(raw: string): z.infer<typeof answerSchema> {
+  const unfenced = raw.replace(/```(?:json)?/gi, "");
+  return answerSchema.parse(JSON.parse(unfenced.slice(unfenced.indexOf("{"), unfenced.lastIndexOf("}") + 1)));
+}
+
+/** Names come from a model that read mail, and go back into later requests: plain words on one line only. */
+const cleanName = (name: string): string => name.replace(/[\p{C}<>{}[\]();|]/gu, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NAME).trim();
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** Turns the answer into groups for the batch: known spellings win, anything unanswered goes under Other, and Other comes last. */
+export function resolveGroups(project: Pick<SortableProject, "categories" | "groups">, batch: ThreadId[], answer: z.infer<typeof answerSchema>) {
+  let names = project.categories.filter((n) => n !== OTHER);
+  const nameFor = (raw: string): string => {
+    const name = cleanName(raw);
+    if (!name || same(name, OTHER)) return OTHER;
+    const known = names.find((n) => same(n, name));
+    if (known) return known;
+    if (names.length >= MAX_CATEGORIES) return OTHER;
+    names = [...names, name];
+    return name;
+  };
+  answer.categories.forEach(nameFor);
+  let subs = project.groups;
+  const byId = new Map(answer.items.map((i) => [i.id, i]));
+  const groups = new Map<ThreadId, ProjectGroup>();
+  batch.forEach((id, i) => {
+    const item = byId.get(i + 1);
+    const category = nameFor(item?.category ?? OTHER);
+    const raw = cleanName(item?.subcategory ?? "");
+    const wanted = !raw || same(raw, category) || /^(none|null|n\/a)$/i.test(raw) ? null : raw;
+    const known = wanted === null ? undefined : subs.find((g) => g.category === category && g.subcategory !== null && same(g.subcategory, wanted));
+    const full = subs.filter((g) => g.category === category && g.subcategory !== null).length >= MAX_SUBCATEGORIES;
+    const group: ProjectGroup = known ?? { category, subcategory: full ? null : wanted };
+    if (!known) subs = [...subs, group];
+    groups.set(id, group);
+  });
+  return { categories: [...names, OTHER], groups };
+}
+
+type SortItem = { subject: string; from: string; text: string };
+
+export function buildSortRequest(project: SortableProject, items: SortItem[]): string {
+  const blocks = items.map((c, i) => `[${i + 1}] From: ${c.from}\nSubject: ${c.subject.slice(0, 200) || "(no subject)"}\nText: ${c.text || "(no text)"}`);
+  const known = project.categories.filter((c) => c !== OTHER).map((c) => {
+    const subs = [...new Set(project.groups.filter((g) => g.category === c && g.subcategory).map((g) => g.subcategory))];
+    return subs.length ? `${c} (${subs.join(", ")})` : c;
+  });
+  return [
+    `Project: ${neutralizeTags(project.name)}`,
+    known.length ? `Categories already in use: ${neutralizeTags(known.join("; "))}` : "",
+    `<mail_excerpts>\n${neutralizeTags(blocks.join("\n\n"))}\n</mail_excerpts>`,
+    `Sort these ${items.length} conversations.`,
+  ].filter(Boolean).join("\n\n");
+}
+
+export function createProjectSorter(ports: ProjectSorterPorts, options: { debounceMs?: number } = {}) {
+  const debounceMs = options.debounceMs ?? 1_500;
+  const states = new Map<ProjectId, { state: ProjectSortState; at: number }>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let running: Promise<void> | null = null;
+  let again = false;
+  let disposed = false;
+
+  const setState = (id: ProjectId, state: ProjectSortState, changed: ThreadId[] = []) => {
+    const before = states.get(id)?.state ?? "idle";
+    states.set(id, { state, at: ports.now() });
+    if (before !== state || changed.length) ports.onChanged(changed);
+  };
+
+  async function read(threadId: ThreadId): Promise<SortItem | null> {
+    const thread = await ports.thread(threadId).catch(() => null);
+    const message = thread?.messages.findLast((m) => !m.fromMe) ?? thread?.messages.at(-1);
+    if (!thread || !message) return null;
+    const text = message.text.replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim().slice(0, EXCERPT_CHARS);
+    return { subject: thread.subject, from: formatAddress(message.from), text };
+  }
+
+  async function sortProject(id: ProjectId): Promise<void> {
+    const tried = new Set<ThreadId>();
+    for (;;) {
+      // Read again each round: the last batch added categories, and the user may have changed the instructions.
+      const project = ports.projects().find((p) => p.id === id);
+      const batch = project ? ports.unsorted(id).filter((t) => !tried.has(t)).slice(0, SORT_BATCH) : [];
+      if (!project || batch.length === 0) return setState(id, "idle");
+      batch.forEach((t) => tried.add(t));
+      setState(id, "sorting");
+      const items: { id: ThreadId; item: SortItem }[] = [];
+      for (let i = 0; i < batch.length; i += READ_AT_ONCE) {
+        const ids = batch.slice(i, i + READ_AT_ONCE);
+        (await Promise.all(ids.map(read))).forEach((item, n) => item && items.push({ id: ids[n]!, item }));
+      }
+      if (items.length === 0) continue;
+      // Reading took a while: nothing is sent once +AI is off, or for a choice the user has since changed.
+      if (disposed) return;
+      if (!(await ports.connected())) return setState(id, "no_ai");
+      if (ports.projects().find((p) => p.id === id)?.revision !== project.revision) {
+        items.forEach((x) => tried.delete(x.id));
+        continue;
+      }
+      const answer = parseSortAnswer(await ports.complete(projectSortPrompt(project.mode === "custom" ? project.instructions : null), buildSortRequest(project, items.map((x) => x.item))));
+      if (disposed) return;
+      const { categories, groups } = resolveGroups(project, items.map((x) => x.id), answer);
+      const saved = ports.save(project, categories, groups);
+      if (saved.length) setState(id, "sorting", saved);
+      else if (ports.projects().find((p) => p.id === id)?.revision !== project.revision) items.forEach((x) => tried.delete(x.id)); // sorted by rules the user has since changed: go again with the new ones
+    }
+  }
+
+  async function runAll(): Promise<void> {
+    for (const { id } of ports.projects()) {
+      if (disposed) return;
+      const last = states.get(id);
+      if (last?.state === "failed" && ports.now() - last.at < RETRY_AFTER_MS) continue;
+      if (ports.unsorted(id).length === 0) {
+        if (last && last.state !== "idle") setState(id, "idle");
+        continue;
+      }
+      if (!(await ports.connected())) {
+        setState(id, "no_ai");
+        continue;
+      }
+      try {
+        await sortProject(id);
+      } catch (err) {
+        const offline = err instanceof FlintError && (err.code === "ai_not_connected" || err.code === "auth");
+        if (!offline) log.warn("sorting a project failed", { error: err instanceof Error ? err.name : "unknown" });
+        setState(id, offline ? "no_ai" : "failed");
+        if (!offline) retryLater();
+      }
+    }
+  }
+
+  /** Mail filed after a failure must not wait for unrelated mail to arrive before it is sorted. */
+  function retryLater(): void {
+    if (disposed) return;
+    if (retry) clearTimeout(retry);
+    retry = setTimeout(() => {
+      retry = null;
+      void run();
+    }, RETRY_AFTER_MS);
+    retry.unref?.();
+  }
+
+  function run(): Promise<void> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = runAll().finally(() => {
+      running = null;
+      if (again && !disposed) {
+        again = false;
+        poke();
+      }
+    });
+    return running;
+  }
+
+  function poke(): void {
+    if (disposed || timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      void run();
+    }, debounceMs);
+    timer.unref?.();
+  }
+
+  return {
+    run,
+    /** Mail, projects or settings changed: look again shortly. */
+    poke,
+    state: (id: ProjectId): ProjectSortState => states.get(id)?.state ?? "idle",
+    /** The user chose how to sort this project: forget an earlier failure and start now. */
+    restart(id: ProjectId): void {
+      states.delete(id);
+      void run();
+    },
+    dispose(): void {
+      disposed = true;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (retry) clearTimeout(retry);
+      retry = null;
+    },
+  };
+}
+export type ProjectSorter = ReturnType<typeof createProjectSorter>;

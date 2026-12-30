@@ -96,6 +96,7 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "createProject": return `Created project ${clip(String(p0))}`;
     case "renameProject": return `Renamed a project to ${clip(String(params[1]))}`;
     case "deleteProject": return "Deleted a project";
+    case "setProjectSort": return "Changed how a project is sorted";
     case "undo": return "Undid an action";
     case "unsubscribe": return `Unsubscribed from a sender${isObj(result) && str(result.method) ? ` (${String(result.method)})` : ""}`;
     case "blockSender": return `Blocked sender ${clip(String(p0))}`;

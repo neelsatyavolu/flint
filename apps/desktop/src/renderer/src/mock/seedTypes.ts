@@ -38,6 +38,8 @@ export type SeedThread = {
   unread?: boolean;
   labels?: string[];
   blocked?: boolean;
+  /** Filed under the demo project of this name. */
+  project?: string;
   msgs: SeedMsg[];
 };
 

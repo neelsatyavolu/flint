@@ -1,0 +1,7 @@
+.note { display: flex; align-items: center; gap: 8px; padding: 8px 24px; color: var(--fg-3); background: var(--plane-1); }
+.busy { animation: breathe 1.6s var(--ease) infinite alternate; }
+@keyframes breathe { from { opacity: 1; } to { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .busy { animation: none; } }
+.action { padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); font: inherit; }
+.action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.action:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

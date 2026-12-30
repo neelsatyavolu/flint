@@ -6,12 +6,14 @@ import type { FoldersRepo } from "./folders";
 import type { ReceiptsRepo } from "./receipts";
 import type { RulesRepo } from "./rulesRepo";
 import { NOT_QUEUED_DRAFT } from "./draftList";
-import { inUnified, Sql } from "./sql";
+import { inUnified, parseJson, Sql } from "./sql";
 import type { ThreadListRepo } from "./threadList";
 import { fastArchivePredicate, NOT_TRASH_OR_SPAM, viewPredicate } from "./threadViews";
 
 /** The service adds sync status to each account. */
 export type SidebarAccountData = Omit<SidebarAccount, "sync">;
+/** The service adds how far its sorting is. */
+export type SidebarProject = Omit<SidebarData["projects"][number], "sortState">;
 export type SidebarCounts = SidebarData["counts"];
 
 export class DashboardRepo {
@@ -28,7 +30,7 @@ export class DashboardRepo {
    * Accounts with folder counts, plus badge counts. inbox and inboxUnread count threads with an unread message
    * in the inbox (snoozed and blocked excluded); spam counts threads with unread spam; pinned and snoozed count threads.
    */
-  getSidebarData(now: number = Date.now()): { accounts: SidebarAccountData[]; projects: SidebarData["projects"]; counts: SidebarCounts } {
+  getSidebarData(now: number = Date.now()): { accounts: SidebarAccountData[]; projects: SidebarProject[]; counts: SidebarCounts } {
     const accounts = this.accounts.listAccounts();
     const inboxWhere = viewPredicate({ view: "inbox" }, now, this.rulesRepo.blockedPatterns())!;
     const unread = new Map(
@@ -79,9 +81,9 @@ export class DashboardRepo {
     )?.n ?? 0;
   }
 
-  #projects(): SidebarData["projects"] {
-    return this.q.all<SidebarData["projects"][number]>(
-      `SELECT p.id, p.name, COALESCE(c.unread, 0) AS unread
+  #projects(): SidebarProject[] {
+    return this.q.all<Omit<SidebarProject, "categories"> & { categories_json: string }>(
+      `SELECT p.id, p.name, p.sort, p.instructions, p.categories_json, COALESCE(c.unread, 0) AS unread
        FROM projects p
        LEFT JOIN (
          SELECT t.project_id, COUNT(DISTINCT t.id) AS unread
@@ -90,7 +92,7 @@ export class DashboardRepo {
          GROUP BY t.project_id
        ) c ON c.project_id = p.id
        ORDER BY p.name COLLATE NOCASE, p.id`,
-    );
+    ).map(({ categories_json, ...p }) => ({ ...p, categories: parseJson<string[]>(categories_json, []) }));
   }
 
   /** Home screen data: up to five of each list. */

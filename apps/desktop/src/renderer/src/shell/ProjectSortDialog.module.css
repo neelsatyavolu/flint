@@ -1,0 +1,4 @@
+.explain { margin: 16px 0 0; color: var(--fg-2); }
+.instructions { margin-top: 12px; }
+.error { margin: 8px 0 0; color: var(--danger); }
+.privacy { margin: 16px 0 0; color: var(--fg-3); }

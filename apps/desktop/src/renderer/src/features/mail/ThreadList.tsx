@@ -6,7 +6,7 @@ import type { AccountId, Bundle, SidebarAccount, ThreadListItem } from "@flint/c
 import { AnchoredMenu, EmptyState, SkeletonRows, Button } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { useAppCore, useSidebar } from "../../state/AppContext";
-import { groupByDate, rangeIds } from "../../state/grouping";
+import { groupByDate, rangeIds, type LabelRow } from "../../state/grouping";
 import { listStore, useList } from "../../state/listStore";
 import { filterable, navStore, useNav, type ListFilter } from "../../state/nav";
 import { LABEL_ROW_HEIGHT, rowHeight } from "../../state/rowMetrics";
@@ -119,6 +119,11 @@ function EmptyThreadList({ nav }: { nav: { view: string; accountId?: AccountId; 
   );
 }
 
+/** A group's name; a project's subcategory follows its category, so the pinned label always says both. */
+function RowLabel({ row }: { row: LabelRow }) {
+  return row.sub ? <><span className={styles.labelParent}>{row.label}</span><span aria-hidden className={styles.labelSlash}>/</span>{row.sub}</> : row.label;
+}
+
 type OpenMenuState =
   | { x: number; y: number; kind: "bundle"; bundle: Bundle }
   | { x: number; y: number; kind: "thread"; item: ThreadListItem; ids: number[] };
@@ -140,6 +145,7 @@ export function ThreadList() {
   const olderOnServer = useList((s) => s.olderOnServer);
   const hiddenIn = useList((s) => s.hiddenIn);
   const listKey = useList((s) => s.queryKey);
+  const sectioned = useList((s) => s.categories !== null);
   const autoOlder = useRef<string | null>(null);
   const { run } = useThreadActions();
   const toast = useToast();
@@ -186,9 +192,10 @@ export function ThreadList() {
   const items = virt.getVirtualItems();
   const lastVisible = items.at(-1)?.index ?? 0;
 
+  // Categories are only complete once every conversation is here, so a sorted project loads all of them.
   useEffect(() => {
-    if (hasMore && !pageError && rows.length > 0 && lastVisible >= rows.length - LOAD_AHEAD) void listStore.getState().loadMore();
-  }, [hasMore, pageError, lastVisible, rows.length]);
+    if (hasMore && !pageError && rows.length > 0 && (sectioned || lastVisible >= rows.length - LOAD_AHEAD)) void listStore.getState().loadMore();
+  }, [hasMore, pageError, lastVisible, rows.length, sectioned]);
 
   // Reaching the end of what is local pulls one batch of older mail by itself; after that the footer asks.
   useEffect(() => {
@@ -382,14 +389,14 @@ export function ThreadList() {
       aria-busy={stale || undefined}
       inert={stale || undefined}
     >
-      {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden>{stickyLabel.label}</div> : null}
+      {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden><RowLabel row={stickyLabel} /></div> : null}
       <div ref={canvasRef} className={styles.canvas} style={{ height: virt.getTotalSize() }} onContextMenu={onCanvasContextMenu}>
         {items.map((v) => {
           const row = rows[v.index];
           if (!row) return null;
           const style = { height: v.size, transform: `translateY(${v.start}px)` };
           if (row.kind === "label") {
-            return <div key={row.key} className={clsx("t-label", styles.label)} style={style} role="presentation" data-motion-key={row.key}>{row.label}</div>;
+            return <div key={row.key} className={clsx("t-label", styles.label)} style={style} role="presentation" data-motion-key={row.key}><RowLabel row={row} /></div>;
           }
           if (row.kind === "bundle") {
             return (

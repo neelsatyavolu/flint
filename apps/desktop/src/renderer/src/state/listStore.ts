@@ -1,7 +1,7 @@
 import { createStore, useStore, type StoreApi } from "zustand";
 import type { Bundle, FlintApi, ThreadId, ThreadListItem, ThreadPage, ThreadQuery } from "@flint/core";
 import { flint } from "../lib/api";
-import { buildEntries, type ListEntry } from "./grouping";
+import { buildEntries, buildSections, type ListEntry } from "./grouping";
 
 export const PAGE_SIZE = 50;
 const MAX_PAGE = 200;
@@ -48,6 +48,9 @@ export type ListState = {
   /** Conversations someone is waiting on, shown first in the inbox. Empty in every other list. */
   needsYou: readonly ThreadId[];
   setNeedsYou(ids: readonly ThreadId[]): void;
+  /** Category order of the project shown, when it sorts into categories. Null in every other list. */
+  categories: readonly string[] | null;
+  setCategories(categories: readonly string[] | null): void;
   setQuery(query: ThreadQuery | null): void;
   refresh(): Promise<void>;
   loadMore(): Promise<void>;
@@ -90,7 +93,9 @@ function sameItem(a: ThreadListItem, b: ThreadListItem): boolean {
     a.muted !== b.muted ||
     a.snoozedUntil !== b.snoozedUntil ||
     a.category !== b.category ||
-    a.hasDraft !== b.hasDraft
+    a.hasDraft !== b.hasDraft ||
+    a.group?.category !== b.group?.category ||
+    a.group?.subcategory !== b.group?.subcategory
   ) {
     return false;
   }
@@ -153,11 +158,11 @@ const visible = (raw: ThreadListItem[], hidden: ThreadId[]): ThreadListItem[] =>
   return gone.size ? raw.filter((i) => !gone.has(i.id)) : raw;
 };
 
-function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], sort: "newest" | "oldest", needsYou: readonly ThreadId[]) {
+function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], sort: "newest" | "oldest", needsYou: readonly ThreadId[], categories: readonly string[] | null) {
   const shown = visible(raw, hidden);
-  const entries = buildEntries(shown, bundles, sort, needsYou);
+  const entries = categories ? buildSections(shown, categories) : buildEntries(shown, bundles, sort, needsYou);
   // In display order, so "next conversation" after an archive is the row below.
-  const items = needsYou.length ? entries.flatMap((e) => (e.kind === "thread" ? [e.item] : [])) : shown;
+  const items = needsYou.length || categories ? entries.flatMap((e) => (e.kind === "thread" ? [e.item] : [])) : shown;
   return { items, entries };
 }
 
@@ -174,7 +179,7 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
 
   return createStore<ListState>((set, get) => {
     const apply = (raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[] = get().hidden) =>
-      set({ raw, bundles, hidden, ...derive(raw, bundles, hidden, get().query?.sort ?? "newest", get().needsYou) });
+      set({ raw, bundles, hidden, ...derive(raw, bundles, hidden, get().query?.sort ?? "newest", get().needsYou, get().categories) });
 
     const fail = (id: number, err: unknown) => {
       if (id !== seq) return;
@@ -212,6 +217,14 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
       stale: false,
       hidden: [],
       needsYou: [],
+      categories: null,
+
+      setCategories(categories) {
+        const cur = get().categories;
+        if (cur === categories || (cur && categories && cur.length === categories.length && cur.every((c, i) => c === categories[i]))) return;
+        set({ categories });
+        apply(get().raw, get().bundles);
+      },
 
       setNeedsYou(ids) {
         const cur = get().needsYou;

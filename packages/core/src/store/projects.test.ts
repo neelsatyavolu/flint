@@ -55,7 +55,7 @@ describe("projects", () => {
     expect(inProject()).toEqual([flight]);
     expect(store.listThreads({ view: "inbox" }, NOW).items.find((i) => i.id === flight)).toMatchObject({ messageCount: 2, unreadCount: 1 });
     expect(store.getSidebarData(NOW).counts.inbox).toBe(1);
-    expect(store.getSidebarData(NOW).projects).toEqual([{ id: trip.id, name: "Japan trip", unread: 1 }]);
+    expect(store.getSidebarData(NOW).projects).toEqual([{ id: trip.id, name: "Japan trip", unread: 1, sort: "off", instructions: "", categories: [] }]);
     store.markRead([flight], true);
     expect(inbox()).not.toContain(flight);
     expect(store.getSidebarData(NOW).projects[0]!.unread).toBe(0);
@@ -143,5 +143,30 @@ describe("projects", () => {
     const merged = ingest({ uid: 22, messageId: "c@m", references: ["a@m", "b@m"], subject: "Gamma", flags: seen });
     expect(merged).toBe(a);
     expect(inProject()).toEqual([a]);
+  });
+
+  it("keeps groups per project, drops them when the sorting changes, and ignores an answer that came too late", () => {
+    const { store, flight, other, trip } = setup();
+    store.setProject([flight, other], trip.id);
+    store.setProjectSort(trip.id, "custom", "By kind");
+    const before = store.sortableProjects()[0]!;
+    expect(store.unsortedThreads(trip.id).sort()).toEqual([flight, other].sort());
+    const flights = { category: "Flights", subcategory: null };
+    expect(store.saveProjectGroups(before, ["Flights", "Other"], new Map([[flight, flights]]))).toEqual([flight]);
+    expect(store.projectGroups(trip.id)).toEqual(new Map([[flight, flights]]));
+    expect(store.unsortedThreads(trip.id)).toEqual([other]);
+    expect(store.sortableProjects()[0]).toMatchObject({ categories: ["Flights", "Other"], groups: [flights] });
+
+    store.setProjectSort(trip.id, "custom", "By city");
+    expect(store.projectGroups(trip.id).size).toBe(0);
+    expect(store.saveProjectGroups(before, ["Flights"], new Map([[flight, flights]]))).toEqual([]);
+
+    const move = store.createProject("Move", NOW);
+    store.saveProjectGroups(store.sortableProjects()[0]!, ["Kyoto"], new Map([[flight, { category: "Kyoto", subcategory: null }]]));
+    store.setProjectSort(move.id, "smart", "");
+    store.setProject([flight], move.id);
+    expect(store.unsortedThreads(move.id)).toEqual([flight]);
+    store.deleteProject(trip.id);
+    expect(store.unsortedThreads(move.id)).toEqual([flight]);
   });
 });

@@ -2,7 +2,7 @@ import type {
   AutoconfigResult, ConnectorConnection, ConnectorPreview, PorchlightPackage, PorchlightStatus,
   Account, AccountId, AddAccountInput, Category, AgentActivity, AgentSkillStatus, AiProvider, AiRun, AiStatus, AiTask, Contact,
   DeepPartial, Draft, DraftInit, DraftPatch, FlintEvent, Folder, FolderId, HomeData, MessageRowId,
-  MessageView, Project, ProjectId, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
+  MessageView, Project, ProjectId, ProjectSortMode, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerConfig, ServerField, Settings, SidebarData, AvatarRef,
   Invite, InviteConflicts, InviteListItem, RsvpResponse,
   CalendarAccount, AddCalDavAccountInput, AddGoogleCalendarInput,
   Signature, SyncStatus, VerificationCode, BrowserHelperStatus, AutofillStatus, Template, ThreadDetail, ThreadId, ThreadPage, ThreadQuery, LoadOlderResult, ServerSearchResult, TrackedMessage,
@@ -93,6 +93,8 @@ export interface FlintApi {
   createProject(name: string): Promise<Project>;
   renameProject(id: ProjectId, name: string): Promise<Project>;
   deleteProject(id: ProjectId): Promise<void>;
+  /** Sets how a project sorts its conversations into categories and sorts them all again. "custom" needs instructions. */
+  setProjectSort(id: ProjectId, sort: { mode: ProjectSortMode; instructions: string }): Promise<Project>;
 
   // Blocked senders (Gatekeeper-style: their mail goes to the Blocked view, never the inbox)
   blockSender(pattern: string): Promise<void>;
@@ -262,7 +264,7 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "adm
   allowRemoteImages: "modify", listFolders: "read", saveAttachment: "read", openAttachment: "admin", suggestContacts: "read",
   markRead: "modify", setPinned: "modify", archive: "modify", trash: "modify", markSpam: "modify",
   moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", setProject: "modify", undo: "modify",
-  createProject: "modify", renameProject: "modify", deleteProject: "modify",
+  createProject: "modify", renameProject: "modify", deleteProject: "modify", setProjectSort: "modify",
   unsubscribe: "send",
   blockSender: "modify", unblockSender: "modify", listBlocked: "read",
   createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify",

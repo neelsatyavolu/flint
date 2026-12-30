@@ -125,6 +125,7 @@ export function createMockService(dataDir: string): FlintService {
     async createProject() { throw new FlintError("invalid", "Projects are unavailable in the empty desktop mock."); },
     async renameProject() { throw notFound("Project"); },
     async deleteProject() {},
+    async setProjectSort() { throw notFound("Project"); },
     async setMuted() { return undo; },
     async setCategory() { return undo; },
     async undo() {},

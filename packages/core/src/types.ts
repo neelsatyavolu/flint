@@ -84,7 +84,12 @@ export type Folder = {
 
 /** A named group of conversations (a trip, a move), kept on this computer. */
 export type ProjectId = number;
-export type Project = { id: ProjectId; name: string };
+/** How a project groups its conversations: not at all, by categories the AI picks, or by the user's instructions. */
+export type ProjectSortMode = "off" | "smart" | "custom";
+export type Project = { id: ProjectId; name: string; sort: ProjectSortMode; instructions: string };
+/** "no_ai": +AI is off or no provider is connected, so new conversations wait. */
+export type ProjectSortState = "idle" | "sorting" | "failed" | "no_ai";
+export type ProjectGroup = { category: string; subcategory: string | null };
 
 export type Category = "people" | "notifications" | "newsletters";
 
@@ -143,6 +148,8 @@ export type ThreadListItem = {
    * pass that id to thread actions). `messageId` set: a server Drafts copy with no local draft, opened with openServerDraft.
    */
   draft?: { draftId: number | null; messageId: MessageRowId | null };
+  /** Project view only, when the project sorts into categories and this conversation has been sorted. */
+  group?: ProjectGroup;
 };
 
 export type Bundle = {
@@ -238,7 +245,8 @@ export type SidebarAccount = { account: Account; inboxUnread: number; folders: F
 export type SidebarData = {
   accounts: SidebarAccount[];
   /** By name. `unread` counts conversations with unread mail. */
-  projects: (Project & { unread: number })[];
+  /** `categories`: names in display order. */
+  projects: (Project & { unread: number; categories: string[]; sortState: ProjectSortState })[];
   counts: { inbox: number; pinned: number; drafts: number; snoozed: number; scheduled: number; awaitingApproval: number; spam: number };
 };
 
@@ -718,6 +726,10 @@ export type Settings = {
     senderPhotos: boolean;        // look up sender photos on Gravatar (off by default; the address is hashed, which Gravatar can still match)
     /** HTML mail in dark mode: 'match' adapts colors to the theme, 'light' always shows the original white sheet. */
     emailAppearance: "match" | "light";
+    /** Show HTML mail as plain content in Flint's own type; mail that only works as designed keeps its design. */
+    cleanMail: boolean;
+    /** Addresses whose mail the user wants as sent, lower case. */
+    originalSenders: string[];
     previewLines: 0 | 1 | 2;
     density: "comfortable" | "compact";
     accountColors: boolean;
@@ -795,7 +807,7 @@ export type DeepPartial<T> = { [K in keyof T]?: T[K] extends Record<string, unkn
 export type FlintEvent =
   | { type: "sync"; status: SyncStatus }
   | { type: "mail_changed"; accountId: AccountId; threadIds: ThreadId[] } // list/sidebar should refetch
-  | { type: "projects" } // a project was created, renamed or deleted (sidebar should refetch)
+  | { type: "projects" } // a project was created, renamed, deleted or its sorting changed (sidebar should refetch)
   | { type: "new_mail"; accountId: AccountId; threadId: ThreadId; from: Address; subject: string; category: Category; snippet?: string; forced?: boolean } // snippet: first line of the body when known; forced: a rule asked for an alert
   | { type: "receipt"; trackedId: number; email: string; status: ReceiptStatus; at: number }
   | { type: "send"; scheduled: ScheduledSend }

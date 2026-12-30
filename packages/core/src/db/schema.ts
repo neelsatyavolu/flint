@@ -457,4 +457,18 @@ export const MIGRATIONS: readonly string[] = [
   /* 16: accounts that only send: no incoming server, no sync, Sent copies kept on this computer. */ `
   ALTER TABLE accounts ADD COLUMN send_only INTEGER NOT NULL DEFAULT 0;
   `,
+  /* 17: projects can sort their conversations into categories with AI. Groups belong to one project, so a thread moved
+        elsewhere is sorted afresh there. */ `
+  ALTER TABLE projects ADD COLUMN sort TEXT NOT NULL DEFAULT 'off';
+  ALTER TABLE projects ADD COLUMN instructions TEXT NOT NULL DEFAULT '';
+  ALTER TABLE projects ADD COLUMN sort_revision INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE projects ADD COLUMN categories_json TEXT NOT NULL DEFAULT '[]';
+  CREATE TABLE project_groups (
+    thread_id INTEGER PRIMARY KEY REFERENCES threads(id) ON DELETE CASCADE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    category TEXT NOT NULL,
+    subcategory TEXT
+  );
+  CREATE INDEX project_groups_project ON project_groups (project_id);
+  `,
 ];

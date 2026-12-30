@@ -317,7 +317,7 @@ describe("CommandPalette", () => {
       mount();
       type("move to folder");
       press("Enter");
-      const folder = screen.getAllByRole("option").find((o) => !/Inbox|Archive|Trash|Spam/.test(o.textContent ?? ""));
+      const folder = screen.getAllByRole("option").find((o) => !/Inbox|Archive|Trash|Spam|Japan trip/.test(o.textContent ?? ""));
       expect(folder).toBeTruthy();
       fireEvent.click(folder!);
       await waitFor(() => expect(move).toHaveBeenCalled());

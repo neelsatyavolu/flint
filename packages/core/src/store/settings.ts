@@ -6,7 +6,7 @@ import type { Sql } from "./sql";
 const log = logger("store.settings");
 
 export const DEFAULT_SETTINGS: Settings = {
-  appearance: { layout: "split", theme: "system", avatars: "everywhere", senderLogos: true, senderPhotos: false, emailAppearance: "match", previewLines: 1, density: "comfortable", accountColors: true },
+  appearance: { layout: "split", theme: "system", avatars: "everywhere", senderLogos: true, senderPhotos: false, emailAppearance: "match", cleanMail: true, originalSenders: [], previewLines: 1, density: "comfortable", accountColors: true },
   inbox: { focused: true, sort: "newest", markReadOnOpen: "instant", afterArchive: "next", blockTrackers: true, remoteImages: "safe" },
   compose: { undoSendSeconds: 10, defaultSignatureByAccount: {}, defaultReplySignatureByAccount: {}, plainTextOnly: false },
   receipts: { enabled: true, defaultOn: true, endpoint: "", notifyOnOpen: true },
@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
 const sections = {
   appearance: z.object({
     layout: z.enum(["split", "full"]), theme: z.enum(["system", "dark", "light"]), avatars: z.enum(["everywhere", "list", "off"]),
-    senderLogos: z.boolean(), senderPhotos: z.boolean(), emailAppearance: z.enum(["match", "light"]), previewLines: z.union([z.literal(0), z.literal(1), z.literal(2)]), density: z.enum(["comfortable", "compact"]), accountColors: z.boolean(),
+    senderLogos: z.boolean(), senderPhotos: z.boolean(), emailAppearance: z.enum(["match", "light"]), cleanMail: z.boolean(), originalSenders: z.array(z.string().max(320)).max(1000), previewLines: z.union([z.literal(0), z.literal(1), z.literal(2)]), density: z.enum(["comfortable", "compact"]), accountColors: z.boolean(),
   }),
   inbox: z.object({
     focused: z.boolean(), sort: z.enum(["newest", "oldest"]), markReadOnOpen: z.enum(["instant", "delay", "never"]),

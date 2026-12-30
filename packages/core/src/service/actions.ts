@@ -9,10 +9,11 @@ import { unsubscribe } from "./unsubscribe";
 
 export type ActionsApi = Pick<FlintApi,
   "markRead" | "setPinned" | "archive" | "trash" | "markSpam" | "moveToFolder" | "moveToInbox" | "snooze" | "unsnooze" |
-  "setMuted" | "setCategory" | "setProject" | "createProject" | "renameProject" | "deleteProject" | "undo" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
+  "setMuted" | "setCategory" | "setProject" | "createProject" | "renameProject" | "deleteProject" | "setProjectSort" | "undo" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
 
 const threadIds = z.array(z.number().int().positive()).max(5000);
 const projectIdSchema = z.number().int().positive();
+const projectSortSchema = z.object({ mode: z.enum(["off", "smart", "custom"]), instructions: z.string() });
 
 export function actionsApi(ctx: ServiceContext): ActionsApi {
   const { store } = ctx;
@@ -101,6 +102,17 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
       const threads = store.deleteProject(projectIdSchema.parse(id));
       ctx.emit({ type: "projects" });
       ctx.optimistic.changed(ctx.optimistic.accountsOf(threads));
+    },
+
+    async setProjectSort(id, sort) {
+      const { mode, instructions } = projectSortSchema.parse(sort);
+      const before = store.listProjects().find((p) => p.id === projectIdSchema.parse(id));
+      // Trying again after a failure goes on from what is sorted; only a finished sort starts over.
+      const retry = before?.sort === mode && before.instructions === instructions.trim() && ["failed", "no_ai"].includes(ctx.projectSorter.state(before.id));
+      const project = retry ? before : store.setProjectSort(projectIdSchema.parse(id), mode, instructions);
+      ctx.emit({ type: "projects" });
+      ctx.projectSorter.restart(project.id);
+      return project;
     },
 
     async undo(token) {
