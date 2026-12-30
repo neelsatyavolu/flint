@@ -284,11 +284,16 @@ enum IngestSQL {
         return changed
     }
 
-    static func removeUids(_ db: Database, folderId: FolderID, uids: [Int]) throws -> [ThreadID] {
+    /// With keepMoving, a message we are moving ourselves stays: its new folder and UID are recorded when the move is over.
+    static func removeUids(_ db: Database, folderId: FolderID, uids: [Int], keepMoving: Bool = false) throws -> [ThreadID] {
         var ids: [Int] = []
         for part in uids.chunked() {
             let args: [SQLArg] = [folderId] + part
             ids += try db.all("SELECT id FROM messages WHERE folder_id = ? AND uid IN (\(SQL.marks(part.count)))", args: args).map { $0["id"] as Int }
+        }
+        if keepMoving, !ids.isEmpty {
+            let moved = try PendingGuards(db).moved
+            ids.removeAll { moved.contains($0) }
         }
         return try Rollup.deleteMessages(db, ids)
     }
@@ -327,6 +332,11 @@ extension GRDBStore: IngestRepository {
     /// The server expunged these UIDs from the folder. Returns affected thread ids.
     public func removeUids(_ folderId: FolderID, _ uids: [Int]) async throws -> [ThreadID] {
         try await write { db in try IngestSQL.removeUids(db, folderId: folderId, uids: uids) }
+    }
+
+    /// A sync no longer finds these UIDs in the folder. Like removeUids, but leaves the messages we are moving ourselves.
+    public func removeVanished(_ folderId: FolderID, _ uids: [Int]) async throws -> [ThreadID] {
+        try await write { db in try IngestSQL.removeUids(db, folderId: folderId, uids: uids, keepMoving: true) }
     }
 
     public func listLocalUids(_ folderId: FolderID, minUid: Int) async throws -> [Int] {

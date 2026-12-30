@@ -105,7 +105,7 @@ public enum FolderSync {
         var changed = Set<ThreadID>()
         var rows: [FlagState] = []
         if selected.resynced {
-            if !selected.vanishedUIDs.isEmpty { changed.formUnion(try await c.store.removeUids(folder.id, selected.vanishedUIDs)) }
+            if !selected.vanishedUIDs.isEmpty { changed.formUnion(try await c.store.removeVanished(folder.id, selected.vanishedUIDs)) }
             rows = selected.changedFlags
         } else if let stored = state.highestModseq.flatMap(UInt64.init), let current = selected.mailbox.highestModseq, caps.condstore {
             if stored >= current { return }
@@ -134,7 +134,7 @@ public enum FolderSync {
         _ = try await c.transport.select(folder.path, readOnly: true, qresync: nil)
         let remote = Set(try await c.transport.search(.uid(.range(from: min, to: nil))))
         let gone = try await c.store.listLocalUids(folder.id, minUid: min).filter { !remote.contains($0) }
-        if !gone.isEmpty { await c.collector.addChanged(try await c.store.removeUids(folder.id, gone)) }
+        if !gone.isEmpty { await c.collector.addChanged(try await c.store.removeVanished(folder.id, gone)) }
     }
 
     // MARK: History

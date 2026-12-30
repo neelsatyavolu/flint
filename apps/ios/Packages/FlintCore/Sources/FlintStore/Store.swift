@@ -43,6 +43,8 @@ public protocol IngestRepository: Sendable {
     /// Gmail: replaces label membership (labels as folder paths).
     func applyGmailLabels(_ folderId: FolderID, _ updates: [(uid: Int, labels: [String])]) async throws -> [ThreadID]
     func removeUids(_ folderId: FolderID, _ uids: [Int]) async throws -> [ThreadID]
+    /// Like removeUids, for what a sync no longer finds: messages with a move of ours on its way stay.
+    func removeVanished(_ folderId: FolderID, _ uids: [Int]) async throws -> [ThreadID]
     func listLocalUids(_ folderId: FolderID, minUid: Int) async throws -> [Int]
 }
 

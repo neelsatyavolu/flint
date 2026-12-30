@@ -66,6 +66,18 @@ struct DeletesStickTests {
         #expect(try await r.store.message(id: r.rows[2]) == nil)
     }
 
+    @Test func aDeleteStaysInTrashWhenTheInboxIsCheckedBeforeTheMoveIsRecorded() async throws {
+        let r = try await StickRig.make()
+        let uid = try #require(try await r.store.message(id: r.rows[0])).uid
+        let (store, inbox) = (r.store, r.s.inbox.id)
+        _ = try await r.trash(0, during: { _ = try? await store.removeVanished(inbox, [uid]) })
+        #expect(try await r.store.message(id: r.rows[0]) != nil)
+        // Nothing is on its way any more: what the server no longer has goes.
+        let other = try #require(try await r.store.message(id: r.rows[1])).uid
+        _ = try await r.store.removeVanished(inbox, [other])
+        #expect(try await r.store.message(id: r.rows[1]) == nil)
+    }
+
     @Test func theLastMoveMadeOfflineDecides() async throws {
         let r = try await StickRig.make()
         await r.offline()

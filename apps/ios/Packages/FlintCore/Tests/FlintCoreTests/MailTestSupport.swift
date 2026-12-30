@@ -232,6 +232,8 @@ actor MailTestStore: AccountsRepository, FoldersRepository, IngestRepository, Se
         return threads.sorted()
     }
 
+    func removeVanished(_ folderId: FolderID, _ uids: [Int]) async throws -> [ThreadID] { try await removeUids(folderId, uids) }
+
     func removeUids(_ folderId: FolderID, _ uids: [Int]) async throws -> [ThreadID] {
         removedUids.append((folderId, uids))
         var threads = Set<ThreadID>()
