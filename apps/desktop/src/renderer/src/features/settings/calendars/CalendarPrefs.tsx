@@ -86,6 +86,8 @@ export function CalendarPrefs({ inPanel = false }: { inPanel?: boolean }) {
               <p>{c.alertMinutes.length ? `Alert me, up to ${ALERTS_MAX} times. Any event can have its own alerts instead.` : "Only events with their own alerts will alert you."}</p>
               <div className={styles.chips}>{[...new Set([...ALERT_CHOICES, ...c.alertMinutes])].sort((a, b) => a - b).map((m) => <button key={m} type="button" aria-pressed={c.alertMinutes.includes(m)} disabled={!c.alertMinutes.includes(m) && c.alertMinutes.length >= ALERTS_MAX} onClick={() => save({ alertMinutes: toggleAlert(c.alertMinutes, m) })}>{alertText(m)}</button>)}</div>
             </div>
+            <ToggleRow title="Soft sound" checked={c.alertSound} onChange={(alertSound) => save({ alertSound })} />
+            {c.alertStyle === "window" ? <ToggleRow title="Blur the screen behind the bar" checked={c.alertBlur} onChange={(alertBlur) => save({ alertBlur })} /> : null}
             <ToggleRow title="Only meetings" description="Skip events without a video link or other people." checked={c.alertMeetingsOnly} onChange={(alertMeetingsOnly) => save({ alertMeetingsOnly })} />
           </>
         )}

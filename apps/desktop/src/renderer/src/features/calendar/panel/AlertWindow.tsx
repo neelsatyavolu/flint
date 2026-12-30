@@ -4,6 +4,7 @@ import clsx from "clsx";
 import type { CalendarEvent, CalendarSettings } from "@flint/core";
 import { flint } from "../../../lib/api";
 import { getHost, openExternal } from "../../../lib/host";
+import { chime } from "../../../lib/chime";
 import { canAnimate } from "../../../lib/motion";
 import { IconButton } from "../../../ui";
 import { useNow } from "../../home/useNow";
@@ -58,6 +59,8 @@ export function AlertWindow({ eventId }: { eventId: string }) {
     return flint.subscribe((e) => { if (e.type === "calendar") void load(); });
   }, [eventId, panel]);
 
+  const here = Boolean(event);
+  useEffect(() => { if (here && new URLSearchParams(window.location.search).has("sound")) chime(); }, [here]);
   const started = event ? now >= event.start : false;
   const over = event ? now >= Math.min(event.end, Math.max(event.start, opened) + LINGER_MS) : false;
   useEffect(() => { if (over) close(); }, [over]); // eslint-disable-line react-hooks/exhaustive-deps

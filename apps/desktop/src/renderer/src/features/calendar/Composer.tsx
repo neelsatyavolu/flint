@@ -30,8 +30,8 @@ const chip = ({ icon, label, about, set, on, onClick }: ChipProps): ReactElement
  * Makes or changes an event: one line to type in, and chips that fill in from it as you type. A chip that was set by
  * hand keeps its value, whatever the line says afterwards.
  */
-export function Composer({ draft, calendars, first, compact, usualAlerts, onChange, onSave, onRemind, onClose }: {
-  draft: EventDraft; calendars: CalendarInfo[]; first: number; compact?: boolean; usualAlerts: readonly number[]; onChange: (patch: Partial<EventDraft>) => void;
+export function Composer({ draft, calendars, first, floating, usualAlerts, onChange, onSave, onRemind, onClose }: {
+  draft: EventDraft; calendars: CalendarInfo[]; first: number; /** In a window of its own over the menu bar panel. */ floating?: boolean; usualAlerts: readonly number[]; onChange: (patch: Partial<EventDraft>) => void;
   onSave: (draft: EventDraft, notify: boolean) => Promise<boolean> | void; onRemind: (r: Reminder, draft: EventDraft) => void; onClose: () => void;
 }) {
   const editing = draft.original !== null;
@@ -116,7 +116,7 @@ export function Composer({ draft, calendars, first, compact, usualAlerts, onChan
 
   return (
     <FloatingPortal>
-      <FloatingOverlay ref={leaveRef("veil")} className={clsx(styles.veil, compact && styles.compact)} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <FloatingOverlay ref={leaveRef("veil")} className={clsx(styles.veil, floating && styles.floating)} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <FloatingFocusManager context={context} initialFocus={line} returnFocus>
           <section ref={(el) => { card.current = el; refs.setFloating(el); }} role="dialog" aria-modal="true" aria-label={editing ? "Edit event" : reminding ? "New reminder" : "New event"} data-panel="" className={styles.card} style={colorVar(reminding ? list.color : calendar?.color)} onKeyDown={key}>
             <header className={styles.head}>
@@ -126,7 +126,7 @@ export function Composer({ draft, calendars, first, compact, usualAlerts, onChan
               <IconButton label="Close" shortcut="Escape" onClick={onClose}><X size={15} strokeWidth={1.5} /></IconButton>
             </header>
             <div className={styles.typed}>
-              <textarea ref={line} rows={1} spellCheck={false} className={styles.line} value={text} aria-label="Title" placeholder={editing ? "Title" : reminding ? "Call the bank tomorrow 9am" : compact ? "Coffee with Alex 3pm @Blue Bottle" : "Coffee with Alex tomorrow 3pm at Blue Bottle"} onChange={(e) => type(e.target.value.replace(/\n/g, " "))} />
+              <textarea ref={line} rows={1} spellCheck={false} className={styles.line} value={text} aria-label="Title" placeholder={editing ? "Title" : reminding ? "Call the bank tomorrow 9am" : floating ? "Coffee with Alex 3pm at Blue Bottle" : "Coffee with Alex tomorrow 3pm at Blue Bottle"} onChange={(e) => type(e.target.value.replace(/\n/g, " "))} />
               <Reveal open={reads && title !== "" && title.toLowerCase() !== text.trim().toLowerCase()}><p className={styles.saved}>{title || "\u00a0"}</p></Reveal>
             </div>
             <div className={styles.chips}>

@@ -6,6 +6,8 @@ import { CHANNELS } from "../../preload/channels";
 import { isSafeExternalUrl } from "../ipc-core";
 import { alertsFor, meetingToJoin, menuBarText, until } from "@flint/core/calendar/menuBar";
 import { DAY_ICONS, TRAY_ICON } from "./tray-icon";
+import { CARD_ACTIONS, type CardAction } from "../../preload/event-card";
+import { createSoftener } from "./soften";
 import { createAlertWindow, createPanel } from "./windows";
 
 const log = logger("calendar-bar");
@@ -21,7 +23,8 @@ export type CalendarBar = ReturnType<typeof createCalendarBar>;
 /** The calendar outside the window: the menu bar item and its panel, alerts before events, and the join shortcut. */
 export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; getService: () => FlintService | null; openApp: (action: string, arg?: string) => void }) {
   const panel = createPanel({ url: opts.panelUrl, appOrigin: opts.appOrigin, onShown: (win) => win.webContents.send(CHANNELS.panelShown) });
-  const alertWindow = createAlertWindow({ url: opts.panelUrl, appOrigin: opts.appOrigin });
+  const soften = createSoftener();
+  const alertWindow = createAlertWindow({ url: opts.panelUrl, appOrigin: opts.appOrigin, soften: (area) => soften(settings?.alertBlur ? area : null) });
   let settings: CalendarSettings | null = null;
   let events: CalendarEvent[] = [];
   let tray: Tray | null = null;
@@ -44,11 +47,11 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
   const note = (title: string, body: string): void => { if (Notification.isSupported()) new Notification({ title, body, silent: true }).show(); };
 
   const alert = (e: CalendarEvent): void => {
-    if (settings?.alertStyle === "window") { alertWindow.show(e); return; }
+    if (settings?.alertStyle === "window") { alertWindow.show(e, settings.alertSound); return; }
     if (!Notification.isSupported()) return;
     const call = Boolean(e.conference?.url);
     const body = [e.start > Date.now() ? `Starts ${until(e, Date.now())}` : "Starting now", e.location ?? e.conference?.label].filter(Boolean).join(" · ");
-    const n = new Notification({ title: e.title, body, ...(call ? { actions: [{ type: "button" as const, text: "Join" }] } : {}) });
+    const n = new Notification({ title: e.title, body, silent: !settings?.alertSound, ...(call ? { actions: [{ type: "button" as const, text: "Join" }] } : {}) });
     n.on("action", () => join(e));
     n.on("click", () => opts.openApp("calendar", JSON.stringify({ at: e.start, id: e.id })));
     n.show();
@@ -152,12 +155,24 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
   };
 
   const mine = (e: IpcMainInvokeEvent): boolean => windows().some((w) => w.webContents === e.sender);
-  const windows = (): BrowserWindow[] => [panel.window(), alertWindow.window()].filter((w): w is BrowserWindow => w !== null && !w.isDestroyed());
+  const windows = (): BrowserWindow[] => [panel.window(), panel.card.window(), alertWindow.window()].filter((w): w is BrowserWindow => w !== null && !w.isDestroyed());
   ipcMain.handle(CHANNELS.panelHide, (e) => { if (mine(e)) { if (e.sender === alertWindow.window()?.webContents) alertWindow.close(); else panel.hide(); } });
   ipcMain.handle(CHANNELS.panelOpen, (e, action: unknown, arg: unknown) => {
     if (!mine(e) || typeof action !== "string") return;
     panel.hide();
     opts.openApp(action, typeof arg === "string" ? arg : undefined);
+  });
+  const from = (e: IpcMainInvokeEvent, w: BrowserWindow | null): boolean => w !== null && !w.isDestroyed() && e.sender === w.webContents;
+  ipcMain.handle(CHANNELS.cardShow, (e, t: unknown) => {
+    if (!from(e, panel.window())) return;
+    const { kind, draft, id, start, y } = (t ?? {}) as Record<string, unknown>;
+    if (kind === "compose" && draft && typeof draft === "object") return panel.card.show({ kind, draft });
+    panel.card.show(typeof id === "string" && Number.isFinite(start) && Number.isFinite(y) ? { kind: "event", id, start: start as number, y: y as number } : null);
+  });
+  ipcMain.handle(CHANNELS.cardNow, (e) => (from(e, panel.card.window()) ? panel.card.target() : null));
+  ipcMain.handle(CHANNELS.cardFit, (e, height: unknown) => (from(e, panel.card.window()) && typeof height === "number" && height > 0 ? panel.card.fit(panel.window(), height) : null));
+  ipcMain.handle(CHANNELS.cardAct, (e, action: unknown, what: unknown) => {
+    if (from(e, panel.card.window()) && CARD_ACTIONS.some((a) => a === action) && typeof what === "string") panel.act(action as CardAction, what);
   });
   ipcMain.handle(CHANNELS.alertLater, (e, id: unknown, minutes: unknown) => {
     if (!mine(e) || typeof id !== "string" || typeof minutes !== "number" || !(minutes > 0 && minutes <= LATER_MAX)) return;

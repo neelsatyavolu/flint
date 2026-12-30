@@ -177,7 +177,12 @@ describe("a Google calendar", () => {
     const { service, seen } = await open();
     expect(await titles(service)).toEqual(["standup", "focus", "invited"]);
     expect(seen.some((e) => e.type === "calendar")).toBe(true);
-    expect(await titles(service, NOW + 24 * 495 * HOUR, NOW + 24 * 505 * HOUR)).toEqual(["far"]);
+    // The answer never waits for the network: what was not known yet follows as a change.
+    const before = seen.length;
+    const far = () => titles(service, NOW + 24 * 495 * HOUR, NOW + 24 * 505 * HOUR);
+    expect(await far()).toEqual([]);
+    await expect.poll(far).toEqual(["far"]);
+    expect(seen.slice(before).some((e) => e.type === "calendar")).toBe(true);
   });
 
   it("collects invitations without an answer with what they clash with, and answers them", async () => {

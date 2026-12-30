@@ -1,0 +1,15 @@
+/* The window is clear; only the card and its arrow are drawn. The room around it is CARD in main/calendar/windows.ts. */
+:global(html:has([data-event-card])), :global(html:has([data-event-card]) body) { background: transparent; }
+.stage { display: flex; align-items: flex-start; height: 100vh; padding: 8px 10px 36px 28px; overflow: clip; }
+.left { padding: 8px 28px 36px 10px; }
+.card { position: relative; display: flex; flex-direction: column; width: 320px; max-height: 100%; border: 1px solid var(--line-strong); border-radius: 16px; background: var(--plane-3); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.24); opacity: 0; transform-origin: 100% calc(var(--arrow) - 8px); }
+.left .card { transform-origin: 0 calc(var(--arrow) - 8px); }
+/* Out of the row it belongs to. */
+.on { opacity: 1; animation: pop 420ms var(--spring) backwards; }
+.leaving { opacity: 0; animation: none; transition: opacity 110ms var(--ease); }
+@keyframes pop { from { opacity: 0; transform: translateX(10px) scale(0.95); } 40% { opacity: 1; } }
+.left .on { animation-name: popLeft; }
+@keyframes popLeft { from { opacity: 0; transform: translateX(-10px) scale(0.95); } 40% { opacity: 1; } }
+.arrow { position: absolute; right: -7px; top: calc(var(--arrow) - 8px - 7px); width: 13px; height: 13px; border: solid var(--line-strong); border-width: 1px 1px 0 0; border-radius: 0 3px 0 0; background: var(--plane-3); transform: rotate(45deg); }
+.left .arrow { right: auto; left: -7px; transform: rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { .on { animation: none; } }

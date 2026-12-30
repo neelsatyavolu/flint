@@ -285,6 +285,44 @@ func reply(_ o: [String: Any]) -> Never {
     exit(0)
 }
 
+// MARK: The blur behind the reminder bar
+
+/// `--soften x y width height dark|light`, in points from the top left of the main screen. Blurs what is there, fully at the bottom and
+/// not at all at the top, lets every click through, and leaves when stdin closes.
+@MainActor func soften(_ a: [String]) -> Never {
+    guard a.count == 5, let x = Double(a[0]), let y = Double(a[1]), let w = Double(a[2]), let h = Double(a[3]), w > 0, h > 0, let main = NSScreen.screens.first else { exit(2) }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let win = NSPanel(contentRect: NSRect(x: x, y: main.frame.height - y - h, width: w, height: h), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    win.isOpaque = false; win.backgroundColor = .clear; win.hasShadow = false; win.ignoresMouseEvents = true; win.hidesOnDeactivate = false
+    // Just under the bar.
+    win.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
+    win.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    win.appearance = NSAppearance(named: a[4] == "light" ? .aqua : .darkAqua)
+    let blur = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: w, height: h))
+    blur.material = .fullScreenUI; blur.blendingMode = .behindWindow; blur.state = .active
+    blur.maskImage = NSImage(size: NSSize(width: 8, height: h), flipped: false) { r in
+        // Whole up to the bar's middle, then eased, so neither end shows an edge.
+        let full: CGFloat = 0.4
+        let steps = (0...12).map { CGFloat($0) / 12 }
+        NSGradient(colors: steps.map { NSColor(white: 0, alpha: 1 - $0 * $0 * (3 - 2 * $0)) }, atLocations: steps.map { full + $0 * (1 - full) }, colorSpace: .deviceRGB)?.draw(in: r, angle: 90)
+        return true
+    }
+    win.contentView = blur
+    win.alphaValue = 0
+    win.orderFrontRegardless()
+    NSAnimationContext.runAnimationGroup { $0.duration = 0.45; win.animator().alphaValue = 1 }
+    DispatchQueue.global().async {
+        while !FileHandle.standardInput.availableData.isEmpty {}
+        DispatchQueue.main.async {
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; win.animator().alphaValue = 0 }, completionHandler: { exit(0) })
+        }
+    }
+    app.run()
+    exit(0)
+}
+if let i = CommandLine.arguments.firstIndex(of: "--soften") { soften(Array(CommandLine.arguments[(i + 1)...])) }
+
 if CommandLine.arguments.contains("--self-test") {
     // Rules survive the trip through EventKit. Touches no calendar.
     for s in ["FREQ=DAILY", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH", "FREQ=MONTHLY;BYDAY=-1FR;COUNT=5", "FREQ=YEARLY;BYMONTH=11;UNTIL=20271101T000000Z", "FREQ=MONTHLY;BYMONTHDAY=15"] {

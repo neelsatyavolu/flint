@@ -22,6 +22,11 @@ export const CHANNELS = {
   panelHide: "flint:panel-hide",
   panelOpen: "flint:panel-open",
   panelShown: "flint:panel-shown",
+  /** The event card beside the panel: the panel says which event, the card says how tall it is, and passes what was pressed back. */
+  cardShow: "flint:card-show",
+  cardNow: "flint:card-now",
+  cardFit: "flint:card-fit",
+  cardAct: "flint:card-act",
   alertLater: "flint:alert-later",
   alertSmall: "flint:alert-small",
   /** App updates: the window reads the status once, then main pushes changes. */

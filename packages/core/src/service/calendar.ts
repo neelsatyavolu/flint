@@ -13,7 +13,8 @@ import type { InvitesApi } from "./invites";
 
 const log = logger("service.calendar");
 const DAY = 86_400_000;
-const BACK = 60 * DAY;
+/** Further back than any view opens at first, so opening one never needs the network. */
+const BACK = 120 * DAY;
 const AHEAD = 365 * DAY;
 const EVERY_MS = 5 * 60_000;
 const FIRST_MS = 4_000;
@@ -133,8 +134,9 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
     });
   }
 
-  /** Reads the part of a range this computer has never seen. The known part stays one piece. */
-  async function fill(from: number, to: number): Promise<void> {
+  /** Reads the part of a range this computer has never seen. The known part stays one piece. True when that brought anything. */
+  async function fill(from: number, to: number): Promise<boolean> {
+    let found = false;
     const list = sources();
     await Promise.all(ctx.store.calendarRows().filter((c) => c.visible && c.kind === "events" && c.syncedFrom !== null && (from < c.syncedFrom || to > (c.syncedTo ?? 0))).map(async (cal) => {
       const source = list.find((s) => s.id === cal.sourceId);
@@ -145,11 +147,12 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
         const parts = [...(from < now.syncedFrom ? [[from, now.syncedFrom] as const] : []), ...(to > now.syncedTo ? [[now.syncedTo, to] as const] : [])];
         for (const [a, b] of parts) {
           const events = await eventsOf(source, cal, a, b);
-          ctx.store.transaction(() => ctx.store.replaceEvents(cal.id, a, b, events, { version: null, at: ctx.now(), extend: true }));
+          found = ctx.store.transaction(() => ctx.store.replaceEvents(cal.id, a, b, events, { version: null, at: ctx.now(), extend: true })) || found;
         }
         return true;
       }).catch((error: Error) => log.info("reading a range failed", { reason: error.message }));
     }));
+    return found;
   }
 
   /** Events that would be noticed twice: the same meeting on a calendar here and on the copy macOS keeps of it. */
@@ -225,7 +228,8 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
     },
     async listEvents({ from, to }) {
       if (!(to > from) || to - from > MAX_RANGE) throw new FlintError("invalid", "That range doesn't work.");
-      await fill(from, to);
+      // What is known shows at once; the rest follows as a change.
+      void fill(from, to).then((found) => { if (found) changed(); });
       const shown = ctx.store.calendarRows().filter((c) => c.visible);
       const at = shown.map((c) => c.syncedAt);
       return {

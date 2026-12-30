@@ -14,10 +14,8 @@ import { greeting } from "../../home/greeting";
 import { useNow } from "../../home/useNow";
 import { Agenda } from "../Agenda";
 import { AskDialog } from "../AskDialog";
-import { Composer } from "../Composer";
-import { calendarStore, closeRail, draftOf, editDraft, ensureDays, goDay, newDraft, openEvent, patchOf, reloadCalendar, startCalendar, startDraft, useCalendar, type EventDraft } from "../calendarStore";
+import { calendarStore, closeRail, draftOf, ensureDays, goDay, newDraft, openEvent, patchOf, reloadCalendar, startCalendar, startDraft, useCalendar, type EventDraft } from "../calendarStore";
 import { addDays, addMonths, at, dayOf, dayText, firstWeekday, minutesOf, range, whenText } from "../dates";
-import { EventDetails } from "../EventDetails";
 import { colorsOf, meetingId } from "../look";
 import { MiniMonth } from "../MiniMonth";
 import { Pending } from "../Pending";
@@ -54,6 +52,8 @@ export function Panel() {
   const [hits, setHits] = useState<CalendarEvent[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number; event: CalendarEvent } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  /** The row last pressed: an event over several days has more than one. */
+  const pressed = useRef<HTMLElement | null>(null);
   const days = useMemo(() => range(day, prefs.panelDays), [day, prefs.panelDays]);
   const has = (part: PanelPart) => prefs.panelParts.includes(part);
   // Without the buttons there is no way back, so everything shows.
@@ -86,6 +86,37 @@ export function Panel() {
     if (!calendarStore.getState().draft) { goDay(dayOf(Date.now())); closeRail(); setQuery(null); setSetting(false); }
     void reloadCalendar();
   }), []);
+  const save = async (d: EventDraft, notify: boolean): Promise<boolean> => {
+    closeRail();
+    if (d.original) { const patch = patchOf(d); if (Object.keys(patch).length) actions.tryChange(d.original, patch); return true; }
+    const ok = await actions.create(d, notify);
+    if (!ok && !calendarStore.getState().draft) startDraft(d);
+    return ok;
+  };
+  // The details open in a card of their own beside the panel, level with the row.
+  const start = open?.start;
+  useLayoutEffect(() => {
+    if (draft) { void host()?.card({ kind: "compose", draft }); return; }
+    if (!openId || start === undefined) { void host()?.card(null); return; }
+    const row = pressed.current?.isConnected && pressed.current.dataset.event === openId ? pressed.current : document.querySelector<HTMLElement>(`[data-event="${CSS.escape(openId)}"]`);
+    row?.scrollIntoView?.({ block: "nearest" });
+    const box = row?.getBoundingClientRect();
+    void host()?.card({ kind: "event", id: openId, start, y: box?.height ? box.top + box.height / 2 : window.innerHeight / 3 });
+  }, [draft, openId, start]);
+  const latest = useRef({ save, actions });
+  latest.current = { save, actions };
+  useEffect(() => host()?.onAct((action, what) => {
+    const { save, actions } = latest.current;
+    const event = calendarStore.getState().events.find((e) => e.id === what);
+    if (action === "edit" && event) return startDraft(draftOf(event));
+    if (action === "save") { const { draft, notify } = JSON.parse(what) as { draft: EventDraft; notify: boolean }; void save(draft, notify); return; }
+    if (action === "remind") { const { reminder, draft } = JSON.parse(what) as { reminder: Parameters<typeof actions.remind>[0]; draft: EventDraft }; void actions.remind(reminder, draft); return; }
+    closeRail();
+    if (action === "delete" && event) actions.tryRemove(event);
+  }), []);
+  /** Anything else pressed in the panel closes the card, and so does scrolling its row away. */
+  const press = (t: EventTarget) => { pressed.current = (t as Element).closest<HTMLElement>("[data-event]"); const c = calendarStore.getState(); if (!pressed.current && (c.openId || c.draft)) closeRail(); };
+  const toggle = (e: CalendarEvent) => openEvent(calendarStore.getState().openId === e.id ? null : e.id);
   useEffect(() => {
     if (!query?.trim()) { setHits([]); return; }
     let live = true;
@@ -107,13 +138,6 @@ export function Panel() {
 
   const pick = (d: string) => { goDay(d); scroll.current?.scrollTo({ top: 0 }); };
   const create = () => startDraft(newDraft(day === today ? {} : { start: at(day, 540) }, prefs));
-  const save = async (d: EventDraft, notify: boolean): Promise<boolean> => {
-    closeRail();
-    if (d.original) { const patch = patchOf(d); if (Object.keys(patch).length) actions.tryChange(d.original, patch); return true; }
-    const ok = await actions.create(d, notify);
-    if (!ok && !calendarStore.getState().draft) startDraft(d);
-    return ok;
-  };
   const seeInFlint = (e: CalendarEvent) => inFlint("calendar", JSON.stringify({ at: e.allDay ? at(e.startDate!) : e.start, id: e.id }));
   const showPending = (p: PendingInvitation) => { if (p.eventId) { goDay(p.startDate ?? dayOf(p.start)); openEvent(p.eventId); } else inFlint("calendar", JSON.stringify({ at: p.start })); };
   const copy = (text: string, what: string) => void navigator.clipboard.writeText(text).then(() => toast.show({ message: `${what} copied`, timeout: 2000 }));
@@ -146,14 +170,9 @@ export function Panel() {
     </>
   );
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} onPointerDownCapture={(e) => press(e.target)} onWheel={() => { if (openId) closeRail(); }}>
       {setting ? (
         <PanelSettings onBack={() => setSetting(false)} onFlint={() => inFlint("settings", "calendars")} />
-      ) : open ? (
-        <div className={styles.page}>
-          <EventDetails event={open} calendar={calendars.find((c) => c.id === open.calendarId)} now={now} onClose={closeRail} onEdit={() => startDraft(draftOf(open))} onDelete={() => actions.tryRemove(open)} onAnswer={(r) => void actions.answer(open, r)} onAlerts={(m) => void actions.alerts(open, m)} usualAlerts={prefs.alertMinutes} />
-          <button type="button" className={styles.inFlint} onClick={() => seeInFlint(open)}>Open in Flint</button>
-        </div>
       ) : (
         <div className={styles.main}>
           {query !== null ? (
@@ -168,7 +187,7 @@ export function Panel() {
           {query?.trim() ? (
             <div className={styles.scroll}>
               {jump ? <button type="button" className={styles.jump} onClick={() => { pick(jump); setQuery(null); }}>Go to {dayText(jump, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</button> : null}
-              <Agenda compact days={[...new Set(hits.map((e) => (e.allDay ? e.startDate! : dayOf(e.start))))].sort()} now={now} events={hits} reminders={[]} colors={colors} hideEmpty onOpen={(e) => { openEvent(e.id); goDay(e.allDay ? e.startDate! : dayOf(e.start)); }} onCheck={() => undefined} empty={jump ? null : <p className={styles.none}>No events with “{query.trim()}”.</p>} />
+              <Agenda compact days={[...new Set(hits.map((e) => (e.allDay ? e.startDate! : dayOf(e.start))))].sort()} now={now} events={hits} reminders={[]} colors={colors} openId={openId} hideEmpty onOpen={(e) => { toggle(e); goDay(e.allDay ? e.startDate! : dayOf(e.start)); }} onCheck={() => undefined} empty={jump ? null : <p className={styles.none}>No events with “{query.trim()}”.</p>} />
             </div>
           ) : (
             <>
@@ -184,14 +203,13 @@ export function Panel() {
                 ) : null}
                 {has("invitations") ? <Pending compact list={pending} onAnswer={(p, r) => void actions.answerPending(p, r)} onOpen={showPending} /> : null}
                 {filters ? <div className={styles.filter} role="group" aria-label="Show">{SHOWS.map((s) => <button key={s.value} type="button" aria-pressed={show === s.value} onClick={() => setShow(s.value)}>{s.label}</button>)}</div> : null}
-                <Agenda compact days={days} now={now} events={show === "reminders" ? NO_EVENTS : shown} reminders={show === "events" ? [] : reminders} colors={colors} noPlaces={!has("places")} hideEmpty={prefs.hideEmptyDays} onHideEmpty={() => void update({ calendar: { hideEmptyDays: true } })} onOpen={(e) => openEvent(e.id)} onMenu={(event, p) => setMenu({ ...p, event })} onCheck={(r: CalendarReminder, done) => void actions.check(r, done)} empty={ready ? <p className={styles.none}>Nothing planned for the next {prefs.panelDays} days.</p> : null} />
+                <Agenda compact days={days} now={now} events={show === "reminders" ? NO_EVENTS : shown} reminders={show === "events" ? [] : reminders} colors={colors} openId={openId} noPlaces={!has("places")} hideEmpty={prefs.hideEmptyDays} onHideEmpty={() => void update({ calendar: { hideEmptyDays: true } })} onOpen={toggle} onMenu={(event, p) => setMenu({ ...p, event })} onCheck={(r: CalendarReminder, done) => void actions.check(r, done)} empty={ready ? <p className={styles.none}>Nothing planned for the next {prefs.panelDays} days.</p> : null} />
               </div>
               {prefs.zones.length && has("clocks") ? <WorldClocks zones={prefs.zones} now={now} /> : null}
             </>
           )}
         </div>
       )}
-      {draft ? <Composer compact usualAlerts={prefs.alertMinutes} key={draft.id ?? "new"} draft={draft} calendars={calendars} first={first} onChange={editDraft} onSave={save} onRemind={(r, d) => void actions.remind(r, d)} onClose={closeRail} /> : null}
       {menu ? <AnchoredMenu x={menu.x} y={menu.y} items={menuFor(menu.event)} onClose={() => setMenu(null)} /> : null}
       <AskDialog actions={actions} />
     </div>

@@ -27,7 +27,7 @@ function aiHelperPath(): string | null {
 }
 
 /** FlintCalendars: Resources/calendar when packaged, apps/calendar-helper/dist in development. */
-function calendarHelperPath(): string | null {
+export function calendarHelperPath(): string | null {
   if (process.platform !== "darwin") return null;
   const path = app.isPackaged ? join(process.resourcesPath, "calendar/FlintCalendars") : fileURLToPath(new URL("../../../calendar-helper/dist/FlintCalendars", import.meta.url));
   return existsSync(path) ? path : null;

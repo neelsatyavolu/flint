@@ -165,6 +165,9 @@ export type CalendarSettings = {
   alertMinutes: number[];
   /** Only events with a video link or other people. */
   alertMeetingsOnly: boolean;
+  alertSound: boolean;
+  /** Blurs the bottom of the screen behind the reminder bar. */
+  alertBlur: boolean;
   menuBar: boolean;
   menuBarItems: MenuBarItem[];
   /** What the "icon" item is: today's number in a calendar page, or Flint's mark. */
@@ -184,7 +187,7 @@ export type CalendarSettings = {
 
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   weekStart: "system", defaultCalendarId: null, defaultMinutes: 30, weekNumbers: false, showDeclined: false, hideEmptyDays: true, macCalendars: false,
-  alertStyle: "window", alertMinutes: [5], alertMeetingsOnly: false, menuBar: false, menuBarItems: ["icon", "event", "countdown"],
+  alertStyle: "window", alertMinutes: [5], alertMeetingsOnly: false, alertSound: true, alertBlur: true, menuBar: false, menuBarItems: ["icon", "event", "countdown"],
   menuBarIcon: "day", panelParts: [...PANEL_PARTS], panelDays: 14,
   joinShortcut: "Command+Shift+J", panelShortcut: "", zones: [], markers: [],
 };

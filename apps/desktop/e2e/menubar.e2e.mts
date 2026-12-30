@@ -62,12 +62,62 @@ try {
     return text;
   });
   await step("the panel lists the day", async () => {
-    await app.evaluate(({ app: a }) => { a.on("did-resign-active" as never, () => { (globalThis as { left?: boolean }).left = true; }); });
+    await app.evaluate(({ app: a, BrowserWindow }) => {
+      const gone = () => { (globalThis as { left?: boolean }).left = true; };
+      a.on("did-resign-active" as never, gone);
+      for (const w of BrowserWindow.getAllWindows()) if (!w.webContents.getURL().includes("view=")) w.on("hide", gone);
+    });
     await tray("click");
     const p = await page("panel");
     await p.getByText("Design review").first().waitFor();
     await sleep(600);
     await p.screenshot({ path: join(SHOTS, "50-menu-bar-panel.png") });
+    // The panel losing the focus right as the card appears would be the card's doing; at any other time it is someone using the Mac.
+    await app.evaluate(({ BrowserWindow }) => {
+      const g = globalThis as { left?: boolean; cardAt?: number; ours?: boolean };
+      for (const w of BrowserWindow.getAllWindows()) {
+        const url = w.webContents.getURL();
+        if (url.includes("view=card")) w.on("show", () => { g.cardAt = Date.now(); });
+        if (url.includes("view=panel")) w.on("blur", () => { if (Date.now() - (g.cardAt ?? 0) < 60) g.ours = true; else g.left = true; });
+      }
+    });
+    // An event's details come up beside the panel, and pressing it again closes them. A new event floats over the panel's middle.
+    const boxes = () => app.evaluate(({ BrowserWindow }) => Object.fromEntries(BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => [new URL(w.webContents.getURL()).searchParams.get("view") ?? "main", w.getBounds()]))) as Promise<Record<string, { x: number; y: number; width: number; height: number }>>;
+    const left = () => app.evaluate(() => Boolean((globalThis as { left?: boolean }).left));
+    await p.locator("[data-event]").first().click();
+    const c = await page("card");
+    await c.getByRole("dialog", { name: "Design review" }).waitFor();
+    await sleep(600);
+    const beside = await boxes();
+    await sleep(300);
+    if (await app.evaluate(() => (globalThis as { ours?: boolean }).ours)) throw new Error("the details took the focus from the panel");
+    if (!(await left())) {
+      if (!beside.card || !beside.panel) throw new Error(`the details closed the panel: ${JSON.stringify(beside)}`);
+      const gap = Math.min(Math.abs(beside.card.x + beside.card.width - beside.panel.x), Math.abs(beside.panel.x + beside.panel.width - beside.card.x));
+      if (gap > 1) throw new Error(`the details aren't beside the panel: ${JSON.stringify(beside)}`);
+    }
+    await c.screenshot({ path: join(SHOTS, "50-event-card.png"), omitBackground: true });
+    await p.locator("[data-event]").first().click();
+    await sleep(500);
+    if ((await boxes()).card) throw new Error("pressing the event again didn't close its details");
+    const undisturbed = !(await left());
+    await p.getByRole("button", { name: "New event" }).click();
+    await c.getByRole("dialog", { name: "New event" }).waitFor();
+    await sleep(600);
+    // Its own window has the keyboard now, so the panel gave it up.
+    const over = await boxes();
+    await sleep(300);
+    if (undisturbed && over.panel) {
+      if (!over.card || over.card.width <= over.panel.width) throw new Error(`the new event isn't over the panel: ${JSON.stringify(over)}`);
+      await c.keyboard.type("Lunch tomorrow 1pm");
+      await c.getByRole("button", { name: /Tomorrow/ }).waitFor();
+    }
+    await c.screenshot({ path: join(SHOTS, "50-new-event.png"), omitBackground: true });
+    await c.keyboard.press("Escape");
+    await sleep(500);
+    if ((await boxes()).card) throw new Error("Escape didn't close the new event");
+    // The new event had the keyboard, which is no one leaving.
+    if (undisturbed) await app.evaluate(() => { (globalThis as { left?: boolean }).left = false; });
     // Settings open inside the panel and change the menu bar at once; Escape goes back before it closes.
     await p.getByRole("button", { name: "Settings" }).click();
     await p.getByRole("button", { name: "Countdown" }).click();

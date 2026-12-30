@@ -4,6 +4,7 @@ import type { PairedDevice } from "@flint/core/pairing/devices";
 import type { FlintEvent } from "@flint/core/types";
 import { contextBridge, ipcRenderer, webFrame, webUtils, type IpcRendererEvent } from "electron";
 import { CHANNELS } from "./channels";
+import type { CardAction, CardPlace, CardTarget } from "./event-card";
 import type { UpdateSnapshot } from "./update-status";
 import type { FlintHost } from "./types";
 
@@ -90,6 +91,14 @@ const flintHost: FlintHost = {
     later: (eventId, minutes) => ipcRenderer.invoke(CHANNELS.alertLater, eventId, minutes) as Promise<void>,
     small: (on) => ipcRenderer.invoke(CHANNELS.alertSmall, on === true) as Promise<void>,
     onShown: (cb) => listen<[]>(CHANNELS.panelShown, cb),
+    card: (target) => ipcRenderer.invoke(CHANNELS.cardShow, target) as Promise<void>,
+    onCard: (cb) => {
+      void (ipcRenderer.invoke(CHANNELS.cardNow) as Promise<CardTarget | null>).then(cb);
+      return listen<[CardTarget | null]>(CHANNELS.cardNow, cb);
+    },
+    fit: (height) => ipcRenderer.invoke(CHANNELS.cardFit, height) as Promise<CardPlace | null>,
+    act: (action, what) => ipcRenderer.invoke(CHANNELS.cardAct, action, what) as Promise<void>,
+    onAct: (cb) => listen<[CardAction, string]>(CHANNELS.cardAct, cb),
   },
   updates: {
     status: () => ipcRenderer.invoke(CHANNELS.updateStatus) as Promise<UpdateSnapshot | null>,

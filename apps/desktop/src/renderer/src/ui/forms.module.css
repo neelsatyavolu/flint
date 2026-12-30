@@ -52,7 +52,7 @@ textarea.field { height: auto; min-height: 80px; padding: var(--s-2) var(--s-3);
 .toggle:disabled { background: var(--active); }
 .toggle:disabled::after { background: var(--plane-3); }
 
-.check { display: inline-flex; align-items: center; gap: var(--s-2); }
+.check { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); }
 .checkInput { position: absolute; opacity: 0; width: 16px; height: 16px; margin: 0; }
 .box {
   display: inline-flex;

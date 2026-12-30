@@ -22,6 +22,8 @@ export function handleMenuAction(action: string, arg: string | undefined, cmds: 
       if (arg) openComposer({ mode: "new", to: arg.split(",").map((address) => ({ name: "", address })) });
       else cmds.compose();
       return true;
+    // From the menu bar's event card: who to write to, and what about.
+    case "mail-guests": if (arg) openComposer({ mode: "new", ...(JSON.parse(arg) as { to: { name: string; address: string }[]; subject: string; html?: string }) }); return true;
     case "toggle-sidebar": cmds.toggleSidebar(); return true;
     case "layout:split": cmds.setLayout("split"); return true;
     case "layout:full": cmds.setLayout("full"); return true;

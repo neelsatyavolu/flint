@@ -77,7 +77,7 @@ export async function reloadCalendar(): Promise<void> {
 }
 export const loadPending = (): Promise<void> => flint.pendingInvitations().then((pending) => set({ pending }), () => undefined);
 
-let timer: ReturnType<typeof setTimeout> | undefined;
+const timers: { calendar?: ReturnType<typeof setTimeout>; mail_changed?: ReturnType<typeof setTimeout> } = {};
 let started = false;
 /** Follows the engine: called once by whoever shows the calendar first. */
 export function startCalendar(): void {
@@ -86,8 +86,8 @@ export function startCalendar(): void {
   void loadPending();
   flint.subscribe((e) => {
     if (e.type !== "calendar" && e.type !== "mail_changed") return;
-    clearTimeout(timer);
-    timer = setTimeout(() => void (e.type === "calendar" ? reloadCalendar() : loadPending()), e.type === "calendar" ? 60 : 600);
+    clearTimeout(timers[e.type]);
+    timers[e.type] = setTimeout(() => void (e.type === "calendar" ? reloadCalendar() : loadPending()), e.type === "calendar" ? 60 : 600);
   });
 }
 

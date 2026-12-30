@@ -1,5 +1,6 @@
 import type { PairingUiEvent } from "@flint/core/pairing/controller";
 import type { PairedDevice } from "@flint/core/pairing/devices";
+import type { CardAction, CardPlace, CardTarget } from "../../../preload/event-card";
 import type { UpdateSnapshot } from "../../../preload/update-status";
 import { readStored, writeStored } from "./storage";
 
@@ -30,6 +31,15 @@ export type FlintHost = {
     /** Fits the alert's window to the small pill, or back to the whole bar. */
     small(on: boolean): Promise<void>;
     onShown(cb: () => void): () => void;
+    /** Shows an event's details beside the panel, or the card for a new one over it; null closes it. */
+    card(target: CardTarget | null): Promise<void>;
+    /** The card's side: which event to show, now and from then on. */
+    onCard(cb: (target: CardTarget | null) => void): () => void;
+    /** Fits the card's window to its height and says where its arrow goes. */
+    fit(height: number): Promise<CardPlace | null>;
+    /** Closes the card and has the panel do the rest. */
+    act(action: CardAction, what: string): Promise<void>;
+    onAct(cb: (action: CardAction, what: string) => void): () => void;
   };
   /** App updates. Missing in the web build. */
   updates?: {
