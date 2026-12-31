@@ -1,6 +1,7 @@
 import { hashHtml } from "../mailDark";
 import { blockText, readBlocks, safeHref, TooDeep, visibleText, type Block } from "./blocks";
-import { AMOUNT, esc, renderBlocks } from "./render";
+import { AMOUNT, esc, renderBlocks, renderBrand } from "./render";
+import { shape } from "./shape";
 import { hasFill, isHidden, resolveStyles, type StyleMap } from "./styles";
 
 /** Why a message keeps its own design. */
@@ -8,7 +9,7 @@ export type KeepReason = "picture" | "image-map" | "chart" | "lossy" | "empty" |
 /** `designed`: laid out by a sender's template rather than typed by a person. */
 export type CleanResult = { html: string; reason: null; designed: boolean } | { html: null; reason: KeepReason; designed: boolean };
 
-const LEGAL = /\b(unsubscribe|opt[- ]?out|manage (?:your )?(?:email )?(?:preferences|subscriptions?)|email preferences|privacy (?:policy|notice)|terms (?:of|and|&)|all rights reserved|you(?:'|’)?(?: a)?re receiving|you received this|(?:do not|don(?:'|’)t) reply|automated (?:message|email))|©|\(c\) ?20\d\d/i;
+const LEGAL = /\b(unsubscribe|opt[- ]?out|manage (?:your )?(?:email )?(?:preferences|subscriptions?)|email preferences|privacy (?:policy|notice)|terms (?:of|and|&)|all rights reserved|you(?:'|’)?(?: a)?re receiving|you received this|you (?:get|got|are getting) th(?:is|ese) (?:e-?)?mails?|(?:do not|don(?:'|’)t) reply|automated (?:message|email))|©|\(c\) ?20\d\d/i;
 const IN_BROWSER = /\b(view|read|open|see)\b.{0,30}\b(browser|online|web version)\b/i;
 const BIG_IMAGE = 300;
 const WORDS_PER_PICTURE = 12;
@@ -24,6 +25,8 @@ const onlyLinks = (b: Block): boolean => b.kind === "text" && b.frags.every((f) 
 const isFinePrint = (b: Block, designed: boolean): boolean =>
   b.kind === "text" && !b.heading && LEGAL.test(blockText(b)) && (designed || b.size <= 12.5 || b.frags.some((f) => f.href));
 
+const isNextStep = (b: Block): boolean => b.kind === "rule" || (b.kind === "text" && b.size > 12.5 && !LEGAL.test(blockText(b)) && new Set(b.frags.flatMap((f) => f.href ?? [])).size === 1);
+
 /** Splits off the fine print at the end. */
 function splitFooter(blocks: Block[], designed: boolean): { main: Block[]; footer: Block[] } {
   const early = designed ? blocks.findIndex((b, i) => i < 4 && b.kind === "text" && blockText(b).length < 90 && b.frags.some((f) => f.href) && IN_BROWSER.test(blockText(b))) : -1;
@@ -34,6 +37,8 @@ function splitFooter(blocks: Block[], designed: boolean): { main: Block[]; foote
     if (b.kind !== "rule" && !isFinePrint(b, designed) && !onlyLinks(b)) break;
     from--;
   }
+  // One link of normal size before it is something to open, not fine print.
+  while (from < rest.length && isNextStep(rest[from]!)) from++;
   const tail = rest.slice(from);
   const footer = tail.some((b) => isFinePrint(b, designed)) ? tail : [];
   return { main: footer.length ? rest.slice(0, from) : rest, footer: [...(early === -1 ? [] : [blocks[early]!]), ...footer] };
@@ -99,7 +104,14 @@ function looksLikeChart(root: Element, styleOf: (el: Element) => StyleMap): bool
   return widths.size >= 5;
 }
 
-const picturesIn = (blocks: Block[]): number => blocks.filter((b) => b.kind === "image" && (b.image.width === null || b.image.width >= BIG_IMAGE)).length;
+const picturesIn = (blocks: Block[]): number => blocks.reduce((n, b) => n + (b.kind === "box" ? picturesIn(b.blocks) : b.kind === "image" && (b.image.width === null || b.image.width >= BIG_IMAGE) ? 1 : 0), 0);
+
+const BRAND_TEXT = 32;
+const BRAND_PX = 22;
+/** The sender's name at the very top, linked or beside its icon: a small line, not a heading. */
+function isBrand(b: Block | undefined, hasIcon: boolean): b is Extract<Block, { kind: "text" }> {
+  return b?.kind === "text" && !b.heading && b.size <= BRAND_PX && blockText(b).length <= BRAND_TEXT && !b.frags.some((f) => f.br) && (hasIcon || onlyLinks(b)) && !IN_BROWSER.test(blockText(b));
+}
 
 /**
  * Rewrites sanitized mail HTML as plain content for Flint's own type and colors: no fonts, fills, banners or layout
@@ -121,11 +133,15 @@ export function cleanMail(html: string): CleanResult {
     throw err;
   }
   if (read.blocks.length === 0) return keep("empty");
-  const { main, footer } = splitFooter(mergeTables(read.blocks), designed);
-  const words = main.reduce((n, b) => n + wordsOf(blockText(b)).length, 0);
+  const shaped = designed ? shape(read.blocks, (b) => isFinePrint(b, designed)) : read.blocks;
+  const { main: all, footer } = splitFooter(mergeTables(shaped), designed);
+  const brand = designed && all.length > 1 && isBrand(all[0], read.icon !== null) ? all[0] : null;
+  const main = brand ? all.slice(1) : all;
+  const words = all.reduce((n, b) => n + wordsOf(blockText(b)).length, 0);
   if (designed && picturesIn(main) * WORDS_PER_PICTURE > words) return keep("picture");
-  const foot = footer.length ? `<details class="fl-foot"><summary>${/unsubscribe/i.test(footer.map(blockText).join(" ")) ? "Unsubscribe and sender details" : "Sender details"}</summary>${renderBlocks(footer)}</details>` : "";
-  const out = `<div class="fl">${renderBlocks(main)}${foot}</div>`;
+  const foot = footer.length ? `<details class="fl-foot"><summary>${/unsubscribe|turn (?:them|these) off|opt[- ]?out/i.test(footer.map(blockText).join(" ")) ? "Unsubscribe and sender details" : "Sender details"}</summary>${renderBlocks(footer)}</details>` : "";
+  const body = designed ? `<div class="fl-card">${renderBlocks(main)}</div>` : renderBlocks(main);
+  const out = `<div class="fl${designed ? " fl-designed" : ""}">${brand ? renderBrand(brand, read.icon) : ""}${body}${foot}</div>`;
   return keepsEverything(root, styleOf, out, read.droppedLinks) ? { html: out, reason: null, designed } : keep("lossy");
 }
 
@@ -135,7 +151,9 @@ const endsInAmount = (b: Extract<Block, { kind: "table" }>): boolean => AMOUNT.t
 function mergeTables(blocks: Block[]): Block[] {
   const out: Block[] = [];
   for (const b of blocks) {
-    const last = out.at(-1);
+    let last = out.at(-1);
+    // A line drawn between them is only their hairline.
+    if (b.kind === "table" && last?.kind === "rule" && out.at(-2)?.kind === "table") { out.pop(); last = out.at(-1); }
     if (b.kind === "table" && !b.head && b.rows.length === 1 && last?.kind === "table" && endsInAmount(last) && endsInAmount(b) && last.rows[0]!.length === b.rows[0]!.length) out[out.length - 1] = { ...last, rows: [...last.rows, ...b.rows] };
     else out.push(b);
   }
@@ -158,6 +176,7 @@ export function cleanMailCached(html: string): CleanResult {
 /** Styles for clean mail inside the message frame. */
 export const cleanCss = (c: { bg: string; fg: string; link: string; line?: string }): string => {
   const line = c.line ?? "rgba(128,128,128,.3)";
+  const wash = `color-mix(in srgb, ${esc(c.fg)} 5%, transparent)`;
   const soft = `color-mix(in srgb, ${esc(c.fg)} 62%, transparent)`;
   return `
 .fl{font-size:14.5px;line-height:22px;max-width:680px}
@@ -166,7 +185,23 @@ export const cleanCss = (c: { bg: string; fg: string; link: string; line?: strin
 .fl h2{font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.01em;margin:24px 0 10px;text-wrap:balance}
 .fl h3{font-size:15.5px;line-height:22px;font-weight:600;margin:20px 0 6px}
 .fl ul,.fl ol{padding-left:22px}.fl li{margin:0 0 6px}.fl li>:last-child{margin-bottom:0}
-.fl a{text-underline-offset:2px;text-decoration-thickness:1px}
+.fl a{text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.fl .fl-soft,.fl .fl-dim{color:${soft}}
+.fl-brand{display:flex;align-items:center;gap:9px;margin:0 0 14px;font-size:13.5px;line-height:20px;font-weight:600}
+.fl-brand img{flex:none;width:22px;height:22px;border-radius:6px;object-fit:contain}
+.fl .fl-brand a,.fl h2 a,.fl h3 a{color:inherit;text-decoration:none}
+.fl-card{padding:26px 28px;border:1px solid ${line};border-radius:12px}
+.fl .fl-card>:first-child,.fl .fl-well>:first-child,.fl .fl-media>div>:first-child,.fl .fl-marks div>:first-child,.fl p.fl-eye+h2,.fl p.fl-eye+h3{margin-top:0}
+.fl .fl-card>:last-child,.fl .fl-well>:last-child,.fl .fl-media>div>:last-child,.fl .fl-marks div>:last-child{margin-bottom:0}
+.fl p.fl-eye,.fl p.fl-label{font-size:12.5px;line-height:18px;font-weight:500;color:${soft}}
+.fl p.fl-eye{margin:20px 0 2px}.fl p.fl-label{margin:18px 0 6px}.fl p.fl-lead{margin-bottom:2px}.fl hr+p.fl-label{margin-top:0}
+.fl .fl-pill{display:inline-block;padding:0 8px;border-radius:6px;background:${wash};font-size:13px;line-height:22px;font-weight:500}
+.fl-well{margin:0 0 16px;padding:14px 16px;border-radius:10px;background:${wash}}
+.fl-well .fl-facts tr:first-child td,.fl-well .fl-data tr:first-child td{border-top:0}.fl-well tr:last-child td{border-bottom:0}.fl-well .fl-scroll{margin:-9px 0}
+.fl-media{display:flex;align-items:center;gap:14px;margin:0 0 18px}.fl-media>div{flex:1;min-width:0}
+.fl .fl-media .fl-thumb,.fl-media>a{flex:none}.fl .fl-media .fl-thumb{box-sizing:border-box;width:48px;height:48px;padding:3px;border-radius:9px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px ${line}}
+.fl ul.fl-marks{padding:0;list-style:none}.fl-marks li{display:flex;gap:9px}.fl-marks li>span,.fl-marks li>img,.fl-marks li>a{flex:none;width:16px}.fl-marks img{display:block;width:16px;height:16px;margin-top:3px;object-fit:contain}.fl-marks li>span{font-weight:600}.fl-marks li>div{flex:1;min-width:0}
+@media (max-width:480px){.fl-card{padding:18px}}
 .fl .fl-small{font-size:12.5px;line-height:18px;color:${soft}}
 .fl figure{margin:0 0 16px}.fl figure img{display:block;max-width:100%;max-height:420px;height:auto;border-radius:6px}
 .fl .fl-thumb{display:block;max-width:56px;max-height:56px;height:auto;border-radius:4px}
@@ -189,7 +224,7 @@ export const cleanCss = (c: { bg: string; fg: string; link: string; line?: strin
 .fl .fl-facts td:first-child{width:1%;min-width:88px;padding-right:24px;white-space:nowrap;color:${soft}}
 .fl-red{color:#d33a2c}.fl-amber{color:#a86a00}.fl-green{color:#1f8a4c}.fl-blue{color:#2f6fe0}
 .fl-dark .fl-red{color:#ff8a7a}.fl-dark .fl-amber{color:#f0b44c}.fl-dark .fl-green{color:#6fd39a}.fl-dark .fl-blue{color:#8ab4ff}
-.fl-foot{margin-top:22px;padding-top:12px;border-top:1px solid ${line}}
+.fl-foot{margin-top:22px;padding-top:12px;border-top:1px solid ${line}}.fl-designed>.fl-foot{margin-top:12px;border-top:0;padding-top:0}
 .fl-foot summary{width:max-content;font-size:12.5px;line-height:18px;color:${soft};list-style:none;cursor:default}
 .fl-foot summary::-webkit-details-marker{display:none}
 .fl-foot summary::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 2px 7px;border:solid currentColor;border-width:0 1.25px 1.25px 0;transform:rotate(45deg)}

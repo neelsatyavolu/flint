@@ -3,7 +3,7 @@ import { parseDecls } from "../mailDark/css";
 
 export type StyleMap = Record<string, string>;
 
-const WANTED = /^(display|visibility|opacity|max-height|mso-hide|font|font-size|font-weight|font-style|text-decoration|text-decoration-line|background|background-color|border|padding|padding-top|padding-bottom|margin|margin-top|margin-bottom|width|height|color|white-space)$/;
+const WANTED = /^(display|visibility|opacity|max-height|mso-hide|font|font-size|font-weight|font-style|text-decoration|text-decoration-line|background|background-color|border|border-top|border-bottom|border-radius|padding|padding-top|padding-right|padding-bottom|padding-left|margin|margin-top|margin-right|margin-bottom|margin-left|width|height|color|white-space|text-transform)$/;
 /** The reader column is about this wide, so phone-only rules do not apply and desktop ones do. */
 const FRAME_WIDTH = 640;
 const MAX_RULES = 800;
@@ -109,6 +109,9 @@ export function hasFill(el: Element, s: StyleMap): boolean {
   return c !== null && c.a >= 0.5 && toOklch(c).l < 0.97;
 }
 
+/** A line the sender drew, given a border's value. */
+export const isLine = (border: string | undefined): boolean => border !== undefined && /(^|\s)([1-9][\d.]*px|thin|medium)\b/.test(border) && !/\b(none|hidden|transparent)\b/.test(border);
+
 const px = (v: string | undefined): number => (v === undefined ? 0 : Number.parseFloat(v) || 0);
 
 /** Room the sender left above or below an element, which separates paragraphs. Null when nothing says. */
@@ -118,4 +121,13 @@ export function verticalSpace(s: StyleMap): number | null {
     return [...(box ? [px(box[0]), px(box[2] ?? box[0])] : []), ...[`${p}-top`, `${p}-bottom`].flatMap((k) => (s[k] === undefined ? [] : [px(s[k])]))];
   });
   return parts.length ? Math.max(...parts) : null;
+}
+
+/** Room beside an inline element. A mark set apart from its words only by padding needs a space once the padding goes. */
+export function sideSpace(s: StyleMap): { left: number; right: number } {
+  const side = (name: "left" | "right") => Math.max(...["margin", "padding"].map((p) => {
+    const box = s[p]?.trim().split(/\s+/);
+    return px(s[`${p}-${name}`] ?? (box ? (name === "left" ? box[3] ?? box[1] ?? box[0] : box[1] ?? box[0]) : undefined));
+  }));
+  return { left: side("left"), right: side("right") };
 }
