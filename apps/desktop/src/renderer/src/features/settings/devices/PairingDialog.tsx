@@ -59,7 +59,7 @@ function Body({ view, now, include, setInclude, approve, cancel, restart, close 
       return (
         <>
           <img className={styles.qr} alt="Pairing code for your iPhone" src={`data:image/svg+xml;utf8,${encodeURIComponent(view.svg)}`} />
-          <p>On your iPhone, open Flint, choose Set up from your Mac, and scan this code. Both devices need to be on the same Wi-Fi.</p>
+          <p>On your iPhone, open Penfold, choose Set up from your Mac, and scan this code. Both devices need to be on the same Wi-Fi.</p>
           <p className={`${styles.muted} ${styles.mono}`}>Expires in {countdown(view.expiresAt, now)} · {view.addrs.join(", ")}</p>
           <div className={styles.actions}><Button variant="ghost" onClick={cancel}>Cancel</Button></div>
         </>

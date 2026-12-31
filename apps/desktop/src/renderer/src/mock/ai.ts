@@ -65,6 +65,11 @@ function fakeNeedsReply(state: MockState): string {
   return JSON.stringify(rows);
 }
 
+/** The mistakes the preview knows how to fix. */
+const SAMPLE_FIXES: readonly (readonly [string, string])[] = [
+  ["recieved", "received"], ["definately", "definitely"], ["should of", "should have"], ["Its been", "It's been"], ["teh", "the"], ["the the", "the"], ["me and Carla is", "Carla and I are"], ["monday", "Monday"], ["alot", "a lot"], ["tommorow", "tomorrow"],
+];
+
 /** Canned output per task kind, shaped like the real tasks (see SPEC §7). */
 export function fakeAiText(state: MockState, task: AiTask): string {
   switch (task.kind) {
@@ -84,6 +89,8 @@ export function fakeAiText(state: MockState, task: AiTask): string {
       return `Hi,\n\n${task.prompt.trim().replace(/^\w/, (c) => c.toUpperCase())}. Let me know if that works and I will take care of the rest.\n\nBest,\nAlex`;
     case "rewrite":
       return task.style === "shorter" ? task.text.split(/(?<=\.)\s/)[0] ?? task.text : `${task.text.trim()} (rewritten: ${task.style})`;
+    case "proofread":
+      return task.parts.map((p, i) => `[[${i + 1}]] ${SAMPLE_FIXES.reduce((t, [was, now]) => t.replaceAll(was, now), p)}`).join("\n");
     case "translate":
       return task.text ? `[${task.language}] ${task.text}` : `Thanks for the update. That works for me, and I can start Monday morning.\n\nI will file the agreement tonight.`;
     case "translateParts":

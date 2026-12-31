@@ -39,10 +39,10 @@ describe("Sidebar rail", () => {
   it("names the app at the top of the full sidebar, and drops the name in the rail", async () => {
     const data = await appData();
     const full = mount(data, <Sidebar rail={false} />);
-    expect(screen.getByText("Flint")).toBeTruthy();
+    expect(screen.getByText("Penfold")).toBeTruthy();
     full.unmount();
     mount(data, <Sidebar rail />);
-    expect(screen.queryByText("Flint")).toBeNull();
+    expect(screen.queryByText("Penfold")).toBeNull();
   });
 
   it("opens the whole sidebar when conversations are dragged over More, and closes it after the drop", async () => {
@@ -120,6 +120,9 @@ describe("Sidebar drop targets", () => {
     listStore.setState({ raw: [item(11, { accountId: owner.account.id }), item(12, { accountId: other.id })] });
     if (!navStore.getState().expanded.more) navStore.getState().toggleExpanded("more");
     mount(data, <Sidebar rail={false} />);
+    // Each account's folders stay closed until asked for, or until conversations are dragged over them.
+    expect(screen.queryByRole("button", { name: new RegExp(`^${folder.name}`) })).toBeNull();
+    fireEvent.dragEnter(screen.getByRole("button", { name: `Expand folders in ${owner.account.email}` }), { dataTransfer: dragData("") });
     const row = screen.getAllByRole("button", { name: new RegExp(`^${folder.name}`) })[0]!.parentElement!;
     await act(async () => { fireEvent.drop(row, { dataTransfer: dragData("[11, 12]") }); });
     expect(moveToFolder).not.toHaveBeenCalled();
@@ -127,6 +130,24 @@ describe("Sidebar drop targets", () => {
     await act(async () => { fireEvent.drop(row, { dataTransfer: dragData("[11]") }); });
     expect(moveToFolder).toHaveBeenCalledWith([11], folder.id);
     moveToFolder.mockRestore();
+  });
+});
+
+describe("Folders under More", () => {
+  it("open one account at a time, and show the folder being read while closed", async () => {
+    const data = await appData();
+    const owner = data.sidebar!.accounts.find((a) => moreFolders(a.folders).length > 1)!;
+    const [first, second] = moreFolders(owner.folders);
+    navStore.setState({ expanded: { more: true } });
+    navStore.getState().go({ view: "folder", accountId: owner.account.id, folderId: first!.id }, first!.name);
+    navStore.getState().clearRecents();
+    mount(data, <Sidebar rail={false} />);
+    const named = (name: string) => screen.queryAllByRole("button", { name: new RegExp(`^${name}`) });
+    expect(named(first!.name)).toHaveLength(1);
+    expect(named(second!.name)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: `Expand folders in ${owner.account.email}` }));
+    expect(named(second!.name)).toHaveLength(1);
+    act(() => { navStore.getState().go({ view: "inbox" }); navStore.setState({ expanded: { inbox: true } }); });
   });
 });
 

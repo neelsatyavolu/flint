@@ -9,7 +9,7 @@ import type {
   Signature, SyncStatus, VerificationCode, BrowserHelperStatus, AutofillStatus, Template, ThreadDetail, ThreadId, ThreadPage, ThreadQuery, LoadOlderResult, ServerSearchResult, TrackedMessage,
 } from "./types";
 
-/** A signature found in Spark Desktop's settings, with the Flint accounts it is the default for. */
+/** A signature found in Spark Desktop's settings, with the Penfold accounts it is the default for. */
 export type SparkSignatureOffer = {
   sparkId: string; name: string; html: string; accounts: string[]; modifiedAt: number;
   matches: { accountId: AccountId; email: string }[];
@@ -139,7 +139,7 @@ export interface FlintApi {
   deleteSignature(id: number): Promise<void>;
   /** Signatures in Spark Desktop's settings (or the settings.sqlite at `path`). Null when Spark isn't installed. */
   findSparkSignatures(path?: string): Promise<SparkSignatureScan | null>;
-  /** Saves the chosen Spark signatures as Flint signatures (updating ones imported before) and makes them the default for the named accounts. */
+  /** Saves the chosen Spark signatures as Penfold signatures (updating ones imported before) and makes them the default for the named accounts. */
   importSparkSignatures(input: ImportSparkSignaturesInput): Promise<Signature[]>;
   listTemplates(): Promise<Template[]>;
   saveTemplate(t: Omit<Template, "id"> & { id?: number }): Promise<Template>;
@@ -180,9 +180,9 @@ export interface FlintApi {
   installCli(): Promise<{ path: string }>;
   /** Where the "flint" Agent Skill is (or could be) installed for each coding agent on this Mac. */
   agentSkillStatus(): Promise<AgentSkillStatus>;
-  /** Writes the skill for every agent found, installing the flint command first if needed. */
+  /** Writes the skill for every agent found, installing the penfold command first if needed. */
   installAgentSkill(): Promise<AgentSkillStatus>;
-  /** Removes the copies of the skill Flint wrote. */
+  /** Removes the copies of the skill Penfold wrote. */
   removeAgentSkill(): Promise<AgentSkillStatus>;
 
   // Verification codes. Codes are credentials: all of these are admin tier, so agents can never read them.
@@ -192,9 +192,9 @@ export interface FlintApi {
   markCodeUsed(id: string): Promise<void>;
   /** Where the browser extension's native messaging host is installed. */
   browserHelperStatus(): Promise<BrowserHelperStatus>;
-  /** Writes the host wrapper and a host manifest into every detected browser (never over a manifest that isn't Flint's). */
+  /** Writes the host wrapper and a host manifest into every detected browser (never over a manifest that isn't Penfold's). */
   installBrowserHelper(): Promise<BrowserHelperStatus>;
-  /** Removes the host wrapper and the manifests Flint wrote. */
+  /** Removes the host wrapper and the manifests Penfold wrote. */
   removeBrowserHelper(): Promise<BrowserHelperStatus>;
 
   // System-wide code autofill (macOS Accessibility, the FlintAutofill helper). Admin tier like the code methods.
@@ -217,7 +217,7 @@ export interface FlintApi {
   inviteConflicts(messageId: MessageRowId): Promise<InviteConflicts>;
   /** Runs Google's consent screen for the Calendar scope on an account that signed in without it (include_granted_scopes). Resolves with the updated account. */
   connectGoogleCalendar(accountId: AccountId): Promise<Account>;
-  // Calendar accounts: calendars Flint answers invitations on, separate from the mail accounts (Settings > Calendars)
+  // Calendar accounts: calendars Penfold answers invitations on, separate from the mail accounts (Settings > Calendars)
   /** Every calendar account: the ones the user added plus an implicit entry per Gmail sign-in that has the calendar scope. Cheap and local. */
   listCalendarAccounts(): Promise<CalendarAccount[]>;
   /** Opens Google's consent screen for the calendar scope only (no Gmail access). Re-adding an account that exists refreshes its sign-in. */

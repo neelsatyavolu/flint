@@ -87,7 +87,7 @@ describe("native-host", () => {
     expect(seen.some((s) => s.op === "used" && s.codeId === "c1")).toBe(true);
   });
 
-  it("reports not_running with empty codes when Flint is not up", async () => {
+  it("reports not_running with empty codes when Penfold is not up", async () => {
     const r = await host([encodeFrame({ type: "list", origin: "x" }), encodeFrame({ type: "ping" }), encodeFrame({ type: "used", id: "c1" })]);
     expect(r.replies[0]).toMatchObject({ ok: false, codes: [], error: { code: "not_running" } });
     expect(r.replies[1]).toEqual({ ok: true, running: false });

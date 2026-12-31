@@ -12,7 +12,7 @@ import { bodyTextFor, snippetFrom, writeFts } from "./fts";
 import { addresses, lowerAddr } from "./mappers";
 import type { PendingGuards, PendingOpsRepo } from "./pendingOps";
 import type { ReceiptsRepo } from "./receipts";
-import { deleteMessages, recomputeThreads } from "./rollup";
+import { deleteMessages, recomputeThreads, refile } from "./rollup";
 import type { RulesRepo } from "./rulesRepo";
 import { chunks, Sql } from "./sql";
 import { joinSentReplies, resolveThread } from "./threadResolve";
@@ -234,7 +234,7 @@ export class IngestRepo {
 
   /**
    * Folder ids a message belongs to: the folder it was seen in plus (Gmail) its label folders, created on demand. Gmail leaves
-   * labels such as Drafts and Sent on mail in Trash and Spam but lists it only there, and so does Flint.
+   * labels such as Drafts and Sent on mail in Trash and Spam but lists it only there, and so does Penfold.
    */
   #membership(accountId: AccountId, map: Map<string, { id: number; role: string | null }>, seenIn: FolderId, labels: string[] | undefined): number[] {
     const set = new Set<number>([seenIn]);
@@ -329,6 +329,7 @@ export class IngestRepo {
 
   #insertNew(run: Run, msg: IngestMessage, fromMe: boolean, sender: Address | undefined): IngestOutcome {
     const { threadId, mergedThreadIds } = resolveThread(this.q, run.account.id, run.folder.id, msg, run.own);
+    refile(this.q, run.account.id, msg.messageId, threadId);
     const isKnown = fromMe || (sender ? this.contacts.hasSentTo(sender.address) : false);
     let category = categorize({ from: sender ?? null, headers: msg.headers, isKnownContact: isKnown, subject: msg.subject });
     const hasBody = msg.textBody != null || msg.htmlBody != null;

@@ -19,7 +19,7 @@ export type ControllerDeps = {
 /** Codes are re-fetched at most this often; a page that focuses and blurs a field in a loop reuses the last reply. */
 const FETCH_REUSE_MS = 1000;
 /**
- * While an empty code field stays focused and no code fits yet, Flint is asked again (each ask starts the native host once):
+ * While an empty code field stays focused and no code fits yet, Penfold is asked again (each ask starts the native host once):
  * every 2 s for the first half minute, when the mail usually lands, then every 5 s, for at most 3 minutes per focus.
  * Nothing is asked while the tab is in the background.
  */

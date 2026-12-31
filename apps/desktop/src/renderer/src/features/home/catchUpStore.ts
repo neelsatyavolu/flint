@@ -95,7 +95,7 @@ export function createCatchUp({ api, now = Date.now, onHome = () => false }: { a
     result: saved,
     run: idleRun,
     manual: false,
-    // Whatever arrived while Flint was closed is news to the brief.
+    // Whatever arrived while Penfold was closed is news to the brief.
     changedAt: saved ? now() : 0,
     error: null,
     auto: readStored(AUTO_KEY) !== "0",

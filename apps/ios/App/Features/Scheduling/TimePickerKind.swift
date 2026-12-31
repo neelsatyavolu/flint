@@ -39,9 +39,9 @@ enum TimePickerKind: Hashable, Sendable {
     var footnote: String? {
         switch self {
         case .sendLater:
-            String(localized: "Sends when Flint can run. If iOS doesn't let Flint run then, you get a reminder and it sends when you open Flint.", table: "Scheduling")
+            String(localized: "Sends when Penfold can run. If iOS doesn't let Penfold run then, you get a reminder and it sends when you open Penfold.", table: "Scheduling")
         case .reminder:
-            String(localized: "Flint reminds you if nothing came back by then.", table: "Scheduling")
+            String(localized: "Penfold reminds you if nothing came back by then.", table: "Scheduling")
         case .snooze: nil
         }
     }

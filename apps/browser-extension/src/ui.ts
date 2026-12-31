@@ -54,7 +54,7 @@ export function createSuggestionUi(
   const card = doc.createElement("div");
   card.className = "card";
   card.setAttribute("role", "listbox");
-  card.setAttribute("aria-label", "Verification codes from Flint");
+  card.setAttribute("aria-label", "Verification codes from Penfold");
   root.append(card);
   // Keep focus in the page's field: a mousedown here must not blur it.
   host.addEventListener("mousedown", (e) => e.preventDefault());
@@ -91,12 +91,12 @@ export function createSuggestionUi(
         row.className = "row";
         row.setAttribute("role", "option");
         row.append(span("lab", "Fill"), span("code", item.code), span("sep", "·"), span("svc", item.service));
-        if (!multi) row.append(span("sep", "·"), span("src", "from Flint"));
+        if (!multi) row.append(span("sep", "·"), span("src", "from Penfold"));
         row.addEventListener("click", (e) => onPick(i, e));
         card.append(row);
         return row;
       });
-      if (multi) card.append(span("foot", "from Flint · arrows to choose, Enter to fill"));
+      if (multi) card.append(span("foot", "from Penfold · arrows to choose, Enter to fill"));
       if (!doc.documentElement.contains(host)) doc.documentElement.append(host);
       host.style.display = "block";
       visible = true;

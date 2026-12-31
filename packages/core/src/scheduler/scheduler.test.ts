@@ -230,6 +230,23 @@ describe("receipts cadence", () => {
     // Steps a fake clock through 30 days of 60 s polls: about 1 s alone, several under the parallel release run.
   }, 20_000);
 
+  it("checks older mail every 5 minutes while Penfold is in the background, and catches up on return", async () => {
+    const receipts = { pollEvents: vi.fn(async () => 0), seenPing: vi.fn(async () => true) };
+    const env = build({ receipts });
+    track(env, T0 - 3600_000);
+    await env.scheduler.start();
+    await env.clock.advance(0);
+    env.scheduler.setAway(true);
+    await env.clock.advance(4 * 60_000);
+    expect(receipts.pollEvents).toHaveBeenCalledTimes(1);
+    env.scheduler.setAway(false);
+    await env.clock.advance(0);
+    expect(receipts.pollEvents).toHaveBeenCalledTimes(2);
+    env.scheduler.setAway(true);
+    await env.clock.advance(5 * 60_000);
+    expect(receipts.pollEvents).toHaveBeenCalledTimes(3);
+  });
+
   it("start() returns without waiting for a hung receipts poll; the timer runs it right after", async () => {
     const receipts = { pollEvents: vi.fn(() => new Promise<number>(() => undefined)), seenPing: vi.fn(async () => true) };
     const env = build({ receipts });

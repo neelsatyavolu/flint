@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Wire schemas for the Flint receipts service.
+ * Wire schemas for the Penfold receipts service.
  * Mirrors services/receipts/src/protocol.ts (copied, not imported, so core does not
  * depend on the Worker package or its Cloudflare types). Keep the two in step.
  */

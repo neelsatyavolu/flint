@@ -75,7 +75,7 @@ struct AuthConnectionTests {
         #expect(cert.message == "The IMAP server's security certificate was not accepted.")
         await fake.failNext("connect", with: FlintError(.network, "Too many simultaneous connections, try again later"))
         guard case .failed(let busy) = await check(fake).imap else { Issue.record("should fail"); return }
-        #expect(busy.message == "The IMAP server is busy or temporarily unavailable. Flint will try again.")
+        #expect(busy.message == "The IMAP server is busy or temporarily unavailable. Penfold will try again.")
     }
 
     @Test func gmailLookupFailureIsNotAPasswordProblem() async {

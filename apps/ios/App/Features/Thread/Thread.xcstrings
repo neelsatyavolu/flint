@@ -104,16 +104,16 @@
     "Couldn't open that file. Try again." : {
 
     },
-    "Flint removed tracking pixels from this message." : {
+    "Penfold removed tracking pixels from this message." : {
 
     },
-    "Flint will ask the sender's server to remove you. Nothing opens and no email is sent." : {
+    "Penfold will ask the sender's server to remove you. Nothing opens and no email is sent." : {
 
     },
-    "Flint will open the sender's unsubscribe page in your browser. You may need to confirm there." : {
+    "Penfold will open the sender's unsubscribe page in your browser. You may need to confirm there." : {
 
     },
-    "Flint will send an unsubscribe email from your account to %@." : {
+    "Penfold will send an unsubscribe email from your account to %@." : {
 
     },
     "Folds the message" : {

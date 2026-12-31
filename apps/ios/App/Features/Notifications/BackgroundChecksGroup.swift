@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Check now" and the background diagnostics: when iOS last woke Flint, how it went, and how often it does.
+/// "Check now" and the background diagnostics: when iOS last woke Penfold, how it went, and how often it does.
 struct BackgroundChecksGroup: View {
     @Environment(AppModel.self) private var model
     @Binding var checking: Bool
@@ -8,7 +8,7 @@ struct BackgroundChecksGroup: View {
     var body: some View {
         SettingsGroup(
             title: nl("Background checks"),
-            note: nl("iOS decides when Flint can check for mail in the background. Expect gaps of tens of minutes to hours, and nothing after you force-quit Flint or in Low Power Mode.")) {
+            note: nl("iOS decides when Penfold can check for mail in the background. Expect gaps of tens of minutes to hours, and nothing after you force-quit Penfold or in Low Power Mode.")) {
             SettingsRowLayout(icon: .refresh, title: nl("Check now"), detail: nl("Syncs your accounts and alerts for anything new.")) {
                 Button {
                     checking = true

@@ -117,7 +117,7 @@ describe("sendTestNotification", () => {
   it("notifies with the chosen sound even when new mail alerts are off", async () => {
     const { sent, ctx } = setup({ enabled: false, soundName: "Glass" });
     await notifyApi(ctx).sendTestNotification();
-    expect(sent).toEqual([expect.objectContaining({ title: "Flint test notification", sound: "Glass" })]);
+    expect(sent).toEqual([expect.objectContaining({ title: "Penfold test notification", sound: "Glass" })]);
   });
   it("is silent when sound is off", async () => {
     const { sent, ctx } = setup({ sound: false });

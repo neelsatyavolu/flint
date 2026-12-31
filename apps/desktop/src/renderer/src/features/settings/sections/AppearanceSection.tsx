@@ -64,7 +64,7 @@ export function AppearanceSection() {
       <ToggleRow
         icon={<Newspaper size={18} strokeWidth={1.5} />}
         title="Clean view"
-        description="Show formatted mail as plain text, pictures and buttons in Flint's own style. Mail that only works as designed keeps its look."
+        description="Show formatted mail as plain text, pictures and buttons in Penfold's own style. Mail that only works as designed keeps its look."
         checked={a.cleanMail}
         onChange={(v) => void save({ appearance: { cleanMail: v } })}
       />

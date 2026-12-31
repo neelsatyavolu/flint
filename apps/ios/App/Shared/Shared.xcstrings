@@ -56,13 +56,13 @@
         }
       }
     },
-    "Flint doesn't have permission to do that.": {
+    "Penfold doesn't have permission to do that.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint doesn't have permission to do that."
+            "value": "Penfold doesn't have permission to do that."
           }
         }
       }

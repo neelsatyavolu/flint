@@ -37,7 +37,7 @@ enum SeedFiles {
         formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
         let end = start.addingTimeInterval(Double(minutes) * 60)
         let lines = [
-            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Flint Demo//EN", "METHOD:REQUEST", "BEGIN:VEVENT",
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Penfold Demo//EN", "METHOD:REQUEST", "BEGIN:VEVENT",
             "UID:\(uid)", "DTSTAMP:\(formatter.string(from: start.addingTimeInterval(-86_400)))",
             "DTSTART:\(formatter.string(from: start))", "DTEND:\(formatter.string(from: end))",
             "SUMMARY:\(title)", "LOCATION:\(location)", "ORGANIZER;CN=Organizer:mailto:\(organizer)",

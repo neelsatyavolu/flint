@@ -17,10 +17,10 @@ const deps: Deps = {
 };
 
 const argv = process.argv.slice(2);
-// Browsers launch the native messaging host as `flint native-host <origin>`; it owns stdout, so it skips the command parser.
+// Browsers launch the native messaging host as `penfold native-host <origin>`; it owns stdout, so it skips the command parser.
 const exit = argv[0] === "native-host"
   ? !launchedByBrowser(argv.slice(1))
-    ? (process.stderr.write("flint native-host is started by the browser extension, not run by hand.\n"), Promise.resolve(2))
+    ? (process.stderr.write("penfold native-host is started by the browser extension, not run by hand.\n"), Promise.resolve(2))
     : runNativeHost({ stdin: process.stdin, stdout: process.stdout, stderr: process.stderr, env: process.env })
   : run(argv, deps);
 exit.then((code) => { process.exitCode = code; });

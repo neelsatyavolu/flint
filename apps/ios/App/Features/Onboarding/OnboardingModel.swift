@@ -103,7 +103,7 @@ final class OnboardingModel {
 
     // MARK: Choices
 
-    /// Applies the choices on the last screen. Notifications ask the system for permission (and turn Flint's alerts off when it
+    /// Applies the choices on the last screen. Notifications ask the system for permission (and turn Penfold's alerts off when it
     /// is switched off here). A written
     /// signature becomes the default for new mail and replies of the account just added. False when saving it failed.
     @discardableResult

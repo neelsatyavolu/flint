@@ -165,9 +165,11 @@ async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, de
     if (draft.sourceMessageId !== null && (draft.mode === "reply" || draft.mode === "replyAll")) {
       const locs = store.getMessageLocations([draft.sourceMessageId]);
       for (const l of locs) store.applyFlags(l.folderId, [{ uid: l.uid, answered: true }]);
+      // Not waited for: until this returns the message counts as still sending, and quitting then would call it failed.
       // The original can live in another account than the one the reply went out from.
-      const report = await ctx.syncs.get(locs[0]?.accountId ?? account.id).actions.setAnswered(locs);
-      if (!report.ok) log.warn("could not mark the original as answered", { reason: report.errors[0]?.message });
+      void ctx.syncs.get(locs[0]?.accountId ?? account.id).actions.setAnswered(locs).then((report) => {
+        if (!report.ok) log.warn("could not mark the original as answered", { reason: report.errors[0]?.message });
+      }).catch((e: Error) => log.warn("could not mark the original as answered", { reason: e.message }));
     }
     if (outcome.failed.length > 0) {
       const names = outcome.failed.map((f) => f.address).join(", ");

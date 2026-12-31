@@ -40,9 +40,9 @@ export function resolveDataDir(): string {
 function warnKeychainUnavailable(): void {
   void dialog.showMessageBox({
     type: "error",
-    title: "Flint",
-    message: "Flint can't save your passwords",
-    detail: "Your system keychain isn't available, so Flint is keeping account passwords in memory for this session only and you will need to sign in again next time. Unlock or set up your keychain, then restart Flint.",
+    title: "Penfold",
+    message: "Penfold can't save your passwords",
+    detail: "Your system keychain isn't available, so Penfold is keeping account passwords in memory for this session only and you will need to sign in again next time. Unlock or set up your keychain, then restart Penfold.",
     buttons: ["OK"],
   });
 }

@@ -107,7 +107,7 @@ describe.skipIf(!gm)("agent API and flint CLI against a real FlintService", { ti
   it("status, accounts and list --json describe the real mailbox", async () => {
     const status = await flint(["status"]);
     expect(status.status).toBe(0);
-    expect(status.stdout).toContain("Flint is running.");
+    expect(status.stdout).toContain("Penfold is running.");
     const accounts = await json<{ email: string }[]>(["accounts"]);
     expect(accounts.map((a) => a.email)).toEqual([`agent@${TEST_DOMAIN}`]);
     const subjects = (await threads()).map((t) => t.subject).sort();
@@ -268,14 +268,14 @@ describe.skipIf(!gm)("agent API and flint CLI against a real FlintService", { ti
     expect((await flint(["status"])).status).toBe(0);
   });
 
-  it("reports and installs the flint command", async () => {
+  it("reports and installs the penfold command", async () => {
     const before = await service.agentInfo();
     expect(before.socketPath).toBe(agentPaths(dataDir).socketPath);
     expect(before.tokenPath).toBe(agentPaths(dataDir).tokenPath);
     expect(before).toMatchObject({ cliInstalled: false, cliPath: null });
 
     const { path } = await service.installCli();
-    expect(path).toBe(join(installDir, "flint"));
+    expect(path).toBe(join(installDir, "penfold"));
     expect(statSync(path).mode & 0o111).not.toBe(0);
     expect(readFileSync(path, "utf8")).toContain(bin);
     expect(await service.agentInfo()).toMatchObject({ cliInstalled: true, cliPath: path });
@@ -285,6 +285,6 @@ describe.skipIf(!gm)("agent API and flint CLI against a real FlintService", { ti
       delete env.VITEST;
       execFile(path, ["status"], { env, encoding: "utf8" }, (err, stdout, stderr) => resolve({ status: err ? 1 : 0, stdout, stderr }));
     });
-    expect(out.stdout).toContain("Flint is running.");
+    expect(out.stdout).toContain("Penfold is running.");
   });
 });

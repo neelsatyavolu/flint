@@ -67,9 +67,9 @@ describe("SparkImportSheet", () => {
   });
 
   it("shows the permission message and lets the user choose a file instead", async () => {
-    const find = vi.spyOn(flint, "findSparkSignatures").mockRejectedValueOnce(new FlintError("permission", "macOS blocked Flint from reading Spark's settings."));
+    const find = vi.spyOn(flint, "findSparkSignatures").mockRejectedValueOnce(new FlintError("permission", "macOS blocked Penfold from reading Spark's settings."));
     mount();
-    expect((await screen.findByRole("alert")).textContent).toContain("macOS blocked Flint");
+    expect((await screen.findByRole("alert")).textContent).toContain("macOS blocked Penfold");
     find.mockResolvedValue(scan);
     const file = new File(["x"], "settings.sqlite");
     fireEvent.change(screen.getByLabelText("Spark settings file"), { target: { files: [file] } });

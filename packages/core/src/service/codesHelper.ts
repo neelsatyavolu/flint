@@ -1,10 +1,10 @@
-import { existsSync, lstatSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { FlintApi } from "../api";
 import { CODES_EXTENSION_ID, CODES_FIREFOX_ID, CODES_HOST_NAME, codesPaths } from "../codes/contract";
 import { browserStatuses, installManifests, removeManifests, type BrowserEnv } from "../codes/helper/browsers";
-import { copyExtension, extensionCopyDir, hasExtension } from "../codes/helper/extensionCopy";
+import { copyExtension, extensionCopyDir, hasExtension, oldExtensionCopyDir } from "../codes/helper/extensionCopy";
 import { nativeHostWrapperScript, writeFileAtomic } from "../codes/helper/files";
 import { logger } from "../log";
 import { FlintError, type BrowserHelperStatus } from "../types";
@@ -25,13 +25,13 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
   const cliPath = (): string | null => (ctx.options.cliPath && existsSync(ctx.options.cliPath) ? ctx.options.cliPath : null);
   const wrapperInstalled = (): boolean => lstatSync(wrapperPath, { throwIfNoEntry: false })?.isFile() ?? false;
   const bundledDir = (): string | null => (ctx.options.extensionDir && existsSync(ctx.options.extensionDir) ? ctx.options.extensionDir : null);
-  const copyDir = extensionCopyDir(home);
   /**
-   * Install records the Documents copy in Flint's own data folder. Documents is looked at only when that record exists,
+   * Install records the Documents copy in Penfold's own data folder. Documents is looked at only when that record exists,
    * because the first look makes macOS ask for access, and nobody who hasn't clicked Install should see that.
    */
   const copyRecord = join(ctx.platform.dataDir, "extension-copy");
   const recorded = (): boolean => existsSync(copyRecord);
+  const copyDir = recorded() && readFileSync(copyRecord, "utf8").trim() === oldExtensionCopyDir(home) ? oldExtensionCopyDir(home) : extensionCopyDir(home);
   /** The Documents copy once Install made it, else the folder in the app. */
   const extensionDir = (): string | null => (recorded() && hasExtension(copyDir) ? copyDir : bundledDir());
   /** Copies the bundled extension to Documents. Failure is logged, not thrown: the steps then show the folder in the app. */
@@ -40,13 +40,13 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
     if (!source || !hasExtension(source)) return;
     try {
       if (copyExtension(source, copyDir)) writeFileAtomic(copyRecord, `${copyDir}\n`, 0o600);
-      else log.warn("left the extension folder in Documents alone: Flint didn't make it", {});
+      else log.warn("left the extension folder in Documents alone: Penfold didn't make it", {});
     } catch (error) {
       log.warn("couldn't copy the extension to Documents", { reason: (error as Error).message });
     }
   };
 
-  // An unpacked extension runs from its folder, so keep the Documents copy in step with this version of Flint.
+  // An unpacked extension runs from its folder, so keep the Documents copy in step with this version of Penfold.
   if (recorded()) refreshCopy();
 
   const status = (): BrowserHelperStatus => ({
@@ -66,12 +66,12 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
 
     async installBrowserHelper() {
       const script = cliPath();
-      if (!script) throw new FlintError("not_found", "This build of Flint doesn't include the flint command, which the browser helper needs.");
+      if (!script) throw new FlintError("not_found", "This build of Penfold doesn't include the penfold command, which the browser helper needs.");
       try {
         writeFileAtomic(wrapperPath, nativeHostWrapperScript(process.execPath, script, Boolean(process.versions.electron)), 0o755);
         installManifests(env);
       } catch (error) {
-        return fail("Flint couldn't set up the browser helper", error);
+        return fail("Penfold couldn't set up the browser helper", error);
       }
       refreshCopy();
       log.info("installed the browser helper", { wrapperPath });
@@ -84,7 +84,7 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
         if (lstatSync(wrapperPath, { throwIfNoEntry: false })?.isFile()) unlinkSync(wrapperPath);
         if (recorded()) unlinkSync(copyRecord);
       } catch (error) {
-        return fail("Flint couldn't remove the browser helper", error);
+        return fail("Penfold couldn't remove the browser helper", error);
       }
       return status();
     },

@@ -8,7 +8,7 @@ const openExternal = vi.fn();
 vi.mock("../../../lib/host", () => ({ openExternal: (url: string) => openExternal(url) }));
 
 const off: PorchlightStatus = { connection: null, imported: 0, pending: 0, lastImportAt: null };
-const on: PorchlightStatus = { connection: { label: "Flint on Studio", account: "n•••@xanom.co", pairedAt: 1, signedOut: false }, imported: 3, pending: 1, lastImportAt: null };
+const on: PorchlightStatus = { connection: { label: "Penfold on Studio", account: "n•••@xanom.co", pairedAt: 1, signedOut: false }, imported: 3, pending: 1, lastImportAt: null };
 let emit: (e: FlintEvent) => void = () => undefined;
 
 beforeEach(() => {
@@ -30,12 +30,12 @@ describe("Porchlight in Settings", () => {
     expect(flint.pairPorchlight).not.toHaveBeenCalled();
   });
 
-  it("shows the connection as soon as Flint pairs from a link", async () => {
+  it("shows the connection as soon as Penfold pairs from a link", async () => {
     render(<PorchlightBlock />);
     await screen.findByRole("button", { name: "Connect Porchlight" });
     act(() => emit({ type: "porchlight", status: on }));
     expect(await screen.findByText("Connected to n•••@xanom.co")).toBeTruthy();
-    expect(screen.getByText("Flint on Studio")).toBeTruthy();
+    expect(screen.getByText("Penfold on Studio")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Connect Porchlight" })).toBeNull();
   });
@@ -48,7 +48,7 @@ describe("Porchlight in Settings", () => {
     fireEvent.change(screen.getByLabelText("Porchlight code"), { target: { value: "abcd-efgh" } });
     fireEvent.click(connect);
     expect(flint.pairPorchlight).toHaveBeenCalledWith("abcd-efgh");
-    expect(await screen.findByText("Flint on Studio")).toBeTruthy();
+    expect(await screen.findByText("Penfold on Studio")).toBeTruthy();
     expect(screen.getByText(/3 packages sent · 1 waiting/)).toBeTruthy();
     expect(screen.queryByLabelText("Porchlight code")).toBeNull();
   });
@@ -66,7 +66,7 @@ describe("Porchlight in Settings", () => {
     vi.mocked(flint.porchlightStatus).mockResolvedValueOnce(on).mockResolvedValue(off);
     render(<PorchlightBlock />);
     fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
-    expect((await screen.findByRole("status")).textContent).toContain("delete “Flint on Studio” in Porchlight Settings");
+    expect((await screen.findByRole("status")).textContent).toContain("delete “Penfold on Studio” in Porchlight Settings");
     expect(flint.disconnectPorchlight).toHaveBeenCalled();
   });
 

@@ -35,7 +35,7 @@ export function PorchlightBlock() {
 
   const connect = () => {
     setError(null);
-    setNote("Finish in your browser. Flint will ask you to confirm the account.");
+    setNote("Finish in your browser. Penfold will ask you to confirm the account.");
     openExternal(PORCHLIGHT_CONNECT_URL);
   };
 
@@ -48,12 +48,12 @@ export function PorchlightBlock() {
     finally { setBusy(null); }
   };
   const disconnect = async () => {
-    const label = status?.connection?.label ?? "Flint";
+    const label = status?.connection?.label ?? "Penfold";
     setBusy("disconnect");
     setError(null);
     try {
       const { revoked } = await flint.disconnectPorchlight();
-      setNote(revoked ? null : `Disconnected. To remove Flint's access in Porchlight too, delete “${label}” in Porchlight Settings.`);
+      setNote(revoked ? null : `Disconnected. To remove Penfold's access in Porchlight too, delete “${label}” in Porchlight Settings.`);
       await refresh();
     } catch (err) { setError(errorText(err, "Couldn't disconnect Porchlight. Try again.")); }
     finally { setBusy(null); }
@@ -81,7 +81,7 @@ export function PorchlightBlock() {
             ) : (
               <p className={styles.muted}>Track packages from your shipping mail in Porchlight.</p>
             )}
-            <p className={styles.muted}>Flint sends the carrier, tracking number, sender name, subject and date of shipping mail from the last 30 days and new mail. Never the message itself.</p>
+            <p className={styles.muted}>Penfold sends the carrier, tracking number, sender name, subject and date of shipping mail from the last 30 days and new mail. Never the message itself.</p>
           </div>
           <div className={styles.inline}>
             {connection ? <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void disconnect()}>{busy === "disconnect" ? "Disconnecting…" : "Disconnect"}</Button> : null}
@@ -93,7 +93,7 @@ export function PorchlightBlock() {
         <details className={styles.padTop}>
           <summary className={styles.disclosure}>Use a code instead</summary>
           <form className={`${styles.stack} ${styles.padTop}`} onSubmit={(event) => { event.preventDefault(); void pair(); }}>
-            <p className={styles.muted}>In Porchlight, open Settings, then Connections, then Flint, and copy the code.</p>
+            <p className={styles.muted}>In Porchlight, open Settings, then Connections, then Penfold, and copy the code.</p>
             <label className={styles.field}>
               <span className={styles.fieldLabel}>Porchlight code</span>
               <Input className={styles.mono} value={code} placeholder="ABCD-EFGH" maxLength={12} disabled={busy !== null} autoComplete="one-time-code" spellCheck={false} onChange={(event) => setCode(event.target.value)} />

@@ -6,7 +6,7 @@ import sanitizeHtml from "sanitize-html";
 import { z } from "zod";
 import { FlintError } from "../types";
 
-/** A signature found in Spark's settings, cleaned and ready to save as a Flint signature. */
+/** A signature found in Spark's settings, cleaned and ready to save as a Penfold signature. */
 export type SparkSignature = {
   sparkId: string;
   name: string;
@@ -30,11 +30,11 @@ export function findSparkSettings(home = homedir()): string | null {
   return sparkSettingsCandidates(home).find((p) => existsSync(p)) ?? null;
 }
 
-const PERMISSION_MESSAGE = "macOS blocked Flint from reading Spark's settings. Allow Flint under System Settings → Privacy & Security → App Management or Full Disk Access, then try again.";
+const PERMISSION_MESSAGE = "macOS blocked Penfold from reading Spark's settings. Allow Penfold under System Settings → Privacy & Security → App Management or Full Disk Access, then try again.";
 const isDenied = (error: unknown): boolean => ["EPERM", "EACCES"].includes((error as NodeJS.ErrnoException | undefined)?.code ?? "");
 
 /**
- * Where Spark's settings are, "blocked" when macOS hides another app's container from Flint
+ * Where Spark's settings are, "blocked" when macOS hides another app's container from Penfold
  * (existsSync reports that as absent), or null when Spark isn't installed.
  */
 export function locateSparkSettings(home = homedir()): string | "blocked" | null {
@@ -101,7 +101,7 @@ export function cleanSignatureHtml(html: string): string {
     allowedSchemesByTag: { img: ["https", "data"] },
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: false,
-    // Spark's typefaces would clash with the one Flint composes in, so they are dropped here.
+    // Spark's typefaces would clash with the one Penfold composes in, so they are dropped here.
     transformTags: {
       "*": (tagName, attribs) => {
         const next = { ...attribs };
@@ -199,6 +199,6 @@ export function readSparkSignatures(path: string): SparkSignature[] {
   } catch (error) {
     if (error instanceof FlintError) throw error;
     if (isDenied(error)) throw new FlintError("permission", PERMISSION_MESSAGE);
-    throw new FlintError("invalid", "That file isn't a Spark settings database Flint can read.");
+    throw new FlintError("invalid", "That file isn't a Spark settings database Penfold can read.");
   }
 }

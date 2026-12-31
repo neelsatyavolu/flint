@@ -29,7 +29,7 @@ export function AgentsSection() {
       setInstallMsg({ ok: true, text: `Installed at ${path}.` });
       info.refetch();
     } catch (err) {
-      setInstallMsg({ ok: false, text: errorText(err, "Couldn't install the flint command.") });
+      setInstallMsg({ ok: false, text: errorText(err, "Couldn't install the penfold command.") });
     } finally {
       setInstalling(false);
     }
@@ -43,7 +43,7 @@ export function AgentsSection() {
     setSkillMsg(null);
     try {
       const next = action === "install" ? await flint.installAgentSkill() : await flint.removeAgentSkill();
-      setSkillMsg({ ok: true, text: action === "install" ? skillSummary(next) : "Removed the flint skill from your agents." });
+      setSkillMsg({ ok: true, text: action === "install" ? skillSummary(next) : "Removed the penfold skill from your agents." });
       skill.refetch();
       info.refetch();
     } catch (err) {
@@ -80,16 +80,16 @@ export function AgentsSection() {
       {a.enabled && a.send === "ask" ? (
         <ExemptAgents names={a.sendWithoutAsking} known={d?.knownAgents ?? []} onChange={(names) => void save({ agents: { sendWithoutAsking: names } })} />
       ) : null}
-      <SettingsRow icon={<Terminal size={18} strokeWidth={1.5} />} title="flint command" description={d ? (d.cliInstalled ? `Installed${d.cliPath ? ` at ${d.cliPath}` : ""}.` : "Not installed. Installing links it into your path.") : "Checking…"}>
+      <SettingsRow icon={<Terminal size={18} strokeWidth={1.5} />} title="penfold command" description={d ? (d.cliInstalled ? `Installed${d.cliPath ? ` at ${d.cliPath}` : ""}.` : "Not installed. Installing links it into your path.") : "Checking…"}>
         <Button variant={d?.cliInstalled ? "ghost" : "primary"} onClick={() => void install()} disabled={installing || !d}>
-          {d?.cliInstalled ? "Reinstall" : "Install flint command"}
+          {d?.cliInstalled ? "Reinstall" : "Install penfold command"}
         </Button>
       </SettingsRow>
       {installMsg ? <p role="status" className={installMsg.ok ? styles.ok : styles.err} style={{ paddingTop: "var(--s-2)" }}>{installMsg.text}</p> : null}
       <SettingsRow
         icon={<Sparkles size={18} strokeWidth={1.5} />}
         title="Skill for AI agents"
-        description="Teaches Claude Code, Codex and the other agents on this Mac to use the flint command. Flint keeps it up to date."
+        description="Teaches Claude Code, Codex and the other agents on this Mac to use the penfold command. Penfold keeps it up to date."
       >
         <div className={styles.inline}>
           {sk?.installed ? <Button variant="ghost" onClick={() => void changeSkill("remove")} disabled={skillBusy}>Remove</Button> : null}

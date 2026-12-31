@@ -53,6 +53,7 @@ export function createMockService(dataDir: string): FlintService {
     async stop() {},
     suspend() {},
     resume() {},
+    setActive() {},
     async readAttachment() { throw notFound("Attachment"); },
     focusedInboxUnreadCount() { return 0; },
     subscribe(listener) {

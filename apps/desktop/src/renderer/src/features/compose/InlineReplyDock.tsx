@@ -20,6 +20,7 @@ import { RecipientField } from "./RecipientField";
 import { ReplyHeader } from "./ReplyHeader";
 import { ReplyToolbar } from "./ReplyToolbar";
 import { useComposerSession } from "./useComposerSession";
+import { useProofread } from "./useProofread";
 import { NO_ATTACHMENT, NO_RECIPIENTS, useSendFlow } from "./useSendFlow";
 import styles from "./InlineReplyDock.module.css";
 
@@ -40,6 +41,7 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
   const { fields, draft, patch } = session;
   const root = useRef<HTMLElement>(null);
   const body = useRef<BodyEditorHandle>(null);
+  const proof = useProofread(body);
   const fileInput = useRef<HTMLInputElement>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [showCc, setShowCc] = useState(false);
@@ -57,7 +59,7 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
     onCloseRef.current(result);
   };
   const archiveAfter = useRef(false);
-  const flow = useSendFlow(session, () => finish({ draftId: null, reason: "sent", ...(archiveAfter.current ? { archive: true } : {}) }));
+  const flow = useSendFlow(session, () => finish({ draftId: null, reason: "sent", ...(archiveAfter.current ? { archive: true } : {}) }), proof.settle);
   const send = (opts: { sendAt?: number; archive?: boolean } = {}) => {
     archiveAfter.current = opts.archive === true;
     void flow.attempt(opts.sendAt === undefined ? undefined : { sendAt: opts.sendAt });
@@ -111,10 +113,12 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
   const forward = draft.mode === "forward";
 
   const close = async () => {
+    proof.settle();
     const result = await session.close();
     if (result !== "failed") finish({ draftId: result === "kept" ? draft.id : null, reason: "closed" });
   };
   const expand = async () => {
+    proof.settle();
     session.keep();
     await session.flush();
     openComposer({ draftId: draft.id });
@@ -133,6 +137,7 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
     body.current?.setSignature(sig);
   };
   const onKeyDown = (e: KeyboardEvent) => {
+    if (proof.onKey(e)) return;
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey) {
       e.preventDefault();
       setSendLaterOpen(true);
@@ -201,6 +206,7 @@ function Dock({ request, onClose }: InlineReplyDockProps): JSX.Element {
           aiOpen={aiOpen}
           sending={flow.sending}
           onToggleAi={() => setAiOpen((o) => !o)}
+          proof={proof}
           onAttach={() => fileInput.current?.click()}
           onTemplate={applyTemplate}
           onRemind={(at) => patch({ remindAt: at })}

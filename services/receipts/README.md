@@ -1,6 +1,6 @@
-# Flint receipts service
+# Penfold receipts service
 
-Cloudflare Worker + D1. Serves the tracking pixel, classifies every hit, and exposes a small JSON API the Flint desktop app polls. Raw IP addresses are never stored: only truncated HMAC-SHA256 fingerprints.
+Cloudflare Worker + D1. Serves the tracking pixel, classifies every hit, and exposes a small JSON API the Penfold desktop app polls. Raw IP addresses are never stored: only truncated HMAC-SHA256 fingerprints.
 
 ## Deploy
 
@@ -13,7 +13,7 @@ openssl rand -base64 32 | npx wrangler secret put FINGERPRINT_SALT
 npx wrangler deploy
 ```
 
-Then set the Worker URL (or a custom domain) as `settings.receipts.endpoint` in Flint. Keep `FINGERPRINT_SALT` stable: changing it makes old fingerprints unmatchable, so recent sender pings stop identifying the sender.
+Then set the Worker URL (or a custom domain) as `settings.receipts.endpoint` in Penfold. Keep `FINGERPRINT_SALT` stable: changing it makes old fingerprints unmatchable, so recent sender pings stop identifying the sender.
 
 Local run: `npx wrangler d1 migrations apply DB --local && npx wrangler dev --local --var FINGERPRINT_SALT:dev`.
 Tests: `pnpm test` (plain vitest with a node:sqlite D1 fake; `@cloudflare/vitest-pool-workers` 0.23 pins vitest 4.1 and the repo uses vitest 5).
@@ -56,7 +56,7 @@ Verified against sources:
 - Apple Mail Privacy Protection downloads remote content through Apple proxies at delivery, not at open, so the pixel fires for every message. Requests go through at least two relays and use a single unified user agent. SocketLabs: https://help.socketlabs.com/docs/identifying-apple-mpp-opens-in-notification-api-events . Mailgun tags these as bot `apple`: https://documentation.mailgun.com/docs/mailgun/user-manual/tracking-messages/open-click-bot-detect . Twilio SendGrid "Apple Open Indicator": https://www.twilio.com/docs/sendgrid/for-developers/tracking-events/understanding-apple-mail-privacy-protection-and-open-events
 - Apple publishes the relay egress list at https://mask-api.icloud.com/egress-ip-ranges.csv and says to recognize relay traffic by that list: https://developer.apple.com/icloud/prepare-your-network-for-icloud-private-relay/ . The list is hosted on partner networks, so Apple's own ASN is not enough; this is why the IP list is embedded.
 - Gmail: images load through Google's proxy with a user agent ending `(via ggpht.com GoogleImageProxy)`, cached after the first fetch, so later opens often never reach the sender (counts are a lower bound). https://www.gmass.co/blog/false-opens-in-gmail , https://support.google.com/mail/thread/181785447 , https://words.filippo.io/how-the-new-gmail-image-proxy-works-and-what-this-means-for-you/
-- Gmail also makes separate prefetch and content-inspection requests with browser-like user agents and no `GoogleImageProxy` marker (controlled 2025 research summarized at https://www.suped.com/learn/email-deliverability/why-are-emails-showing-as-opened-with-google-image-proxy-ip-when-the-recipient-hasnt-opened-them ). Flint therefore counts Gmail only with the marker and treats other Google traffic as scanner.
+- Gmail also makes separate prefetch and content-inspection requests with browser-like user agents and no `GoogleImageProxy` marker (controlled 2025 research summarized at https://www.suped.com/learn/email-deliverability/why-are-emails-showing-as-opened-with-google-image-proxy-ip-when-the-recipient-hasnt-opened-them ). Penfold therefore counts Gmail only with the marker and treats other Google traffic as scanner.
 - Yahoo: `YahooMailProxy; https://senders.yahooinc.com/mail-proxy-servers` user agent, Yahoo-owned IP ranges: https://senders.yahooinc.com/mail-proxy-servers
 - Security gateways (Microsoft Defender Safe Links, Mimecast, Proofpoint, Barracuda) fetch links and images at delivery from rotating datacenter IPs with spoofed user agents: https://github.com/mautic/mautic/issues/16263 , https://learn.microsoft.com/en-us/defender-office-365/safe-links-about
 - Trackers themselves say no pixel tracker is fully accurate and that proxy or scanner fetches cause false positives: https://mailsuite.com/blog/why-mailtrack-is-the-most-reliable-email-tracker

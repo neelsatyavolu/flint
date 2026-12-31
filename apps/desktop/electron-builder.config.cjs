@@ -51,12 +51,13 @@ if (!extensionBuilt) process.stderr.write("[electron-builder] apps/browser-exten
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
+  // Keeps the ID it had as Flint: updates, macOS permissions and the keychain all go by it.
   appId: "co.xanom.flint",
-  productName: "Flint",
+  productName: "Penfold",
   copyright: "Xanom",
   directories: { output: "release", buildResources: "build" },
   asar: true,
-  // runAsNode stays on: the flint command wrapper runs the bundled CLI with ELECTRON_RUN_AS_NODE.
+  // runAsNode stays on: the penfold command wrapper runs the bundled CLI with ELECTRON_RUN_AS_NODE.
   electronFuses: {
     runAsNode: true,
     enableCookieEncryption: true,
@@ -79,10 +80,10 @@ module.exports = {
     ...(calendarHelperBuilt ? [{ from: "../calendar-helper/dist/FlintCalendars", to: "calendar/FlintCalendars" }] : []),
     ...(extensionBuilt ? [{ from: "../browser-extension/dist", to: "browser-extension" }] : []),
   ],
-  protocols: [{ name: "Mail link", schemes: ["mailto"] }, { name: "Flint link", schemes: ["flint"] }],
+  protocols: [{ name: "Mail link", schemes: ["mailto"] }, { name: "Penfold link", schemes: ["penfold", "flint"] }],
   // The update feed: electron-builder writes app-update.yml into the app and latest-mac.yml next to the
   // builds; scripts/release.sh uploads both with the zips to the GitHub release.
-  publish: [{ provider: "github", owner: "neelsatyavolu", repo: "flint", releaseType: "release" }],
+  publish: [{ provider: "github", owner: "neelsatyavolu", repo: "penfold", releaseType: "release" }],
   mac: {
     category: "public.app-category.productivity",
     icon: "build/icon.png",
@@ -103,16 +104,16 @@ module.exports = {
     entitlements: "build/entitlements.mac.plist",
     entitlementsInherit: "build/entitlements.mac.plist",
     notarize,
-    artifactName: "Flint-${version}-${arch}-mac.${ext}",
-    // Install helper copies the browser extension to ~/Documents/Flint Browser Extension, which macOS asks about once.
+    artifactName: "Penfold-${version}-${arch}-mac.${ext}",
+    // Install helper copies the browser extension to ~/Documents/Penfold Browser Extension, which macOS asks about once.
     extendInfo: {
-      NSDocumentsFolderUsageDescription: "Flint puts the browser extension in your Documents folder so you can load it in your browser.",
-      NSCalendarsFullAccessUsageDescription: "Flint shows the calendars on this Mac next to your mail, and adds or changes events when you ask it to.",
-      NSCalendarsUsageDescription: "Flint shows the calendars on this Mac next to your mail, and adds or changes events when you ask it to.",
-      NSRemindersFullAccessUsageDescription: "Flint shows your reminders in the calendar, and checks them off or adds them when you ask it to.",
-      NSRemindersUsageDescription: "Flint shows your reminders in the calendar, and checks them off or adds them when you ask it to.",
+      NSDocumentsFolderUsageDescription: "Penfold puts the browser extension in your Documents folder so you can load it in your browser.",
+      NSCalendarsFullAccessUsageDescription: "Penfold shows the calendars on this Mac next to your mail, and adds or changes events when you ask it to.",
+      NSCalendarsUsageDescription: "Penfold shows the calendars on this Mac next to your mail, and adds or changes events when you ask it to.",
+      NSRemindersFullAccessUsageDescription: "Penfold shows your reminders in the calendar, and checks them off or adds them when you ask it to.",
+      NSRemindersUsageDescription: "Penfold shows your reminders in the calendar, and checks them off or adds them when you ask it to.",
     },
   },
   // scripts/dist.sh --apple notarizes and staples the signed DMG after the build.
-  dmg: { artifactName: "Flint-${version}-${arch}.dmg", sign },
+  dmg: { artifactName: "Penfold-${version}-${arch}.dmg", sign },
 };

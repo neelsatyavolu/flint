@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className={clsx(styles.plane, this.props.className)} role="alert">
         <h2 className={clsx("t-headline-sm", styles.title)}>Something went wrong</h2>
-        <p className={styles.desc}>Flint hit an error it couldn't recover from. Reload to start this window again; your mail and drafts are saved.</p>
+        <p className={styles.desc}>Penfold hit an error it couldn't recover from. Reload to start this window again; your mail and drafts are saved.</p>
         {error.message ? <p className={clsx("t-data", styles.detail)}>{error.message}</p> : null}
         <Button variant="ghost" className={styles.action} onClick={() => window.location.reload()}>Reload</Button>
       </div>

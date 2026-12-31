@@ -5,14 +5,14 @@ import { useSettingsStore } from "../settingsStore";
 import styles from "../settings.module.css";
 
 const UPDATE_COPY = {
-  restart: "Flint checks every hour and on wake. When a new version finishes downloading, Flint saves your drafts, quits and reopens on the new version right away, even while you're using it.",
-  auto: "Flint downloads new versions in the background and installs them the next time you quit. A card at the bottom right shows the download and lets you restart sooner.",
-  ask: "Flint downloads new versions in the background, then asks before restarting. Close the card and it installs when you quit.",
-  manual: "Flint only looks for a new version when you choose Flint > Check for Updates.",
+  restart: "Penfold checks every hour and on wake. When a new version finishes downloading, Penfold saves your drafts, quits and reopens on the new version right away, even while you're using it.",
+  auto: "Penfold downloads new versions in the background and installs them the next time you quit. A card at the bottom right shows the download and lets you restart sooner.",
+  ask: "Penfold downloads new versions in the background, then asks before restarting. Close the card and it installs when you quit.",
+  manual: "Penfold only looks for a new version when you choose Penfold > Check for Updates.",
 } as const;
 
 /** Keep in step with apps/desktop/package.json. */
-export const APP_VERSION = "1.4.10";
+export const APP_VERSION = "1.5.0";
 
 export function AboutSection() {
   const { settings, save } = useSettingsStore();
@@ -22,7 +22,7 @@ export function AboutSection() {
       <div className={styles.inline} style={{ padding: "var(--s-5) 0" }}>
         <FlintMark size={40} spark />
         <div>
-          <div className="t-title">Flint</div>
+          <div className="t-title">Penfold</div>
           <div className={`${styles.mono} ${styles.muted}`}>Version {APP_VERSION}</div>
         </div>
       </div>
@@ -39,8 +39,8 @@ export function AboutSection() {
         ]}
         onChange={(v) => void save({ updates: { mode: v } })}
       />
-      <SettingsRow icon={<HardDrive size={18} strokeWidth={1.5} />} title="Your mail stays on this computer" description="Flint talks to your mail and calendar providers, and to an AI provider only if you connect one." />
-      <SettingsRow icon={<Scale size={18} strokeWidth={1.5} />} title="Free and open source" description="No account, no tracking of you. MIT license, source at github.com/neelsatyavolu/flint." />
+      <SettingsRow icon={<HardDrive size={18} strokeWidth={1.5} />} title="Your mail stays on this computer" description="Penfold talks to your mail and calendar providers, and to an AI provider only if you connect one." />
+      <SettingsRow icon={<Scale size={18} strokeWidth={1.5} />} title="Free and open source" description="No account, no tracking of you. MIT license, source at github.com/neelsatyavolu/penfold." />
     </SectionPage>
   );
 }

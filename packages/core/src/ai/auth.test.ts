@@ -160,7 +160,7 @@ describe("codex loopback listener", () => {
     expect(auth.listenerPort()).toBe(port); // stray request does not end the attempt
     const res = await get(port, `/auth/callback?code=real&state=${stateOf(url)}`);
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("Flint is connected. You can close this tab.");
+    expect(await res.text()).toContain("Penfold is connected. You can close this tab.");
     expect(JSON.parse((await ctx.secrets.get(TOKENS_KEY))!).provider).toBe("codex");
     expect(onChange).toHaveBeenCalled();
     expect(auth.listenerPort()).toBeNull();

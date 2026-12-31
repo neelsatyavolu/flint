@@ -67,7 +67,7 @@ try {
   await p.keyboard.press("Escape");
   await p.keyboard.press("Enter");
   check((await p.inputValue("#code")) === "", "Esc dismisses, Enter then fills nothing");
-  // The field is focused before the code mail arrives: the suggestion appears once Flint has the code, without refocusing.
+  // The field is focused before the code mail arrives: the suggestion appears once Penfold has the code, without refocusing.
   const late = await ctx.newPage();
   await late.goto(`${base}/single-late`);
   await late.focus("#code");

@@ -342,8 +342,8 @@ export function createAutofillManager(deps: AutofillDeps): AutofillManager {
 
   async function tryDemo(): Promise<void> {
     if (!proc) throw new FlintError("invalid", "Autofill isn't running. Turn it on first.");
-    if (trusted !== true) throw new FlintError("permission", "Allow Accessibility for Flint first.");
-    const showDemo = (field: ScreenRect): void => send({ op: "demo", field, code: DEMO_CODE, service: "Flint" });
+    if (trusted !== true) throw new FlintError("permission", "Allow Accessibility for Penfold first.");
+    const showDemo = (field: ScreenRect): void => send({ op: "demo", field, code: DEMO_CODE, service: "Penfold" });
     // The sample suggestion follows the sample window when it is dragged.
     const field = await deps.openDemoField(stopDemo, showDemo);
     showDemo(field);

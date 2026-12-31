@@ -3,7 +3,7 @@ import { logger } from "../log";
 import { AiStreamError, type ChatMessage } from "./stream";
 
 // The model built into macOS (Apple Intelligence), reached through a small helper (apps/ai-helper). Nothing leaves the Mac,
-// nothing is downloaded by Flint, and the helper runs only while there is something to answer.
+// nothing is downloaded by Penfold, and the helper runs only while there is something to answer.
 
 const log = logger("ai-on-device");
 

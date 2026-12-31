@@ -10,7 +10,7 @@ function publish(ctx: JobContext, row: SendRow): void {
 /** Marks sends left in 'sending' by a crash as failed. They are not retried: the server may already have the mail. */
 export function recoverInterruptedSends(ctx: JobContext): void {
   for (const row of ctx.store.listScheduled().filter((r) => r.status === "sending")) {
-    const failed = ctx.store.updateScheduled(row.id, { status: "failed", error: "Flint closed while this was sending. Check Sent before sending again." });
+    const failed = ctx.store.updateScheduled(row.id, { status: "failed", error: "Penfold closed while this was sending. Check Sent before sending again." });
     publish(ctx, failed);
   }
 }

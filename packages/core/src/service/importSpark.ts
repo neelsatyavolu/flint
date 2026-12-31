@@ -4,7 +4,7 @@ import { locateSparkSettings, readSparkSignatures } from "../importers/spark";
 import { FlintError, type Account, type Signature } from "../types";
 import type { ServiceContext } from "./context";
 
-const PERMISSION_MESSAGE = "macOS blocked Flint from reading Spark's settings. Allow Flint under System Settings → Privacy & Security → App Management or Full Disk Access, then try again.";
+const PERMISSION_MESSAGE = "macOS blocked Penfold from reading Spark's settings. Allow Penfold under System Settings → Privacy & Security → App Management or Full Disk Access, then try again.";
 const kvKey = (sparkId: string) => `spark-signature:${sparkId}`;
 /** Spark's address-to-signature bindings from the last import, as {address: sparkId}, so accounts added later get theirs. */
 const BINDINGS_KEY = "spark-bindings";
@@ -62,7 +62,7 @@ export function importSparkApi(ctx: ServiceContext): Pick<FlintApi, Methods> {
       .map((a) => ({ accountId: a.id, email: a.email }));
   }
 
-  /** The Flint signature this Spark signature was imported as: remembered by id, else one with identical content. */
+  /** The Penfold signature this Spark signature was imported as: remembered by id, else one with identical content. */
   function existing(sparkId: string, html: string): Signature | null {
     const remembered = Number(store.kvGet(kvKey(sparkId)));
     const byId = Number.isInteger(remembered) && remembered > 0 ? store.getSignature(remembered) : null;

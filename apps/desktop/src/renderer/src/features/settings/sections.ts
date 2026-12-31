@@ -22,7 +22,7 @@ export type SectionId =
   | "general" | "accounts" | "calendars" | "appearance" | "inbox" | "signatures" | "templates" | "rules"
   | "receipts" | "notifications" | "codes" | "devices" | "connectors" | "ai" | "agents" | "shortcuts" | "blocked" | "about";
 
-export const SECTION_GROUPS = ["App", "Mail", "Connections", "Flint"] as const;
+export const SECTION_GROUPS = ["App", "Mail", "Connections", "Penfold"] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number];
 
 /** In nav order. `keywords` are the settings inside a section, so the nav filter finds "theme" under Appearance. */
@@ -44,7 +44,7 @@ export const SECTIONS: { id: SectionId; group: SectionGroup; label: string; keyw
   { id: "ai", group: "Connections", label: "+AI", keywords: "ai assistant model chatgpt grok catch up smart replies summaries translation personalization categorization" },
   { id: "agents", group: "Connections", label: "Agents", keywords: "cli command skill claude codex" },
   { id: "connectors", group: "Connections", label: "Connected apps", keywords: "connector connect pair manifest share mail permissions approval porchlight packages delivery tracking" },
-  { id: "about", group: "Flint", label: "About", keywords: "version updates license privacy" },
+  { id: "about", group: "Penfold", label: "About", keywords: "version updates license privacy" },
 ];
 
 /** Sections whose label or keywords contain every word of `query`. An empty query keeps them all. */

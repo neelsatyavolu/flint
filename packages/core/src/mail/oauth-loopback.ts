@@ -42,7 +42,7 @@ export async function postToken(who: string, url: string, params: Record<string,
   if (!res.ok) {
     const err = errorResponse.safeParse(data);
     const code = err.success ? err.data.error : undefined;
-    if (res.status >= 500 || res.status === 429) throw new FlintError("network", `${who} is temporarily unavailable. Flint will try again.`);
+    if (res.status >= 500 || res.status === 429) throw new FlintError("network", `${who} is temporarily unavailable. Penfold will try again.`);
     if (code === "invalid_grant") throw new FlintError("auth", `${who} sign-in expired. Sign in again.`);
     throw new FlintError("auth", `${who} rejected the sign-in${code ? ` (${code})` : ""}.`);
   }
@@ -52,7 +52,7 @@ export async function postToken(who: string, url: string, params: Record<string,
 const escapeHtml = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 const PAGE = (msg: string): string =>
-  `<!doctype html><meta charset="utf-8"><title>Flint</title><body style="font:16px system-ui;margin:4rem auto;max-width:28rem;color:#222"><p>${escapeHtml(msg)}</p></body>`;
+  `<!doctype html><meta charset="utf-8"><title>Penfold</title><body style="font:16px system-ui;margin:4rem auto;max-width:28rem;color:#222"><p>${escapeHtml(msg)}</p></body>`;
 
 function waitForCode(who: string, server: Server, state: string, timeoutMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -77,7 +77,7 @@ function waitForCode(who: string, server: Server, state: string, timeoutMs: numb
       };
       if (error) return fail(error === "access_denied" ? `${who} sign-in was cancelled.` : `${who} sign-in failed.`);
       if (!code) return fail(`${who} sign-in could not be verified. Try again.`);
-      res.writeHead(200, { "content-type": "text/html" }).end(PAGE("Signed in. You can close this tab and return to Flint."));
+      res.writeHead(200, { "content-type": "text/html" }).end(PAGE("Signed in. You can close this tab and return to Penfold."));
       clearTimeout(timer);
       resolve(code);
     });

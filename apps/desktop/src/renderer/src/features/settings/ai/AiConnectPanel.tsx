@@ -28,7 +28,7 @@ export function AiConnectPanel({ connect, quiet = false }: { connect: AiConnect;
           <span className={styles.pulse} aria-hidden />
           <span>Waiting for sign-in…</span>
         </div>
-        <p className={styles.muted}>Finish signing in to {PROVIDER_LABEL[state.provider]} in your browser. Flint checks every 2 seconds.</p>
+        <p className={styles.muted}>Finish signing in to {PROVIDER_LABEL[state.provider]} in your browser. Penfold checks every 2 seconds.</p>
         <div className={styles.inline}>
           <Button variant="ghost" size="sm" onClick={() => openExternal(state.url)}>Open the page again</Button>
           <Button variant="ghost" size="sm" onClick={connect.switchToPaste}>Paste the link instead</Button>

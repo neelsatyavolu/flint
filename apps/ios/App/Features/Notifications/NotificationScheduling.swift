@@ -2,7 +2,7 @@ import FlintModel
 import Foundation
 import UserNotifications
 
-/// The slice of the notification centre Flint uses. The system implementation talks to UserNotifications; tests and
+/// The slice of the notification centre Penfold uses. The system implementation talks to UserNotifications; tests and
 /// `-FlintFakeNotifications` use the in-memory one, so no run ever shows a real alert or permission prompt by accident.
 @MainActor
 protocol NotificationScheduling: AnyObject {

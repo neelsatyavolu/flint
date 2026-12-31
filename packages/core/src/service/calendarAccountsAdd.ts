@@ -19,7 +19,7 @@ export async function addGoogleCalendarAccount(ctx: ServiceContext, input: AddGo
     ...(input.loginHint?.trim() ? { loginHint: input.loginHint.trim().toLowerCase() } : {}),
   });
   if (!hasCalendarScope(signIn.scope)) {
-    throw new FlintError("invalid", "Google did not give Flint access to your calendar. Try again and leave the calendar box ticked.");
+    throw new FlintError("invalid", "Google did not give Penfold access to your calendar. Try again and leave the calendar box ticked.");
   }
   const email = signIn.email.toLowerCase();
   const existing = ctx.store.listCalendarAccountRows().find((r) => r.kind === "google" && r.email === email);

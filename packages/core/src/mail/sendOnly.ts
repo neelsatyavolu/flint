@@ -47,7 +47,7 @@ const readsSent = (account: Pick<Account, "provider" | "imapHost"> | null): bool
 
 /**
  * The sync of an account that only sends. Its mail is the Sent copies kept on this computer and, on Gmail, what the Sent
- * folder there holds. That folder is only read: nothing done in Flint changes it. Problems reading it are logged, not shown.
+ * folder there holds. That folder is only read: nothing done in Penfold changes it. Problems reading it are logged, not shown.
  */
 export class SendOnlySync extends AccountSync {
   readonly #store: Store;

@@ -27,19 +27,19 @@ struct NotificationsSettingsPage: View {
         SettingsGroup(title: nl("Permission")) {
             switch model.notifications.authorization {
             case .allowed:
-                SettingsRowLayout(icon: .bell, title: nl("Notifications are on"), detail: nl("Flint can alert you to new mail and to verification codes.")) {
+                SettingsRowLayout(icon: .bell, title: nl("Notifications are on"), detail: nl("Penfold can alert you to new mail and to verification codes.")) {
                     EmptyView()
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.notifications.status.allowed")
             case .notDetermined:
-                SettingsRowLayout(icon: .bell, title: nl("Notifications are off"), detail: nl("Flint asks once. Alerts for people and codes need your OK.")) {
+                SettingsRowLayout(icon: .bell, title: nl("Notifications are off"), detail: nl("Penfold asks once. Alerts for people and codes need your OK.")) {
                     Button { Task { await model.notifications.requestPermission() } } label: { Text(nl("Turn on")) }
                         .buttonStyle(FlintButtonStyle(kind: .primary))
                         .accessibilityIdentifier("settings.notifications.allow")
                 }
             case .denied:
-                SettingsRowLayout(icon: .bell, title: nl("Blocked in iOS Settings"), detail: nl("Turn Flint's notifications back on in the Settings app.")) {
+                SettingsRowLayout(icon: .bell, title: nl("Blocked in iOS Settings"), detail: nl("Turn Penfold's notifications back on in the Settings app.")) {
                     Button { openSystemSettings() } label: { Text(nl("Open Settings")) }
                         .buttonStyle(FlintButtonStyle(kind: .ghost))
                         .accessibilityIdentifier("settings.notifications.openSystem")
@@ -51,7 +51,7 @@ struct NotificationsSettingsPage: View {
     // MARK: Alerts
 
     private var alertsGroup: some View {
-        SettingsGroup(title: nl("Alerts"), note: nl("Hidden previews also keep codes out of alerts and off the clipboard. iOS can hide alert text until you unlock, which is the default with Face ID. Change it in the Settings app under Notifications, Flint, Show Previews.")) {
+        SettingsGroup(title: nl("Alerts"), note: nl("Hidden previews also keep codes out of alerts and off the clipboard. iOS can hide alert text until you unlock, which is the default with Face ID. Change it in the Settings app under Notifications, Penfold, Show Previews.")) {
             SettingsToggleRow(
                 title: nl("Alert me to new mail"), isOn: model.boolSetting({ $0.notifications.enabled }, section: "notifications", key: "enabled"),
                 identifier: "settings.notifications.enabled")
@@ -108,7 +108,7 @@ struct NotificationsSettingsPage: View {
                 isOn: model.boolSetting({ $0.codes.notify }, section: "codes", key: "notify"), identifier: "settings.codes.notify",
                 disabled: !(model.settings?.codes.enabled ?? true))
             SettingsToggleRow(
-                title: nl("Copy new codes automatically"), detail: nl("Only while Flint is open. The copy is dropped after a minute."),
+                title: nl("Copy new codes automatically"), detail: nl("Only while Penfold is open. The copy is dropped after a minute."),
                 isOn: model.boolSetting({ $0.codes.autoCopy }, section: "codes", key: "autoCopy"), identifier: "settings.codes.autoCopy",
                 disabled: !(model.settings?.codes.enabled ?? true))
         }

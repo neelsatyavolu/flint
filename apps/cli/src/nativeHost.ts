@@ -4,7 +4,7 @@ import { CODES_ALLOWED_ORIGIN, CODES_FIREFOX_ID, nativeRequestSchema, type Nativ
 import { defaultDataDir } from "@flint/core/agent/paths";
 
 /**
- * `flint native-host`: speaks browser native messaging (4-byte little-endian length + JSON) on stdin/stdout and
+ * `penfold native-host`: speaks browser native messaging (4-byte little-endian length + JSON) on stdin/stdout and
  * forwards to codes.sock (see packages/core/src/codes/contract.ts for both protocols).
  * Dispatched from main.ts before commander runs, so stdout carries only protocol frames. Internal: hidden from
  * --help and from the agent guide. Every location comes from `io` so tests use temp dirs and fake sockets.
@@ -20,7 +20,7 @@ export type NativeHostIo = {
 
 /**
  * Browsers launch the host with the caller's identity as an argument: Chrome passes `chrome-extension://<id>/`, Firefox passes
- * the manifest path and the add-on id. Refusing anything else stops `flint native-host` typed by hand or by an agent from
+ * the manifest path and the add-on id. Refusing anything else stops `penfold native-host` typed by hand or by an agent from
  * reading codes. This is a speed bump, not a lock: the arguments can be faked by anyone who can run the command, and the
  * token file is readable by the same user. Agents with shell access can reach codes; the agent API cannot.
  */

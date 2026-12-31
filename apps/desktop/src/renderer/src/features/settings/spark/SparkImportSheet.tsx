@@ -107,7 +107,7 @@ export function SparkImportSheet({ open, onClose, onImported }: Props) {
         </ul>
       ) : null}
       {load.kind === "ready" && load.rows.some((r) => r.matches.length > 0) ? (
-        <p className={styles.note}>The accounts marked above get that signature by default for new mail and replies, replacing what they have now. Spark's fonts are dropped so signatures use the font Flint writes in.</p>
+        <p className={styles.note}>The accounts marked above get that signature by default for new mail and replies, replacing what they have now. Spark's fonts are dropped so signatures use the font Penfold writes in.</p>
       ) : null}
     </Dialog>
   );

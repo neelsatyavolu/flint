@@ -43,7 +43,7 @@ function subscribe(listener: (event: FlintEvent) => void): () => void {
         try {
           s(event);
         } catch (err) {
-          console.error("Flint event handler failed", err);
+          console.error("Penfold event handler failed", err);
         }
       }
     });

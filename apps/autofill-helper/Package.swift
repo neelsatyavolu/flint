@@ -9,7 +9,7 @@ let infoPlist = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appe
 //   FlintAutofillCore  pure logic (protocol, field classification, geometry); Foundation only, fully unit tested
 //   FlintAutofill      the executable: AX / AppKit / CGEvent glue around the core
 // Build universal:  swift build -c release --arch arm64 --arch x86_64   (scripts/build-autofill-helper.sh)
-// The Info.plist is embedded in the binary so System Settings shows "Flint" for the Accessibility entry.
+// The Info.plist is embedded in the binary so System Settings shows "Penfold" for the Accessibility entry.
 let package = Package(
     name: "FlintAutofill",
     platforms: [.macOS(.v12)],

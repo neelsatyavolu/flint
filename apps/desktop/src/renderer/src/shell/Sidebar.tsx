@@ -21,7 +21,7 @@ import { SyncButton } from "./SyncButton";
 import styles from "./Sidebar.module.css";
 
 const ICON = { size: 17, strokeWidth: 1.6 } as const;
-const MORE_VIEWS = new Set(["scheduled", "archive", "trash", "spam", "blocked", "receipts", "folder"]);
+const MORE_VIEWS = new Set(["scheduled", "archive", "spam", "blocked", "receipts", "folder"]);
 
 /** The account's picture, or its generated avatar when it has none (the same source as Settings, Accounts). */
 function AccountChip({ account }: { account: Account }) {
@@ -52,7 +52,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
     void run({ type: "move", folderId: f.id, folderName: f.name }, ids);
     onNavigated?.();
   };
-  /** Conversations dragged over More open it (from the icon rail, the whole sidebar), so Archive, Trash and folders stay drop targets. */
+  /** Conversations dragged over More open it (from the icon rail, the whole sidebar), so Archive and folders stay drop targets. */
   const openForDrag = (e: DragEvent) => {
     if (!e.dataTransfer.types.includes(THREADS_MIME)) return;
     if (!moreOpen) toggle("more");
@@ -113,7 +113,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
           <>
             <span className={styles.brand}>
               <span aria-hidden="true"><FlintMark size={17} spark /></span>
-              Flint
+              Penfold
             </span>
             <SyncButton sync={sync} />
             <IconButton label="Hide sidebar" shortcut="mod+\\" className="no-drag" onClick={() => navStore.getState().toggleSidebar(narrow)}>
@@ -155,6 +155,31 @@ export function Sidebar({ rail, onNavigated }: Props) {
           {item("snoozed", "Snoozed", <Clock {...ICON} />, counts.snoozed, { countNoun: "" })}
           {item("drafts", "Drafts", <FileText {...ICON} />, counts.drafts, { shortcut: "g d", countNoun: "" })}
           {item("sent", "Sent", <Send {...ICON} />, undefined, { shortcut: "g s" })}
+          <NavItem
+            icon={<Trash2 {...ICON} />}
+            label="Trash"
+            active={active({ view: "trash" })}
+            expandable={multi}
+            expanded={nav.expanded.trash}
+            onToggle={() => toggle("trash")}
+            onClick={() => go({ view: "trash" })}
+            rail={rail}
+            onDropThreads={dropAs({ type: "trash" })}
+          />
+          <Reveal open={!!showTrashChildren} className={styles.group}>{accountChildren("trash", false)}</Reveal>
+        </div>
+
+        {rail && sidebar?.projects.length ? <div className={styles.railRule} /> : null}
+        <SidebarProjects
+          projects={sidebar?.projects ?? []}
+          rail={rail}
+          isActive={active}
+          go={go}
+          onDropThreads={(p, ids) => void run({ type: "project", projectId: p.id, projectName: p.name }, ids)}
+        />
+
+        {/* After the projects, so opening it never pushes them out of sight. */}
+        <div className={clsx(styles.group, styles.moreGroup)}>
           <div className={styles.group} onDragEnter={openForDrag}>
             <NavItem
               icon={<MoreHorizontal {...ICON} />}
@@ -167,22 +192,10 @@ export function Sidebar({ rail, onNavigated }: Props) {
             />
           </div>
         </div>
-
         {rail ? null : (
           <Reveal open={moreOpen} className={clsx(styles.group, styles.more)}>
             {item("scheduled", "Scheduled", <CalendarClock {...ICON} />, counts.scheduled, { countNoun: "" })}
             {item("archive", "Archive", <Archive {...ICON} />, undefined, { onDropThreads: dropAs({ type: "archive" }) })}
-            <NavItem
-              icon={<Trash2 {...ICON} />}
-              label="Trash"
-              active={active({ view: "trash" })}
-              expandable={multi}
-              expanded={nav.expanded.trash}
-              onToggle={() => toggle("trash")}
-              onClick={() => go({ view: "trash" })}
-              onDropThreads={dropAs({ type: "trash" })}
-            />
-            <Reveal open={!!showTrashChildren} className={styles.group}>{accountChildren("trash", false)}</Reveal>
             {item("spam", "Spam", <ShieldAlert {...ICON} />, counts.spam, { onDropThreads: dropAs({ type: "spam", spam: true }) })}
             {item("blocked", "Blocked", <Ban {...ICON} />)}
             {item("receipts", "Read receipts", <Eye {...ICON} />)}
@@ -190,34 +203,41 @@ export function Sidebar({ rail, onNavigated }: Props) {
             {folders.map((a) => {
               const list = moreFolders(a.folders);
               if (list.length === 0) return null;
+              const key = `folders:${a.account.id}`;
+              const open = !!nav.expanded[key];
+              // Closed, it still shows the folder being read.
+              const shown = open ? list : list.filter((f) => active({ view: "folder", accountId: f.accountId, folderId: f.id }));
               return (
-                <div key={a.account.id} className={styles.group}>
-                  <div className={clsx("t-label", styles.acctLabel)}>{multi ? a.account.email : "Folders"}</div>
-                  {list.map((f) => (
-                    <NavItem
-                      key={f.id}
-                      icon={<Folder {...ICON} />}
-                      label={f.name}
-                      count={f.unread}
-                      active={active({ view: "folder", accountId: f.accountId, folderId: f.id })}
-                      onClick={() => go({ view: "folder", accountId: f.accountId, folderId: f.id }, f.name)}
-                      onDropThreads={dropInFolder(f)}
-                    />
-                  ))}
+                <div key={a.account.id} className={styles.group} onDragEnter={(e) => { if (!open && e.dataTransfer.types.includes(THREADS_MIME)) toggle(key); }}>
+                  <NavItem
+                    icon={multi ? <AccountChip account={a.account} /> : <Folder {...ICON} />}
+                    label={multi ? a.account.email : "Folders"}
+                    middleEllipsis={multi}
+                    expandable
+                    expanded={open}
+                    expandLabel={multi ? `folders in ${a.account.email}` : "folders"}
+                    onToggle={() => toggle(key)}
+                    onClick={() => toggle(key)}
+                  />
+                  <Reveal open={shown.length > 0} className={styles.group}>
+                    {shown.map((f) => (
+                      <NavItem
+                        key={f.id}
+                        depth={1}
+                        icon={<Folder {...ICON} />}
+                        label={f.name}
+                        count={f.unread}
+                        active={active({ view: "folder", accountId: f.accountId, folderId: f.id })}
+                        onClick={() => go({ view: "folder", accountId: f.accountId, folderId: f.id }, f.name)}
+                        onDropThreads={dropInFolder(f)}
+                      />
+                    ))}
+                  </Reveal>
                 </div>
               );
             })}
           </Reveal>
         )}
-
-        {rail && sidebar?.projects.length ? <div className={styles.railRule} /> : null}
-        <SidebarProjects
-          projects={sidebar?.projects ?? []}
-          rail={rail}
-          isActive={active}
-          go={go}
-          onDropThreads={(p, ids) => void run({ type: "project", projectId: p.id, projectName: p.name }, ids)}
-        />
 
         {!rail && recents.length ? (
           <Section
@@ -238,7 +258,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
       </div>
 
       <div className={styles.footer}>
-        <NavItem icon={<Sparkles {...ICON} />} label="Ask Flint" onClick={() => { openAsk(); onNavigated?.(); }} rail={rail} />
+        <NavItem icon={<Sparkles {...ICON} />} label="Ask Penfold" onClick={() => { openAsk(); onNavigated?.(); }} rail={rail} />
         <NavItem icon={<Settings {...ICON} />} label="Settings" active={nav.settingsOpen} onClick={() => openSettings()} rail={rail} shortcut="mod+," />
       </div>
     </nav>

@@ -161,7 +161,7 @@ export function googleSource(o: GoogleSourceOptions): CalendarSource {
         list = (await pages("/users/me/calendarList", { maxResults: "250" })) as ListEntry[];
       } catch (error) {
         if (!isScopeMissing(error)) throw error;
-        // Signed in before Flint asked to see the list. The main calendar still works with what was granted.
+        // Signed in before Penfold asked to see the list. The main calendar still works with what was granted.
         o.onLimited?.();
         return [{ key: "primary", kind: "events", name: o.name, color: DEFAULT_COLOR, writable: true, canInvite: true, canMeet: true, isPrimary: true, version: null }];
       }

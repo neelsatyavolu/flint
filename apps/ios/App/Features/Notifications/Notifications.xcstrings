@@ -366,24 +366,24 @@
         }
       }
     },
-    "Flint asks once. Alerts for people and codes need your OK.": {
+    "Penfold asks once. Alerts for people and codes need your OK.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint asks once. Alerts for people and codes need your OK."
+            "value": "Penfold asks once. Alerts for people and codes need your OK."
           }
         }
       }
     },
-    "Flint can alert you to new mail and to verification codes.": {
+    "Penfold can alert you to new mail and to verification codes.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint can alert you to new mail and to verification codes."
+            "value": "Penfold can alert you to new mail and to verification codes."
           }
         }
       }
@@ -421,13 +421,13 @@
         }
       }
     },
-    "Hidden previews also keep codes out of alerts and off the clipboard. iOS can hide alert text until you unlock, which is the default with Face ID. Change it in the Settings app under Notifications, Flint, Show Previews.": {
+    "Hidden previews also keep codes out of alerts and off the clipboard. iOS can hide alert text until you unlock, which is the default with Face ID. Change it in the Settings app under Notifications, Penfold, Show Previews.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hidden previews also keep codes out of alerts and off the clipboard. iOS can hide alert text until you unlock, which is the default with Face ID. Change it in the Settings app under Notifications, Flint, Show Previews."
+            "value": "Hidden previews also keep codes out of alerts and off the clipboard. iOS can hide alert text until you unlock, which is the default with Face ID. Change it in the Settings app under Notifications, Penfold, Show Previews."
           }
         }
       }
@@ -586,13 +586,13 @@
         }
       }
     },
-    "Only while Flint is open. The copy is dropped after a minute.": {
+    "Only while Penfold is open. The copy is dropped after a minute.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only while Flint is open. The copy is dropped after a minute."
+            "value": "Only while Penfold is open. The copy is dropped after a minute."
           }
         }
       }
@@ -740,13 +740,13 @@
         }
       }
     },
-    "Turn Flint's notifications back on in the Settings app.": {
+    "Turn Penfold's notifications back on in the Settings app.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn Flint's notifications back on in the Settings app."
+            "value": "Turn Penfold's notifications back on in the Settings app."
           }
         }
       }
@@ -773,13 +773,13 @@
         }
       }
     },
-    "iOS decides when Flint can check for mail in the background. Expect gaps of tens of minutes to hours, and nothing after you force-quit Flint or in Low Power Mode.": {
+    "iOS decides when Penfold can check for mail in the background. Expect gaps of tens of minutes to hours, and nothing after you force-quit Penfold or in Low Power Mode.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS decides when Flint can check for mail in the background. Expect gaps of tens of minutes to hours, and nothing after you force-quit Flint or in Low Power Mode."
+            "value": "iOS decides when Penfold can check for mail in the background. Expect gaps of tens of minutes to hours, and nothing after you force-quit Penfold or in Low Power Mode."
           }
         }
       }

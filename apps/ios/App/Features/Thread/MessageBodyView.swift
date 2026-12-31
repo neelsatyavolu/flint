@@ -114,7 +114,7 @@ struct MessageBodyView: View {
     }
 
     private var trackerNote: some View {
-        Text(String(localized: "Flint removed tracking pixels from this message.", table: "Thread"))
+        Text(String(localized: "Penfold removed tracking pixels from this message.", table: "Thread"))
             .flintText(.body, color: FlintColor.fg3)
             .accessibilityIdentifier("thread.trackers.\(message.id)")
     }

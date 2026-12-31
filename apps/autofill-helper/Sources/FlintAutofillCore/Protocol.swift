@@ -1,6 +1,6 @@
 import Foundation
 
-/// Wire protocol with Flint's main process, version 1. Mirrors packages/core/src/autofill/contract.ts: one JSON
+/// Wire protocol with Penfold's main process, version 1. Mirrors packages/core/src/autofill/contract.ts: one JSON
 /// object per line, commands arrive on stdin (field "op"), events leave on stdout (field "event").
 public let protocolVersion = 1
 

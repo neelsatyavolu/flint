@@ -135,7 +135,7 @@ export type PendingInvitation = {
   accountId: AccountId | null;
 };
 
-/** Whether Flint may read the calendars and reminders set up in macOS. */
+/** Whether Penfold may read the calendars and reminders set up in macOS. */
 export type MacCalendarAccess = {
   events: "granted" | "denied" | "ask" | "unsupported";
   reminders: "granted" | "denied" | "ask" | "unsupported";
@@ -170,7 +170,7 @@ export type CalendarSettings = {
   alertBlur: boolean;
   menuBar: boolean;
   menuBarItems: MenuBarItem[];
-  /** What the "icon" item is: today's number in a calendar page, or Flint's mark. */
+  /** What the "icon" item is: today's number in a calendar page, or Penfold's mark. */
   menuBarIcon: "day" | "mark";
   panelParts: PanelPart[];
   /** How many days ahead the menu bar calendar lists. */

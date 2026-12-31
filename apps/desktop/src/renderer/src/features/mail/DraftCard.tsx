@@ -84,7 +84,7 @@ export function DraftCard({ draftId, threadId, messageId, reloadKey, onChanged }
   );
 }
 
-/** A reply started in another app, still only on the server. Edit makes it a draft of Flint's, then opens it in the dock. */
+/** A reply started in another app, still only on the server. Edit makes it a draft of Penfold's, then opens it in the dock. */
 export function ServerDraftCard({ info, accountId, threadId, messageId, onChanged }: { info: ServerDraftInfo; accountId: string; threadId: number; messageId: number | null; onChanged: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);

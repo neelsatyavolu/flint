@@ -1,5 +1,5 @@
-// FlintIntelligence: answers Flint's AI requests with the model built into macOS (Apple Intelligence), so no mail leaves
-// the Mac. Flint starts it when an answer is needed and stops it when idle; the model itself belongs to the system.
+// FlintIntelligence: answers Penfold's AI requests with the model built into macOS (Apple Intelligence), so no mail leaves
+// the Mac. Penfold starts it when an answer is needed and stops it when idle; the model itself belongs to the system.
 //
 // One JSON object per line. In:  {"id","op":"status"} | {"id","op":"generate","system","prompt","schema"?} | {"id","op":"cancel"}
 // Out: {"id","delta"} while it writes, then {"id","done":true,...} or {"id","error":code,"message"}.
@@ -154,7 +154,7 @@ actor Jobs {
 
 let jobs = Jobs()
 if CommandLine.arguments.contains("--self-test") { print("ok"); exit(0) }
-// Flint closing its end, or quitting, ends this process.
+// Penfold closing its end, or quitting, ends this process.
 Task.detached {
     do {
         for try await line in FileHandle.standardInput.bytes.lines {

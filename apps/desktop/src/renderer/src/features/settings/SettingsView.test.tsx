@@ -155,7 +155,7 @@ describe("SettingsView", () => {
 });
 
 describe("Agents: skill for AI agents", () => {
-  it("adds the flint skill to every agent found and lists where it went", async () => {
+  it("adds the penfold skill to every agent found and lists where it went", async () => {
     mount({ section: "agents" });
     // The button exists before the skill status loads but stays disabled until then; clicking early does nothing.
     const add = await screen.findByRole("button", { name: "Add to all agents" });

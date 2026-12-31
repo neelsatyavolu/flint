@@ -50,7 +50,7 @@ describe("findSparkSignatures", () => {
     expect(await api.findSparkSignatures()).toBeNull();
   });
 
-  it("finds the App Store container and matches Flint accounts by address or alias", async () => {
+  it("finds the App Store container and matches Penfold accounts by address or alias", async () => {
     const home = mkdtempSync(join(tmpdir(), "spark-home-"));
     const dir = join(home, "Library", "Containers", "com.readdle.SparkDesktop.appstore", "Data", "Library", "Application Support", "Spark Desktop", "core-data");
     mkdirSync(dir, { recursive: true });
@@ -75,11 +75,11 @@ describe("findSparkSignatures", () => {
     await expect(api.findSparkSignatures(bad)).rejects.toMatchObject({ code: "invalid" });
   });
 
-  it.skipIf(process.getuid?.() === 0)("maps a file macOS will not let Flint read to a permission error", async () => {
+  it.skipIf(process.getuid?.() === 0)("maps a file macOS will not let Penfold read to a permission error", async () => {
     const { api } = rig();
     const path = fixture();
     chmodSync(path, 0o000);
-    const expected = { code: "permission", message: "macOS blocked Flint from reading Spark's settings. Allow Flint under System Settings → Privacy & Security → App Management or Full Disk Access, then try again." };
+    const expected = { code: "permission", message: "macOS blocked Penfold from reading Spark's settings. Allow Penfold under System Settings → Privacy & Security → App Management or Full Disk Access, then try again." };
     await expect(api.findSparkSignatures(path)).rejects.toMatchObject(expected);
     await expect(api.importSparkSignatures({ path, items: [{ sparkId: "A", setDefaultFor: [] }] })).rejects.toMatchObject(expected);
   });
@@ -117,7 +117,7 @@ describe("importSparkSignatures", () => {
     expect([...again[0]!.accountIds].sort()).toEqual([xanom.id, nenu.id].sort());
   });
 
-  it("keeps a signature with no matching Flint account shared by every account", async () => {
+  it("keeps a signature with no matching Penfold account shared by every account", async () => {
     const { api } = rig();
     const path = sparkDb([sig("A", "<div>Neel</div>"), bindings({ "stranger@x.org": "A" })]);
     const [out] = await api.importSparkSignatures({ path, items: [{ sparkId: "A", setDefaultFor: [] }] });

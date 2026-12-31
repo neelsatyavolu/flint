@@ -4,7 +4,7 @@ import { createPorchlightLinkHandler, isFlintLink, parsePorchlightLink, type Por
 
 const HOST = "porchlight.xanom.co";
 const LINK = `flint://porchlight/pair?code=ABCD2345&host=${HOST}`;
-const paired: PorchlightStatus = { connection: { label: "Flint on Studio", account: "n•••@xanom.co", pairedAt: 1, signedOut: false }, imported: 0, pending: 0, lastImportAt: null };
+const paired: PorchlightStatus = { connection: { label: "Penfold on Studio", account: "n•••@xanom.co", pairedAt: 1, signedOut: false }, imported: 0, pending: 0, lastImportAt: null };
 
 describe("parsePorchlightLink", () => {
   it("reads the code from a Porchlight pairing link", () => {
@@ -32,7 +32,7 @@ describe("parsePorchlightLink", () => {
 
   it("recognizes flint links among command-line arguments", () => {
     expect(isFlintLink(LINK)).toBe(true);
-    expect(isFlintLink("Flint://x")).toBe(true);
+    expect(isFlintLink("Penfold://x")).toBe(true);
     expect(isFlintLink("mailto:a@b.co")).toBe(false);
     expect(isFlintLink("--flag")).toBe(false);
   });
@@ -52,7 +52,7 @@ function deps(over: Partial<PorchlightLinkDeps> = {}) {
 }
 
 describe("Porchlight pairing link", () => {
-  it("checks the code, brings Flint forward, asks, then claims and says so", async () => {
+  it("checks the code, brings Penfold forward, asks, then claims and says so", async () => {
     const d = deps();
     expect(await createPorchlightLinkHandler(d)(LINK)).toBe("paired");
     expect(d.peek).toHaveBeenCalledWith("ABCD2345");

@@ -7,7 +7,7 @@ const fields = { to: [], cc: [], bcc: [], subject: "", html: "", from: "me@x.io"
 const noop = () => undefined;
 const props = (over: Partial<Parameters<typeof ComposerTools>[0]> = {}) => ({
   fields, templates: [], receiptsBlockedReason: null, aiOpen: false,
-  onToggleAi: noop, onAttach: noop, onTemplate: noop, onRemind: noop, onSendLater: noop, onToggleTrack: noop, ...over,
+  onToggleAi: noop, proofreading: false, onProofread: () => undefined, onAttach: noop, onTemplate: noop, onRemind: noop, onSendLater: noop, onToggleTrack: noop, ...over,
 });
 
 describe("ComposerTools receipts toggle", () => {

@@ -78,13 +78,13 @@
         }
       }
     },
-    "Calendar access is off. Allow Flint to add events in Settings.": {
+    "Calendar access is off. Allow Penfold to add events in Settings.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calendar access is off. Allow Flint to add events in Settings."
+            "value": "Calendar access is off. Allow Penfold to add events in Settings."
           }
         }
       }
@@ -430,13 +430,13 @@
         }
       }
     },
-    "This is a calendar message Flint can't answer.": {
+    "This is a calendar message Penfold can't answer.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a calendar message Flint can't answer."
+            "value": "This is a calendar message Penfold can't answer."
           }
         }
       }

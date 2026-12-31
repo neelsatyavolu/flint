@@ -15,7 +15,7 @@ export function PanelSettings({ onBack, onFlint }: { onBack: () => void; onFlint
           <CalendarPrefs inPanel />
         </SettingsProvider>
         <div className={styles.foot}>
-          <button type="button" onClick={onFlint}>Accounts and more in Flint</button>
+          <button type="button" onClick={onFlint}>Accounts and more in Penfold</button>
           <button type="button" onClick={() => void flint.updateSettings({ calendar: { menuBar: false } })}>Remove from the menu bar</button>
         </div>
       </div>

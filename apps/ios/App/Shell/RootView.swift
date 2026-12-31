@@ -60,7 +60,7 @@ struct RootView: View {
         case .launching:
             LaunchView()
         case .failed(let message):
-            FlintEmptyState(icon: .alert, title: String(localized: "Flint couldn't start", table: "Shell"), message: message, actionTitle: String(localized: "Try again", table: "Shell"), identifier: "shell.failed") {
+            FlintEmptyState(icon: .alert, title: String(localized: "Penfold couldn't start", table: "Shell"), message: message, actionTitle: String(localized: "Try again", table: "Shell"), identifier: "shell.failed") {
                 Task { await model.bootstrap() }
             }
         case .ready:
@@ -69,14 +69,14 @@ struct RootView: View {
     }
 }
 
-/// The Flint mark on the plane while the service opens.
+/// The Penfold mark on the plane while the service opens.
 struct LaunchView: View {
     var body: some View {
         ReaderEmptyView().accessibilityIdentifier("shell.launching")
     }
 }
 
-/// The Flint mark at 96 pt in `--fg-4` on the reader plane, nothing else (DESIGN.md "Reader, empty state").
+/// The Penfold mark at 96 pt in `--fg-4` on the reader plane, nothing else (DESIGN.md "Reader, empty state").
 struct ReaderEmptyView: View {
     var body: some View {
         ZStack {
@@ -87,29 +87,44 @@ struct ReaderEmptyView: View {
     }
 }
 
-/// The Flint mark: an F struck from three pieces of flint, the short one lit when `spark` is set. The app icon has the same shapes.
+/// The Penfold mark: an envelope whose flap is a pen nib, the nib lit when `spark` is set. The app icon has the same shapes.
 struct FlintMark: View {
     var color: Color = FlintColor.fg4
     var spark: Color?
 
     var body: some View {
-        ZStack {
-            piece([(330, 300), (716, 300), (640, 416), (446, 416)], color)
-            piece([(330, 356), (440, 470), (440, 724), (330, 770)], color)
-            piece([(492, 486), (640, 486), (580, 590), (492, 590)], spark ?? color)
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 512, y: size.width / 512)
+            let flap = Self.flap
+            context.clip(to: Path(roundedRect: CGRect(x: 56, y: 96, width: 400, height: 320), cornerRadius: 64))
+            context.drawLayer { layer in
+                layer.fill(Path(CGRect(x: 56, y: 96, width: 400, height: 320)), with: .color(color))
+                layer.blendMode = .clear
+                layer.fill(flap, with: .color(.black))
+                layer.stroke(flap, with: .color(.black), style: StrokeStyle(lineWidth: 30, lineJoin: .round))
+            }
+            context.drawLayer { layer in
+                layer.fill(flap, with: .color(spark ?? color))
+                layer.blendMode = .clear
+                layer.fill(Path(ellipseIn: CGRect(x: 230, y: 172, width: 52, height: 52)), with: .color(.black))
+                layer.fill(Path(CGRect(x: 248.5, y: 198, width: 15, height: 162)), with: .color(.black))
+            }
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 
-    private func piece(_ points: [(CGFloat, CGFloat)], _ color: Color) -> some View {
-        Canvas { context, size in
-            let scale = size.width / 512
-            var path = Path()
-            path.addLines(points.map { CGPoint(x: ($0.0 - 267) * scale, y: ($0.1 - 279) * scale) })
-            path.closeSubpath()
-            context.fill(path, with: .color(color))
-            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 22 * scale, lineJoin: .round))
-        }
+    private static let flap = Path { p in
+        p.move(to: CGPoint(x: 0, y: 0))
+        p.addLine(to: CGPoint(x: 512, y: 0))
+        p.addLine(to: CGPoint(x: 512, y: 96))
+        p.addLine(to: CGPoint(x: 404, y: 166))
+        p.addCurve(to: CGPoint(x: 366, y: 204), control1: CGPoint(x: 388, y: 177), control2: CGPoint(x: 378, y: 188))
+        p.addCurve(to: CGPoint(x: 264, y: 333), control1: CGPoint(x: 336, y: 246), control2: CGPoint(x: 302, y: 292))
+        p.addQuadCurve(to: CGPoint(x: 248, y: 333), control: CGPoint(x: 256, y: 341))
+        p.addCurve(to: CGPoint(x: 146, y: 204), control1: CGPoint(x: 210, y: 292), control2: CGPoint(x: 176, y: 246))
+        p.addCurve(to: CGPoint(x: 108, y: 166), control1: CGPoint(x: 134, y: 188), control2: CGPoint(x: 124, y: 177))
+        p.addLine(to: CGPoint(x: 0, y: 96))
+        p.closeSubpath()
     }
 }

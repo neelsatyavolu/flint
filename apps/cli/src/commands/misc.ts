@@ -9,7 +9,7 @@ export async function status(ctx: Ctx): Promise<void> {
   emit(ctx, { running: true, sync, counts: sidebar.counts }, () => {
     const emails = new Map(sidebar.accounts.map((a) => [a.account.id, a.account.email]));
     const c = sidebar.counts;
-    const lines = ["Flint is running."];
+    const lines = ["Penfold is running."];
     for (const s of sync) {
       const last = s.lastSyncAt ? `, last sync ${formatShort(s.lastSyncAt, ctx.now)}` : "";
       lines.push(`${emails.get(s.accountId) ?? s.accountId}  ${s.state}${last}${s.error ? ` (${s.error})` : ""}`);
@@ -21,7 +21,7 @@ export async function status(ctx: Ctx): Promise<void> {
 
 export async function accounts(ctx: Ctx): Promise<void> {
   const list = await ctx.client.listAccounts();
-  emit(ctx, list, (l) => l.length === 0 ? "No accounts. Add one in Flint." : renderTable(
+  emit(ctx, list, (l) => l.length === 0 ? "No accounts. Add one in Penfold." : renderTable(
     ["ID", "EMAIL", "NAME", "PROVIDER", "ENABLED"],
     l.map((a) => [a.id, a.email, a.name, a.provider, a.enabled ? "yes" : "no"]),
     { width: ctx.width, style: ctx.style },
@@ -64,7 +64,7 @@ const RECONNECT_MAX_MS = 15_000;
 
 const isGone = (e: unknown): boolean => e instanceof AppNotRunningError || (e instanceof FlintError && e.code === "network");
 
-/** Streams events as JSON lines. A dropped stream means Flint went away: exit 2, or with --reconnect retry with backoff. */
+/** Streams events as JSON lines. A dropped stream means Penfold went away: exit 2, or with --reconnect retry with backoff. */
 export async function watch(ctx: Ctx, opts: { type?: string[]; reconnect?: boolean }): Promise<void> {
   const bad = (opts.type ?? []).filter((t) => !(EVENT_TYPES as string[]).includes(t));
   if (bad.length) throw new FlintError("invalid", `Unknown event type ${bad.join(", ")}. Use ${EVENT_TYPES.join(", ")}.`);
@@ -80,7 +80,7 @@ export async function watch(ctx: Ctx, opts: { type?: string[]; reconnect?: boole
       if (!opts.reconnect || !isGone(e)) throw e;
     }
     if (!opts.reconnect) throw new AppNotRunningError();
-    ctx.warn("Flint went away. Reconnecting...");
+    ctx.warn("Penfold went away. Reconnecting...");
     await ctx.sleep(delay);
     delay = Math.min(delay * 2, RECONNECT_MAX_MS);
   }

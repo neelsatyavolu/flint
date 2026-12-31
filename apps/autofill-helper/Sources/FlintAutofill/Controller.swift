@@ -30,7 +30,7 @@ final class Controller {
         timer.tolerance = 1
         RunLoop.main.add(timer, forMode: .common)
         permissionTimer = timer
-        // The sample suggestion belongs to the Flint window it points at: it goes away as soon as another app comes forward.
+        // The sample suggestion belongs to the Penfold window it points at: it goes away as soon as another app comes forward.
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             guard let self, self.demo != nil, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, !System.isFlint(app) else { return }
             self.endDemo()
@@ -124,14 +124,14 @@ final class Controller {
 
     private func pick(_ code: HelperCode) {
         if code.id == "demo" {
-            // The sample code only goes into Flint's own sample field.
+            // The sample code only goes into Penfold's own sample field.
             guard let front = NSWorkspace.shared.frontmostApplication, System.isFlint(front) else { endDemo(); return }
             fill(code, via: .demo, field: watcher.queryFocused(allowFlint: true)); return
         }
         fill(code, via: .suggestion, field: current)
     }
 
-    /// The shortcut types into a focused field even when it was not recognised as a code field, but never into Flint itself,
+    /// The shortcut types into a focused field even when it was not recognised as a code field, but never into Penfold itself,
     /// a secure or search field, a password/card style field, or a page whose address does not match the code's sender
     /// (there it shows the suggestion instead, so the person sees which service the code is from and confirms by clicking).
     private func typeNewest() {

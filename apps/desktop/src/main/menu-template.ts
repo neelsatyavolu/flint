@@ -23,7 +23,7 @@ export function buildMenuTemplate(opts: { isMac: boolean; isDev: boolean; send: 
   });
 
   const appMenu: MenuItemConstructorOptions = {
-    label: "Flint",
+    label: "Penfold",
     submenu: [
       { role: "about" },
       ...(checkForUpdates ? [{ label: "Check for Updates...", click: checkForUpdates }] : []),

@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>co.xanom.flint.autofill</string>
-  <key>CFBundleName</key><string>Flint</string>
-  <key>CFBundleDisplayName</key><string>Flint</string>
+  <key>CFBundleName</key><string>Penfold</string>
+  <key>CFBundleDisplayName</key><string>Penfold</string>
   <key>CFBundleExecutable</key><string>FlintAutofill</string>
   <key>CFBundleVersion</key><string>0.1.0</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>

@@ -52,7 +52,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return (
       <div className={styles.boot}>
         <EmptyState
-          title="Flint couldn't load your mail data"
+          title="Penfold couldn't load your mail data"
           description={failure.message}
           action={<Button variant="secondary" onClick={retry}>Try again</Button>}
         />

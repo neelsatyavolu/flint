@@ -52,7 +52,7 @@ export function GalleryPanel({ theme, title }: { theme: "dark" | "light"; title:
   return (
     <div data-theme={theme} className={styles.panel}>
       <h1 className="t-subject">{title}</h1>
-      <p style={{ color: "var(--fg-3)", marginTop: 4 }}>Primitives for the Flint renderer. Geist everywhere; Geist Mono only for codes and commands.</p>
+      <p style={{ color: "var(--fg-3)", marginTop: 4 }}>Primitives for the Penfold renderer. Geist everywhere; Geist Mono only for codes and commands.</p>
 
       <Section title="Planes and tokens">
         <div className={styles.planes}>

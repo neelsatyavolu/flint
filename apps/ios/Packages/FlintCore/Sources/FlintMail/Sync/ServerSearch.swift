@@ -1,4 +1,4 @@
-// Server-side search: what a parsed Flint query asks the server, and which folders to ask.
+// Server-side search: what a parsed Penfold query asks the server, and which folders to ask.
 // Port of the search plans in packages/core/src/mail/sync/accountSync.ts (shared fixture: search.json, buildImapCriteria and
 // inTargets cases).
 //

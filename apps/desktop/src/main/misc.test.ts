@@ -89,7 +89,7 @@ describe("menu template", () => {
   it("has every section on mac and sends actions", () => {
     const send = vi.fn();
     const t = buildMenuTemplate({ isMac: true, isDev: false, send });
-    expect(labels(t)).toEqual(["Flint", "File", "Edit", "View", "Message", "Go", "Window", "help"]);
+    expect(labels(t)).toEqual(["Penfold", "File", "Edit", "View", "Message", "Go", "Window", "help"]);
     const file = t[1]?.submenu as { label?: string; click?: () => void; accelerator?: string }[];
     expect(file[0]).toMatchObject({ label: "New Message", accelerator: "CmdOrCtrl+N" });
     file[0]?.click?.();

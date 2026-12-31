@@ -22,7 +22,7 @@ final class EndToEndTests: XCTestCase {
         return app.descendants(matching: .any).matching(predicate).firstMatch
     }
 
-    /// First run on a simulator that has not answered it: iOS asks "Flint would like to send you notifications" right after the account
+    /// First run on a simulator that has not answered it: iOS asks "Penfold would like to send you notifications" right after the account
     /// is added, and the SpringBoard alert covers "Go to inbox". That was the cause of the first-run failure of e2e-greenmail.sh.
     /// An interruption monitor does not fire here because the waits never touch the covered element.
     @MainActor

@@ -57,7 +57,7 @@ export async function resolveAccountId(ctx: Ctx, email: string | undefined): Pro
   if (!email) return undefined;
   const accounts = await ctx.client.listAccounts();
   const hit = accounts.find((a) => a.email.toLowerCase() === email.toLowerCase() || a.id === email);
-  if (!hit) throw new FlintError("not_found", `No account for ${email}. Run "flint accounts" to see them.`);
+  if (!hit) throw new FlintError("not_found", `No account for ${email}. Run "penfold accounts" to see them.`);
   return hit.id;
 }
 

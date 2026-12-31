@@ -19,7 +19,7 @@ describe("installCli", () => {
     const { bin, api } = setup();
     const { path } = await api.installCli();
     expect(readFileSync(path, "utf8")).toContain("flint.js");
-    expect(readdirSync(bin)).toEqual(["flint"]);
+    expect(readdirSync(bin)).toEqual(["penfold"]);
   });
 
   it("refuses to follow a pre-planted symlink", async () => {
@@ -27,9 +27,9 @@ describe("installCli", () => {
     mkdirSync(bin, { recursive: true });
     const victim = join(root, "victim");
     writeFileSync(victim, "keep");
-    symlinkSync(victim, join(bin, "flint"));
+    symlinkSync(victim, join(bin, "penfold"));
     await expect(api.installCli()).rejects.toThrow();
     expect(readFileSync(victim, "utf8")).toBe("keep");
-    expect(lstatSync(join(bin, "flint")).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(bin, "penfold")).isSymbolicLink()).toBe(true);
   });
 });

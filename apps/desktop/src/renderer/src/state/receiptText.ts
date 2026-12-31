@@ -1,5 +1,6 @@
 import { format, isSameDay } from "date-fns";
-import type { ReceiptDetail, ReceiptRecipient, ReceiptStatus, ReceiptSummary } from "@flint/core";
+import type { ReceiptDetail, ReceiptRecipient, ReceiptStatus, ReceiptSummary, TrackedMessage } from "@flint/core";
+import { formatListTime } from "../lib/format";
 
 export type ReceiptTone = "ok" | "warn" | "muted";
 
@@ -82,6 +83,17 @@ export function receiptMarker(s: ReceiptSummary): ReceiptMarker {
   if (read) return { text, read, tone: "ok", label: several ? `Opened by ${s.opened} of ${s.total}` : s.status === "replied" ? "Replied" : "Opened" };
   if (s.status === "unknowable") return { text, read, tone: "warn", label: "Can't confirm opens: Apple Mail Privacy Protection" };
   return { text, read, tone: "muted", label: several ? `Not opened yet by any of ${s.total}` : "Not opened yet" };
+}
+
+/** Whether a sent message was read, in a few words: "Opened Tue", "Opened by 2 of 3", "Replied Wed", "Not opened", "Can't confirm". */
+export function receiptHeadline({ summary, recipients }: Pick<TrackedMessage, "summary" | "recipients">, now: number = Date.now()): string {
+  if (summary.total > 1) return summary.opened > 0 ? `Opened by ${summary.opened} of ${summary.total}` : summary.status === "unknowable" ? "Can't confirm" : "Not opened";
+  const only = recipients.find((r) => r.status !== "untracked");
+  const on = (word: string, at: number | null | undefined) => (at ? `${word} ${formatListTime(at, now)}` : word);
+  if (summary.status === "replied") return on("Replied", only?.repliedAt);
+  if (summary.opened > 0) return on("Opened", only?.firstOpenAt);
+  if (summary.status === "untracked") return "Unavailable";
+  return summary.status === "unknowable" ? "Can't confirm" : "Not opened";
 }
 
 /** The same summary for one sent message, from its per-recipient detail. Untracked recipients (you, your aliases) don't count. */

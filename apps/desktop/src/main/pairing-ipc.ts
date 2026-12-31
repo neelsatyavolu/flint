@@ -26,7 +26,7 @@ export function registerPairingIpc(deps: PairingIpcDeps): { controller: () => Pa
   let controller: PairingController | null = null;
   const get = (): PairingController => {
     const service = deps.getService();
-    if (!service) throw new Error("Flint is still starting");
+    if (!service) throw new Error("Penfold is still starting");
     controller ??= new PairingController({
       source: serviceBundleSource(service, deps.secrets, hostname),
       devices: fileDevicesStore(join(deps.dataDir, DEVICES_FILE)),

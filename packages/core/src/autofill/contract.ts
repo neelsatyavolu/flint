@@ -18,7 +18,7 @@ import { z } from "zod";
 import type { AutofillStatus } from "../types";
 
 export const HELPER_PROTOCOL_VERSION = 1;
-/** Where the helper lives inside Flint.app (electron-builder extraResources "autofill/FlintAutofill"), and in development. */
+/** Where the helper lives inside Penfold.app (electron-builder extraResources "autofill/FlintAutofill"), and in development. */
 export const HELPER_RESOURCE_PATH = "autofill/FlintAutofill";
 export const HELPER_DEV_PATH = "apps/autofill-helper/dist/FlintAutofill";
 /** Accessibility pane the helper opens (also usable from main with shell.openExternal). */
@@ -119,7 +119,7 @@ export const HELPER_PROTOCOL_FIXTURES: { commands: HelperCommand[]; events: Help
     { op: "codes", codes: [{ id: "c1", code: "530331", service: "KAYAK", senderDomain: "mail.kayak.com", receivedAt: 1_760_000_000_000, expiresAt: 1_760_000_600_000 }] },
     { op: "codes", codes: [] },
     { op: "type_newest" },
-    { op: "demo", field: { x: 100, y: 200, width: 240, height: 28 }, code: "482913", service: "Flint" },
+    { op: "demo", field: { x: 100, y: 200, width: 240, height: 28 }, code: "482913", service: "Penfold" },
     { op: "demo_stop" },
     { op: "shutdown" },
   ],

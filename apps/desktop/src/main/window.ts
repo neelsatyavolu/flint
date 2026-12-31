@@ -105,7 +105,7 @@ function watchRenderer(win: BrowserWindow): void {
     void dialog
       .showMessageBox(win, {
         type: "warning",
-        message: "Flint isn't responding",
+        message: "Penfold isn't responding",
         detail: "You can wait for it to catch up or reload the window. Your mail and drafts are saved.",
         buttons: ["Wait", "Reload"],
         defaultId: 0,

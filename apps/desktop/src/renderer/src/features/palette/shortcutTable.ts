@@ -15,6 +15,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { combo: "f", label: "Forward" },
       { combo: "mod+Enter", label: "Send" },
       { combo: "mod+shift+Enter", label: "Send later" },
+      { combo: "mod+;", label: "Proofread" },
       { combo: "mod+alt+Enter", label: "Send and archive" },
     ],
   },

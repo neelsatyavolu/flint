@@ -18,7 +18,7 @@ export const VERBS: Record<string, Verb> = {
 };
 
 /** Appends the undo hint to a result line. */
-export const withUndo = (line: string, undoToken: string): string => `${line} Undo: flint undo ${undoToken}`;
+export const withUndo = (line: string, undoToken: string): string => `${line} Undo: penfold undo ${undoToken}`;
 
 export async function act(ctx: Ctx, verb: string, idsRaw: string[]): Promise<void> {
   const v = VERBS[verb];
@@ -54,7 +54,7 @@ export async function move(ctx: Ctx, idRaw: string, folder: string): Promise<voi
 
 const CATEGORIES = ["people", "notifications", "newsletters"] as const;
 
-/** flint categorize <threadId> <people|notifications|newsletters> [--sender] */
+/** penfold categorize <threadId> <people|notifications|newsletters> [--sender] */
 export async function categorize(ctx: Ctx, idRaw: string, categoryRaw: string, opts: { sender?: boolean }): Promise<void> {
   const id = parseId(idRaw);
   const category = CATEGORIES.find((c) => c === categoryRaw.toLowerCase());

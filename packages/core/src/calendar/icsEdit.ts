@@ -173,7 +173,7 @@ function addOverride(doc: Doc, master: EventBlock, occurrence: number): EventBlo
 }
 
 /**
- * Sets the PARTSTAT of the user's ATTENDEE entry in one event of an .ics resource. `recurrenceId` is Flint's key (UTC
+ * Sets the PARTSTAT of the user's ATTENDEE entry in one event of an .ics resource. `recurrenceId` is Penfold's key (UTC
  * "20261027T150000Z", or a date for all-day); null answers the whole event or series. When one occurrence is asked for and
  * the resource holds only the series master, an override for that occurrence is added.
  */
@@ -204,7 +204,7 @@ export function setPartstat(ics: string, o: { recurrenceId: string | null; addre
   return done.outcome === "unchanged" && out === ics ? { status: "unchanged", ics, address: done.address } : { status: "updated", ics: out, previous: done.previous, address: done.address };
 }
 
-/** Flint's recurrence key ("20261027T150000Z" or "20261027") as an epoch. */
+/** Penfold's recurrence key ("20261027T150000Z" or "20261027") as an epoch. */
 export function recurrenceKeyEpoch(key: string): number | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?$/.exec(key.trim());
   return m ? Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)) : null;

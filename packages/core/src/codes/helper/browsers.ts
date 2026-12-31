@@ -20,7 +20,7 @@ function detected(env: BrowserEnv, entry: (typeof BROWSER_MANIFEST_DIRS)[number]
   return entry.id === "firefox" && env.applicationsDirs.some((d) => existsSync(join(d, "Firefox.app")));
 }
 
-/** Per-browser state. A manifest counts as installed only when it is Flint's and points at the current wrapper. */
+/** Per-browser state. A manifest counts as installed only when it is Penfold's and points at the current wrapper. */
 export function browserStatuses(env: BrowserEnv): BrowserHelperBrowser[] {
   const support = appSupportDir(env.home);
   return BROWSER_MANIFEST_DIRS.map((entry) => {
@@ -35,7 +35,7 @@ export function browserStatuses(env: BrowserEnv): BrowserHelperBrowser[] {
   });
 }
 
-/** Writes Flint's manifest into every detected browser that has none or has Flint's own. Foreign manifests are left alone. */
+/** Writes Penfold's manifest into every detected browser that has none or has Penfold's own. Foreign manifests are left alone. */
 export function installManifests(env: BrowserEnv): void {
   for (const b of browserStatuses(env)) {
     if (!b.detected || b.foreign) continue;
@@ -44,7 +44,7 @@ export function installManifests(env: BrowserEnv): void {
   }
 }
 
-/** Deletes Flint's manifests (detected or not). Foreign ones stay. */
+/** Deletes Penfold's manifests (detected or not). Foreign ones stay. */
 export function removeManifests(env: BrowserEnv): void {
   for (const b of browserStatuses(env)) {
     if (b.foreign || !lstatSync(b.manifestPath, { throwIfNoEntry: false })) continue;

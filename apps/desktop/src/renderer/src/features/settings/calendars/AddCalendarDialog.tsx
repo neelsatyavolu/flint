@@ -40,7 +40,7 @@ function HowTo({ kind }: { kind: CalendarKind }) {
       <div className={styles.stack}>
         <ol className={styles.prose} style={{ paddingLeft: 20, listStyle: "decimal" }}>
           <li>Sign in at appleid.apple.com and open Sign-In and Security.</li>
-          <li>Choose App-Specific Passwords and create one named Flint.</li>
+          <li>Choose App-Specific Passwords and create one named Penfold.</li>
           <li>Paste it below. Your normal Apple ID password will not work.</li>
         </ol>
         <div><ExternalLinkButton href={APPLE_PASSWORDS_URL}>Open appleid.apple.com</ExternalLinkButton></div>
@@ -56,7 +56,7 @@ function HowTo({ kind }: { kind: CalendarKind }) {
     );
   }
   if (kind === "other") return <p className={styles.prose}>Use the CalDAV address, username and password from your calendar provider. The address must start with https://.</p>;
-  return <p className={styles.prose}>A Google window opens to ask for calendar access only. Flint does not read your Gmail through this sign-in.</p>;
+  return <p className={styles.prose}>A Google window opens to ask for calendar access only. Penfold does not read your Gmail through this sign-in.</p>;
 }
 
 /** One dialog for all four ways to add a calendar. The form is remounted per kind so fields start empty. */

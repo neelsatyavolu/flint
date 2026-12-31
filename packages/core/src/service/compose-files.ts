@@ -44,7 +44,7 @@ export async function copyIntoDraft(dir: string, source: string, existing: reado
   try {
     info = await stat(source);
   } catch {
-    throw new FlintError("not_found", "Flint couldn't find that file.");
+    throw new FlintError("not_found", "Penfold couldn't find that file.");
   }
   if (!info.isFile()) throw new FlintError("invalid", "Choose a file, not a folder.");
   if (info.size > MAX_ATTACHMENT_BYTES) throw new FlintError("invalid", "That file is larger than 25 MB.");

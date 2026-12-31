@@ -15,7 +15,7 @@ const ENDED: Record<Extract<PairingUiEvent, { type: "closed" }>["reason"], { mes
   expired: { message: "The code expired. Show a new one when you are ready.", retry: true },
   cancelled: { message: "Pairing cancelled.", retry: true },
   denied: { message: "Pairing cancelled. Nothing was sent.", retry: true },
-  too_many_attempts: { message: "Too many failed attempts, so Flint closed this code. Show a new one.", retry: true },
+  too_many_attempts: { message: "Too many failed attempts, so Penfold closed this code. Show a new one.", retry: true },
   connection_lost: { message: "The iPhone disconnected before it finished. Nothing was saved on your Mac.", retry: true },
   failed: { message: "Pairing didn't complete. Nothing was sent. Show a new code to try again.", retry: true },
   too_large: { message: "Your signatures, templates and rules are too large to send at once (over 2 MB). Remove some large signatures or templates, then show a new code.", retry: true },

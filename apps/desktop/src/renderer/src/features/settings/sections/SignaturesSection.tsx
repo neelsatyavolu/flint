@@ -45,7 +45,7 @@ export function SignaturesSection() {
     try {
       await Promise.all(withFonts.map((x) => flint.saveSignature({ ...x, html: applyFlintFont(x.html) })));
       sigs.refetch();
-      toast.show({ message: withFonts.length === 1 ? "Signature now uses Flint's font" : `${withFonts.length} signatures now use Flint's font` });
+      toast.show({ message: withFonts.length === 1 ? "Signature now uses Penfold's font" : `${withFonts.length} signatures now use Penfold's font` });
     } catch (err) {
       toast.show({ message: errorText(err, "Couldn't update the signatures. Try again."), level: "error" });
     }
@@ -74,7 +74,7 @@ export function SignaturesSection() {
       {withFonts.length > 0 ? (
         <SettingsRow icon={<Type size={18} strokeWidth={1.5} />} title={withFonts.length === 1 ? "1 signature has its own font" : `${withFonts.length} signatures have their own font`} description="It can look different from the message above it.">
           <Button variant="ghost" onClick={() => void onFixAllFonts()}>
-            {withFonts.length === 1 ? "Use Flint's font" : `Use Flint's font on ${withFonts.length} signatures`}
+            {withFonts.length === 1 ? "Use Penfold's font" : `Use Penfold's font on ${withFonts.length} signatures`}
           </Button>
         </SettingsRow>
       ) : null}
@@ -206,7 +206,7 @@ export function SignatureEditor({ initial, accounts, onSave, onDelete }: { initi
       </div>
       <RichEditor key={editorKey} label="Signature" initial={editorKey === 0 ? initial.html : draft.html} onChange={(html) => patch({ html })} />
       <div className={styles.inline}>
-        <Button variant="ghost" size="sm" icon={<Type size={14} strokeWidth={1.5} />} disabled={!hasCustomFont(draft.html)} onClick={() => { patch({ html: applyFlintFont(draft.html) }); setEditorKey((k) => k + 1); }}>Use Flint's font</Button>
+        <Button variant="ghost" size="sm" icon={<Type size={14} strokeWidth={1.5} />} disabled={!hasCustomFont(draft.html)} onClick={() => { patch({ html: applyFlintFont(draft.html) }); setEditorKey((k) => k + 1); }}>Use Penfold's font</Button>
         <span className={styles.muted}>{hasCustomFont(draft.html) ? "Removes the font and size this signature brings, so it matches the rest of your message." : "This signature already uses the font of your message."}</span>
       </div>
       <div>

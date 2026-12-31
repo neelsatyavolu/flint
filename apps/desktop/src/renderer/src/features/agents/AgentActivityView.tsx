@@ -1,58 +1,62 @@
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import { format } from "date-fns";
 import clsx from "clsx";
 import type { AgentActivity } from "@flint/core";
 import { flint } from "../../lib/api";
 import { useFlintQuery } from "../../lib/hooks";
 import { dateGroupLabel } from "../../lib/format";
-import { Badge, Button, EmptyState, SectionLabel, SkeletonRows, useToast, type BadgeTone } from "../../ui";
+import { Reveal } from "../../lib/motion";
+import { Button, EmptyState, IconButton, SectionLabel, SkeletonRows, useToast } from "../../ui";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { navStore } from "../../state/nav";
 import { ApprovalCard } from "./ApprovalCard";
-import { describeReads, foldReads, groupActivity, scheduledIdOf, statusLabel, withPending, type ActivityEntry } from "./activityModel";
+import { describeReads, foldReads, groupActivity, isRead, scheduledIdOf, statusLabel, withPending, type ActivityEntry } from "./activityModel";
+import { methodIcon } from "./methodIcon";
 import styles from "./AgentActivityView.module.css";
 
-const TONE: Record<AgentActivity["status"], BadgeTone | null> = { ok: null, error: "danger", awaiting_approval: "warn", approved: "ok", denied: "neutral" };
-
 type Decide = (item: AgentActivity, approve: boolean) => void;
+const ICON = { size: 16, strokeWidth: 1.6 } as const;
 
+/** Statuses worth a word. Done and approved say nothing: the line itself says it happened. */
+const STATUS_TONE: Partial<Record<AgentActivity["status"], string>> = { error: styles.failed, denied: styles.denied };
+
+/** One line per call: what kind it was, what happened, who, when. Calls that changed mail are darker than ones that only read it. */
 function CallRow({ item }: { item: AgentActivity }) {
-  const tone = TONE[item.status];
+  const Icon = methodIcon(item.method);
+  const tone = STATUS_TONE[item.status];
   return (
     <li className={styles.row} title={item.method}>
+      <Icon {...ICON} className={styles.icon} aria-hidden />
+      <span className={clsx(styles.summary, isRead(item.method) && styles.quiet)}>{item.summary}</span>
+      <span className={styles.agent}>{item.agent}</span>
+      {tone ? <span className={clsx("t-data", styles.status, tone)}>{statusLabel(item.status)}</span> : null}
       <time className={clsx("t-data", styles.time)}>{format(item.at, "h:mm a")}</time>
-      <span className={styles.summary}>{item.summary}</span>
-      {tone ? <Badge tone={tone}>{statusLabel(item.status)}</Badge> : null}
-      <span className={clsx("t-data", styles.agent)}>{item.agent}</span>
     </li>
   );
 }
 
-/** A burst of reads as one quiet line; opens to show each call. */
+/** A burst of reads as one line; opens to show each call. */
 function ReadsRow({ agent, items }: { agent: string; items: AgentActivity[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className={styles.reads}>
-      <button type="button" className={styles.row} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <time className={clsx("t-data", styles.time)}>{format(items[0]!.at, "h:mm a")}</time>
+    <li>
+      <button type="button" className={clsx(styles.row, styles.fold)} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <ChevronRight {...ICON} className={clsx(styles.icon, styles.chevron, open && styles.turned)} aria-hidden />
         <span className={clsx(styles.summary, styles.quiet)}>{describeReads(items)}</span>
-        <span className={clsx("t-data", styles.count)}>
-          {items.length} reads
-          <ChevronRight size={14} strokeWidth={1.5} className={clsx(styles.chevron, open && styles.turned)} />
-        </span>
-        <span className={clsx("t-data", styles.agent)}>{agent}</span>
+        <span className={styles.agent}>{agent} · {items.length} reads</span>
+        <time className={clsx("t-data", styles.time)}>{format(items[0]!.at, "h:mm a")}</time>
       </button>
-      {open ? (
+      <Reveal open={open}>
         <ul className={styles.calls}>
           {items.map((i) => (
-            <li key={i.id} className={styles.call} title={i.method}>
-              <time className={clsx("t-data", styles.time)}>{format(i.at, "h:mm:ss a")}</time>
-              <span className={styles.summary}>{i.summary}</span>
+            <li key={i.id} className={clsx("t-data", styles.call)} title={i.method}>
+              <span className={styles.callText}>{i.summary}</span>
+              <time className={styles.time}>{format(i.at, "h:mm a")}</time>
             </li>
           ))}
         </ul>
-      ) : null}
+      </Reveal>
     </li>
   );
 }
@@ -95,8 +99,8 @@ export function AgentActivityView() {
 
   return (
     <div className={styles.view}>
-      <PaneHeader title="Agent activity" subtitle="Everything agents did in your mail">
-        <Button size="sm" variant="ghost" onClick={() => navStore.getState().openSettings("agents")}>Agent settings</Button>
+      <PaneHeader title="Agent activity">
+        <IconButton label="Agent settings" onClick={() => navStore.getState().openSettings("agents")}><Settings size={16} strokeWidth={1.6} /></IconButton>
       </PaneHeader>
       <div className={styles.scroll}>
         {!data && loading ? (
@@ -109,12 +113,12 @@ export function AgentActivityView() {
             markSize={48}
           />
         ) : groups.length === 0 ? (
-          <EmptyState title="No agent activity." description="Calls from the flint command and other agents show up here." markSize={48} />
+          <EmptyState title="No agent activity." description="Calls from the penfold command and other agents show up here." markSize={48} />
         ) : (
           <div className={styles.column}>
             {groups.map((g) => (
               <section key={g.label} className={styles.group}>
-                <SectionLabel rule className={styles.groupLabel}>{g.label}</SectionLabel>
+                <SectionLabel as="h2" className={styles.groupLabel}>{g.label}</SectionLabel>
                 <ul>{foldReads(g.items).map((e) => <Entry key={e.kind === "call" ? e.item.id : `r${e.items[0]!.id}`} entry={e} draftOf={draftOf} onDecide={(it, ok) => void decide(it, ok)} />)}</ul>
               </section>
             ))}

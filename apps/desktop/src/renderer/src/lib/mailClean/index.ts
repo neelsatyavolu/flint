@@ -114,7 +114,7 @@ function isBrand(b: Block | undefined, hasIcon: boolean): b is Extract<Block, { 
 }
 
 /**
- * Rewrites sanitized mail HTML as plain content for Flint's own type and colors: no fonts, fills, banners or layout
+ * Rewrites sanitized mail HTML as plain content for Penfold's own type and colors: no fonts, fills, banners or layout
  * tables. Returns a reason instead when the mail only works as designed or when anything readable would go missing.
  */
 export function cleanMail(html: string): CleanResult {

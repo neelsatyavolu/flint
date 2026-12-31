@@ -1,4 +1,4 @@
-// FROZEN CONTRACT (Wave 1, track 1B). The seam between Flint and the IMAP/SMTP library.
+// FROZEN CONTRACT (Wave 1, track 1B). The seam between Penfold and the IMAP/SMTP library.
 //
 // One `MailTransport` is one IMAP connection plus the SMTP settings for sending. The account session owns two per
 // account (commands, and IDLE). Both close when the session stops; a pause for the background keeps the command one. Implementations:

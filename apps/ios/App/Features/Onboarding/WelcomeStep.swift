@@ -17,7 +17,7 @@ struct WelcomeStep: View {
                     .flintText(.display)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("onboarding.welcome.title")
-                Text("Mail stays on this phone. Flint has no server.", tableName: "Onboarding")
+                Text("Mail stays on this phone. Penfold has no server.", tableName: "Onboarding")
                     .flintText(.message, color: FlintColor.fg3)
                     .accessibilityIdentifier("onboarding.welcome.privacy")
             }

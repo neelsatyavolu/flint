@@ -31,7 +31,22 @@ export function fastArchivePredicate(alias = "m"): string {
 export const FAST_ARCHIVE_PREDICATE = fastArchivePredicate("m");
 
 /** Matches an address JSON array column by each entry's name/address values only (never JSON keys like "name" or "address"). */
-export function addressJsonLike(column: string, value: string, negated = false): SqlFragment {
+export function addressJsonLike(column: string, value: string, negated = false, narrowed = false): SqlFragment {
+  // The plain text test settles nearly every row, so JSON is only read where it can match. It can't see text JSON escapes.
+  const quick = !negated && !/["\\\x00-\x1f]/.test(value) && !/\S\s+\S/.test(value);
+  if (quick) {
+    const slow = addressEntryLike(column, value);
+    return { sql: `(${rowsLike(column, narrowed)} AND ${slow.sql})`, params: [...slow.params, ...slow.params] };
+  }
+  return addressEntryLike(column, value, negated);
+}
+
+/** Rows whose text column holds a value: read from a covering index, or row by row when other words already narrow the search. */
+function rowsLike(column: string, narrowed: boolean): string {
+  return narrowed ? `${column} LIKE ? ESCAPE '\\'` : `m.id IN (SELECT id FROM messages WHERE ${column.replace(/^m\./, "")} LIKE ? ESCAPE '\\')`;
+}
+
+function addressEntryLike(column: string, value: string, negated = false): SqlFragment {
   return {
     sql: `${negated ? "NOT " : ""}EXISTS (SELECT 1 FROM json_each(${column}) je WHERE (COALESCE(json_extract(je.value, '$.name'), '') || ' ' || COALESCE(json_extract(je.value, '$.address'), '')) LIKE ? ESCAPE '\\')`,
     params: [`%${escapeLike(value)}%`],
@@ -92,17 +107,21 @@ export function buildStoreSearchWhere(p: ParsedSearch, now: number): SqlFragment
     }
   }
 
-  for (const f of p.from) add(addressJsonLike("m.from_json", f.value, f.negated));
-  for (const f of p.to) add(addressJsonLike("m.to_json", f.value, f.negated));
-  for (const f of p.cc) add(addressJsonLike("m.cc_json", f.value, f.negated));
+  for (const f of p.from) add(addressJsonLike("m.from_json", f.value, f.negated, bareMatch !== null));
+  for (const f of p.to) add(addressJsonLike("m.to_json", f.value, f.negated, bareMatch !== null));
+  for (const f of p.cc) add(addressJsonLike("m.cc_json", f.value, f.negated, bareMatch !== null));
   for (const f of p.subject) {
-    parts.push(`${f.negated ? "NOT " : ""}m.subject LIKE ? ESCAPE '\\'`);
+    parts.push(`${f.negated ? "NOT " : ""}${rowsLike("m.subject", bareMatch !== null)}`);
     params.push(`%${escapeLike(f.value)}%`);
   }
   for (const f of p.in) add(storeInFilter(f));
   for (const f of p.account) {
     parts.push(`${f.negated ? "NOT " : ""}m.account_id IN (SELECT id FROM accounts WHERE lower(email) = ? OR id = ?)`);
     params.push(f.value, f.value);
+  }
+  for (const f of p.filename) {
+    parts.push(`m.id ${f.negated ? "NOT " : ""}IN (SELECT xt.message_id FROM attachments xt WHERE xt.filename LIKE ? ESCAPE '\\')`);
+    params.push(`%${escapeLike(f.value)}%`);
   }
   if (p.hasAttachment !== null) parts.push(`m.has_attachments = ${p.hasAttachment ? 1 : 0}`);
   if (p.unread !== null) parts.push(`m.seen = ${p.unread ? 0 : 1}`);
@@ -111,6 +130,9 @@ export function buildStoreSearchWhere(p: ParsedSearch, now: number): SqlFragment
     parts.push(p.snoozed ? "(t.snoozed_until IS NOT NULL AND t.snoozed_until > ?)" : "(t.snoozed_until IS NULL OR t.snoozed_until <= ?)");
     params.push(now);
   }
+  if (p.muted !== null) parts.push(p.muted ? "t.muted = 1" : "t.muted = 0");
+  if (p.larger !== null) { parts.push("m.size > ?"); params.push(p.larger); }
+  if (p.smaller !== null) { parts.push("m.size < ?"); params.push(p.smaller); }
   if (p.before !== null) { parts.push("m.date < ?"); params.push(p.before); }
   if (p.after !== null) { parts.push("m.date >= ?"); params.push(p.after); }
   for (const d of negatedDates) add(d);

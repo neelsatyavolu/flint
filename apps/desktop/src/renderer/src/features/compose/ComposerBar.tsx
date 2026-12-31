@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { Bell, BellRing, Clock, Eye, EyeOff, FileText, Minus, Paperclip, Sparkles, X } from "lucide-react";
+import { Bell, BellRing, Clock, Eye, EyeOff, FileText, Minus, Paperclip, Sparkles, SpellCheck, X } from "lucide-react";
 import type { Signature, Template } from "@flint/core";
 import { formatPresetTime } from "../../lib/time";
 import { DateTimePanel } from "../../ui/DateTimePicker";
@@ -9,6 +9,7 @@ import { Popover } from "../../ui/Popover";
 import { ReminderPicker } from "./ReminderPicker";
 import { signaturesForAccount } from "./signature";
 import type { Fields } from "./useComposerSession";
+import { PROOFREAD_COMBO } from "./useProofread";
 import type { SaveState } from "./autosave";
 import styles from "./Composer.module.css";
 
@@ -17,8 +18,8 @@ export const SAVE_LABEL: Record<SaveState, string> = { idle: "", saving: "Saving
 /** Opens the Send later picker from the composer and the docked reply. */
 export const SEND_LATER_COMBO = "mod+shift+Enter";
 
-export const RECEIPTS_ON = "Read receipts on: Flint tells you when each recipient opens this";
-export const RECEIPTS_OFF = "Read receipts off: Flint won't track opens for this message";
+export const RECEIPTS_ON = "Read receipts on: Penfold tells you when each recipient opens this";
+export const RECEIPTS_OFF = "Read receipts off: Penfold won't track opens for this message";
 
 type BarProps = { title: string; onMinimize: () => void; onClose: () => void };
 
@@ -42,6 +43,8 @@ type ToolsProps = {
   receiptsBlockedReason: string | null;
   aiOpen: boolean;
   onToggleAi: () => void;
+  proofreading: boolean;
+  onProofread: () => void;
   onAttach: () => void;
   onTemplate: (t: Template) => void;
   onRemind: (at: number | null) => void;
@@ -54,7 +57,7 @@ type ToolsProps = {
   placement?: "bottom-start" | "top-start";
 };
 
-/** +AI, attach, templates, reminder, send later and the receipt toggle. Shared by the full composer bar and the docked reply. */
+/** +AI, proofread, attach, templates, reminder, send later and the receipt toggle. Shared by the full composer bar and the docked reply. */
 export function ComposerTools(p: ToolsProps): JSX.Element {
   const { fields } = p;
   const now = Date.now();
@@ -65,6 +68,7 @@ export function ComposerTools(p: ToolsProps): JSX.Element {
   return (
     <>
         <IconButton label="+AI" pressed={p.aiOpen} onClick={p.onToggleAi}><Sparkles size={17} strokeWidth={1.6} /></IconButton>
+        <IconButton label="Proofread" shortcut={PROOFREAD_COMBO} pressed={p.proofreading} onClick={p.onProofread}><SpellCheck size={17} strokeWidth={1.6} /></IconButton>
         <IconButton label="Attach files" onClick={p.onAttach}><Paperclip size={17} strokeWidth={1.6} /></IconButton>
         <Menu items={templateItems} placement={p.placement === "top-start" ? "top-start" : "bottom-end"} trigger={<IconButton label="Templates"><FileText size={17} strokeWidth={1.6} /></IconButton>} />
         <ReminderPicker

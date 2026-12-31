@@ -144,7 +144,7 @@ struct ThemeGallery: View {
     }
 
     private static let avatarSamples: [(address: String, name: String)] = [
-        ("carla@example.com", "Carla Ruiz"), ("kayak@mail.kayak.com", "Kayak"), ("dev@flint.xanom.co", "Flint Team"),
+        ("carla@example.com", "Carla Ruiz"), ("kayak@mail.kayak.com", "Kayak"), ("dev@penfoldmail.com", "Penfold Team"),
         ("jo@example.org", "Jo Park"), ("billing@acme.test", "Acme Billing"), ("sam@example.net", "Sam"),
         ("noreply@github.com", "GitHub"), ("ana@example.com", "Ana Silva"),
     ]

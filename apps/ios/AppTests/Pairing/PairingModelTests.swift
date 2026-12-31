@@ -93,7 +93,7 @@ struct PairingModelTests {
         #expect(model.step == .intro)
     }
 
-    @Test("a QR code that is not Flint's is ignored while scanning; a broken Flint code fails")
+    @Test("a QR code that is not Penfold's is ignored while scanning; a broken Penfold code fails")
     func scannedText() async {
         let model = PairingModel(services: DemoPairingServices())
         model.showScanner()

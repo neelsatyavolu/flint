@@ -3,7 +3,7 @@
  *
  *   mail arrives -> core detects a code (codes/detect.ts) -> CodeRegistry (memory, 10 min) -> event {type:"code"}
  *     -> desktop notification / clipboard / reader banner / thread chip
- *     -> codes.sock (JSON lines, token handshake) <- `flint native-host` (native messaging framing) <- browser extension
+ *     -> codes.sock (JSON lines, token handshake) <- `penfold native-host` (native messaging framing) <- browser extension
  *
  * Constants, the socket protocol and the native messaging schema live here so every side imports one definition.
  * The browser extension has no dependency on @flint/core, so apps/browser-extension/src/protocol.ts repeats the
@@ -114,7 +114,7 @@ export type SocketResponse =
 /** Max bytes of one request line; longer lines close the connection. */
 export const SOCKET_MAX_LINE_BYTES = 8 * 1024;
 
-// ---------- Native messaging (extension background <-> `flint native-host`) ----------
+// ---------- Native messaging (extension background <-> `penfold native-host`) ----------
 //
 // Framing is the browser standard: 4-byte unsigned little-endian length, then that many bytes of UTF-8 JSON, on the
 // host's stdin (from the browser) and stdout (to the browser). The host never writes anything else to stdout.
@@ -129,7 +129,7 @@ export type NativeRequest = z.infer<typeof nativeRequestSchema>;
 
 /**
  * "ping" -> {ok:true, running:boolean}; "list" -> {ok:true, codes}; "used" -> {ok:true}.
- * Flint not running, codes turned off, or any socket failure -> {ok:false, error:{code, message}} with code
+ * Penfold not running, codes turned off, or any socket failure -> {ok:false, error:{code, message}} with code
  * "not_running" | "disabled" | "auth" | "invalid" | "internal". The host serves requests until stdin closes, so it
  * works for both connectNative and sendNativeMessage (one request, one response, then the browser closes stdin).
  */
@@ -143,7 +143,9 @@ export type HostManifest =
   | { name: string; description: string; path: string; type: "stdio"; allowed_origins: string[] }
   | { name: string; description: string; path: string; type: "stdio"; allowed_extensions: string[] };
 
-export const HOST_DESCRIPTION = "Flint verification codes";
+export const HOST_DESCRIPTION = "Penfold verification codes";
+/** What manifests said until 1.5.0, when the app was called Flint. */
+const OLD_HOST_DESCRIPTION = "Flint verification codes";
 
 export function hostManifest(family: "chromium" | "firefox", wrapperPath: string): HostManifest {
   return family === "firefox"
@@ -151,9 +153,9 @@ export function hostManifest(family: "chromium" | "firefox", wrapperPath: string
     : { name: CODES_HOST_NAME, description: HOST_DESCRIPTION, path: wrapperPath, type: "stdio", allowed_origins: [CODES_ALLOWED_ORIGIN] };
 }
 
-/** A manifest is Flint's when its description is HOST_DESCRIPTION and its path ends in CODES_HOST_WRAPPER_FILE. Anything else is foreign: never overwritten or removed. */
+/** A manifest is Penfold's when its description is HOST_DESCRIPTION and its path ends in CODES_HOST_WRAPPER_FILE. Anything else is foreign: never overwritten or removed. */
 export function isFlintManifest(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const m = value as { name?: unknown; description?: unknown; path?: unknown };
-  return m.name === CODES_HOST_NAME && m.description === HOST_DESCRIPTION && typeof m.path === "string" && m.path.endsWith(`/${CODES_HOST_WRAPPER_FILE}`);
+  return m.name === CODES_HOST_NAME && (m.description === HOST_DESCRIPTION || m.description === OLD_HOST_DESCRIPTION) && typeof m.path === "string" && m.path.endsWith(`/${CODES_HOST_WRAPPER_FILE}`);
 }

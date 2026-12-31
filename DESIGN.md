@@ -1,6 +1,6 @@
-# Flint design system: "Quiet"
+# Penfold design system: "Quiet"
 
-Flint is a mail client people sit in for hours. Quiet means the mail is the only thing asking for attention: one typeface, neutral planes, few lines, people's faces, and one warm spark. This file replaces the earlier "Ledger" system and wins over `~/DESIGN.md` for this project. The website (`site/public`) follows it too: the same planes, ink buttons and Geist at larger sizes, and every picture is the app itself (`site/scripts/shots.mjs` retakes them all; run it when a pictured screen changes).
+Penfold is a mail client people sit in for hours. Quiet means the mail is the only thing asking for attention: one typeface, neutral planes, few lines, people's faces, and one warm spark. This file replaces the earlier "Ledger" system and wins over `~/DESIGN.md` for this project. The website (`site/public`) follows it too: the same planes, ink buttons and Geist at larger sizes, and every picture is the app itself (`site/scripts/shots.mjs` retakes them all; run it when a pictured screen changes).
 
 ## 1. Principles
 
@@ -69,7 +69,7 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 ## 5. Screens
 
-**Sidebar.** The mark and "Flint" at the top, beside the window buttons; in full screen they move to the left edge, and the icon rail leaves them out. Icon and label on every row, count at right. Home, Inbox (accounts under it), Pins, Snoozed, Drafts, Sent. More holds Scheduled, Archive, Trash, Spam, Blocked, Read receipts, Agent activity and folders. Agent activity moves up when an agent waits for approval. Then Projects and Recents. Ask Flint and Settings stay at the bottom. More opens when mail is dragged over it, so everything in it remains a drop target.
+**Sidebar.** The mark and "Penfold" at the top, beside the window buttons; in full screen they move to the left edge, and the icon rail leaves them out. Icon and label on every row, count at right. Home, Inbox (accounts under it), Pins, Snoozed, Drafts, Sent, Trash. Agent activity moves up when an agent waits for approval. Then Projects. More comes after them, so opening it never pushes them away: Scheduled, Archive, Spam, Blocked, Read receipts, Agent activity, and one closed row per account that opens to its folders. Then Recents. Ask Penfold and Settings stay at the bottom. More opens when mail is dragged over it, so everything in it remains a drop target.
 
 **List.** 64px rows, two lines: sender and time; subject with the message text after it. 36px picture, unread dot at its left, account color as a small dot on the picture. Trailing marks are limited to what changes a decision: an event's time, a code, the message count. Hover shows a checkbox over the picture and the four quick actions over the time. Filters, Focused inbox and selection share one menu.
 
@@ -79,21 +79,27 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 **Composer.** Titled header; To, Subject, text; tools at the bottom left, account and Send at the bottom right. The inline reply uses the same toolbar.
 
+**Proofread.** The text corrects itself where it stands; there is no second copy to compare. While it is read, light crosses the paragraphs. Then the fixes land one by one down the page, all within about a second: the old word lifts off and blurs away, the new one comes into focus on a soft accent tint that dies down to a thin line. One bar above the tools counts them and offers Undo all and Keep. Click a fixed word to see what it was and put it back. Only the words that changed are touched, so bold, links and line breaks stay. The marks are never part of the mail. Sending or closing lands what is left at once.
+
 **Home.** Greeting, date, and the brief's opening sentence (without AI: who is waiting). Then approvals, Right now (the brief: Needs you, Coming up, Worth knowing, each line with its sender's picture), Today, Needs reply, unread mail from people, pinned, awaiting reply, receipts and drafts. Blocks with nothing in them don't show, and a conversation shows once: in the brief, else under Needs reply, else under Unread. An automatic update replaces the brief when it is whole; only a refresh by hand shows it being written.
 
 **Nothing to do.** When nothing needs the user, Home is a full photo with the date, the greeting and "Nothing needs you right now." centered near its top, and the credit at its foot. Photos are calm, wide and 3840px, three each for dawn, day, dusk and night, and ship with the app. Each says which ink (black or white) its top and foot carry; a wash of the opposite tone sits behind the words only as strong as 4.5:1 needs. Pinned mail and drafts wait behind one quiet button. The same photos are an optional background for the usual Home.
 
-**Update card.** Bottom right, 328px, over everything but dialogs: mark, "Downloading Flint 1.4.0", amount and percent in tabular figures, a 4px bar. Then "is ready" with What's new and Restart now. It can always be closed. Toasts move up to make room.
+**Update card.** Bottom right, 328px, over everything but dialogs: mark, "Downloading Penfold 1.4.0", amount and percent in tabular figures, a 4px bar. Then "is ready" with What's new and Restart now. It can always be closed. Toasts move up to make room.
 
 **Translation.** Translated words replace the originals in the message itself, piece by piece, coming into focus as they land; layout, links, pictures and buttons stay. One quiet line under the subject says "Translated from Japanese" with a button to show the original.
 
-**Settings and lists.** The section list is grouped: App, Mail, Connections, Flint. A 720–760px column. A page's one main action sits at the right of its title. Long explanations and rarely used options fold behind a line with a chevron. Settings rows: icon, title, one-line explanation, control. Row lines are `--line`; groups are separated by space.
+**Settings and lists.** The section list is grouped: App, Mail, Connections, Penfold. A 720–760px column. A page's one main action sits at the right of its title. Long explanations and rarely used options fold behind a line with a chevron. Settings rows: icon, title, one-line explanation, control. Row lines are `--line`; groups are separated by space.
 
 **Adding an account.** One list of providers, each with its own logo in full color on a white tile, then a line, then Send-only address. The only place other companies' colors appear. One step shows at a time, with a back arrow by the title, and the first-run page uses the same list under the mark.
 
+**Agent activity.** A 720px column, date labels, no lines between rows. A row is 38px: an icon for the kind of action, what happened, the agent's name in `--fg-3` right after it, the time at right. What only read mail is `--fg-2`, what changed it `--fg`. Only Failed and Denied get a word. A run of reads folds into one row with a chevron. A send waiting for approval leads the page as the letter itself: recipient, subject, text, then Deny and an ink "Approve and send" at the bottom right.
+
+**Read receipts.** The same column, with rows like the mail list: picture (two overlap for several people), names over the subject, then "Opened Tue" or "Opened by 2 of 3" over when it was sent. Green only once read. A row opens to a well with each person once, what was seen of them under their name, and Open conversation.
+
 **Empty and error states.** One plain line in `--fg-3` and at most one ghost button.
 
-**Clean view.** Formatted mail is shown as its content in Flint's own type: headings 20/26 and 15.5/22 at 600, text 14.5/22, tables with hairlines only, amounts right-aligned in tabular figures, one filled button per message and the rest outlined, pictures at 6px radius and at most 420px tall. The structure stays, drawn our way: a sender's designed mail sits in one card (hairline, 12px radius), with their icon and name on a small line above it; a logo or thumbnail stays beside its title (48px tile); short lines over a title or a fact are 12.5px in `--fg-2`; lines between parts stay; ticks and dots stand in their own column and keep green, amber or red; a tinted or bordered box becomes a well; a status becomes a capsule; grey text stays grey. The sender's fonts, fills, banners and wordmark logos go, and so do decorative icons. Legal text folds under "Unsubscribe and sender details". Nothing readable may go missing: if a word with a digit, a link, or more than one word in a hundred would, the message keeps its own design, as do picture mail, image maps and charts. "Show original" sits under every designed message and is remembered per sender. Replies, forwards and printing use the original.
+**Clean view.** Formatted mail is shown as its content in Penfold's own type: headings 20/26 and 15.5/22 at 600, text 14.5/22, tables with hairlines only, amounts right-aligned in tabular figures, one filled button per message and the rest outlined, pictures at 6px radius and at most 420px tall. The structure stays, drawn our way: a sender's designed mail sits in one card (hairline, 12px radius), with their icon and name on a small line above it; a logo or thumbnail stays beside its title (48px tile); short lines over a title or a fact are 12.5px in `--fg-2`; lines between parts stay; ticks and dots stand in their own column and keep green, amber or red; a tinted or bordered box becomes a well; a status becomes a capsule; grey text stays grey. The sender's fonts, fills, banners and wordmark logos go, and so do decorative icons. Legal text folds under "Unsubscribe and sender details". Nothing readable may go missing: if a word with a digit, a link, or more than one word in a hundred would, the message keeps its own design, as do picture mail, image maps and charts. "Show original" sits under every designed message and is remembered per sender. Replies, forwards and printing use the original.
 
 **Calendar.** Month, week, day and list, with the calendars and a small month at the side. Each calendar has one of ten colors (`CalendarList.tsx`). The color tints an event's fill and its dot, and never colors text. The fill also says where the event stands: solid when you go, a dashed edge while an invitation waits, stripes for maybe, struck through once declined. Today is a filled `--primary` number; the time now is one thin line. Hours are tabular. A click on empty time opens the event card, and a drag moves or stretches an event in 15-minute steps. When a column is too narrow for the time, the time goes and the title stays.
 
@@ -115,7 +121,7 @@ One face, Geist, bundled. Geist Mono only where characters are copied or compare
 
 Lucide, 16–17px, stroke 1.5–1.75, `--fg-2`, `--fg` when current. Never filled, never colored except for state.
 
-**The mark.** An F of three cut facets, like knapped stone: two in `--fg`, and the short arm in `--accent`, the spark. `ui/FlintMark.tsx` in the app, `apps/desktop/build/icon.svg` for the icon, `site/public/favicon.svg` on the site and `FlintMark` in the iPhone app. Don't recolor it, outline it or put it on a tint.
+**The mark.** An envelope whose flap is a pen nib: the body in `--fg`, the nib in `--accent`. Penfold is named after John Penfold's Victorian pillar box. At 24px and below the gap widens and the nib loses its slit. `ui/FlintMark.tsx` in the app, `apps/desktop/build/icon.svg` for the icon, `site/public/favicon.svg` on the site and `FlintMark` in the iPhone app. Don't recolor it, outline it or put it on a tint.
 
 ## 7. Motion
 

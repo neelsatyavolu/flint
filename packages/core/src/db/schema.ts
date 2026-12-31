@@ -545,7 +545,7 @@ export const MIGRATIONS: readonly string[] = [
     WHERE EXISTS (SELECT 1 FROM message_folders own WHERE own.message_id = m.id AND own.folder_id = m.folder_id)
   );
   `,
-  /* 21: Alerts the user set in Flint for an event, whoever owns it. `key` is an event's uid (every occurrence) or its id (one of them).
+  /* 21: Alerts the user set in Penfold for an event, whoever owns it. `key` is an event's uid (every occurrence) or its id (one of them).
         Calendars are read again, because an event without an alarm used to be kept as one with alerts turned off. */ `
   CREATE TABLE calendar_alerts (
     key TEXT PRIMARY KEY,
@@ -578,5 +578,21 @@ export const MIGRATIONS: readonly string[] = [
     message_id TEXT NOT NULL,
     PRIMARY KEY (account_id, message_id)
   ) WITHOUT ROWID;
+  `,
+  /* 25: Mail archived or moved in another app leaves its folder here before it turns up in the new one, as a new conversation. This keeps
+        which project it was in, and where in it, until then. */ `
+  CREATE TABLE filed_mail (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    category TEXT,
+    subcategory TEXT,
+    manual INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (account_id, message_id)
+  ) WITHOUT ROWID;
+  `,
+  /* 26: from: and subject: searches read this instead of every whole message, bodies included. */ `
+  CREATE INDEX messages_search ON messages (from_json, subject);
+  CREATE INDEX threads_resurfaced ON threads (resurfaced_at) WHERE resurfaced_at IS NOT NULL;
   `,
 ];

@@ -45,7 +45,7 @@ enum ImipBuilder {
 
     /// The text/calendar body. CRLF line endings, folded at 75 octets, ending with a final CRLF.
     static func calendarText(invite: ParsedInvite, organizer: Address, attendee: Address, answer: RSVPAnswer, comment: String?, now: EpochMs) -> String {
-        var lines = ["BEGIN:VCALENDAR", "PRODID:-//Flint//Flint Mail//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", "METHOD:REPLY", "BEGIN:VEVENT", "UID:\(invite.uid)"]
+        var lines = ["BEGIN:VCALENDAR", "PRODID:-//Penfold//Penfold Mail//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", "METHOD:REPLY", "BEGIN:VEVENT", "UID:\(invite.uid)"]
         if let recurrenceId = invite.recurrenceId { lines.append(recurrenceIdLine(recurrenceId, zone: invite.timeZone)) }
         lines += ["SEQUENCE:\(invite.sequence)", "DTSTAMP:\(utc(now))"]
         if invite.allDay, let start = invite.startDate, let end = invite.endDate {

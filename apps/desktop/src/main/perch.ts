@@ -27,7 +27,7 @@ type LinkMenuOptions = {
   copy: (text: string) => void;
 };
 
-/** The right-click menu for a link, or null when the link isn't one Flint opens. */
+/** The right-click menu for a link, or null when the link isn't one Penfold opens. */
 export function linkMenuTemplate(link: string, opts: LinkMenuOptions): MenuItemConstructorOptions[] | null {
   if (!isSafeExternalUrl(link)) return null;
   const perch: MenuItemConstructorOptions[] = opts.perch && isWebLink(link)

@@ -41,7 +41,7 @@ export function GeneralSection() {
       <SelectRow
         icon={<History size={18} strokeWidth={1.5} />}
         title="Mail kept on this computer"
-        description="How far back Flint downloads when it first syncs. Older mail loads when you reach the end of a list or search."
+        description="How far back Penfold downloads when it first syncs. Older mail loads when you reach the end of a list or search."
         value={s.sync.initialDays}
         choices={[30, 90, 180, 365, 730].map((days) => ({ value: days, label: days === 365 ? "1 year" : days === 730 ? "2 years" : `${days} days` }))}
         onChange={(v) => void save({ sync: { initialDays: v } })}

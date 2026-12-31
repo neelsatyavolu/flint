@@ -48,7 +48,7 @@ describe("connectAgent", () => {
   it("reports a missing token file as app not running", async () => {
     const err = await connectAgent({ dataDir: tempDir() }).listAccounts().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(AppNotRunningError);
-    expect(err).toMatchObject({ code: "network", message: "Flint isn't running. Open Flint, then try again." });
+    expect(err).toMatchObject({ code: "network", message: "Penfold isn't running. Open Penfold, then try again." });
   });
 
   it("reports a missing or dead socket as app not running", async () => {

@@ -1,5 +1,5 @@
 export const PHOTO_SIZE = 256;
-/** Largest file Flint will try to decode for a profile picture. */
+/** Largest file Penfold will try to decode for a profile picture. */
 export const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 
 /** The centered square inside a width x height image, as a source rectangle. */
@@ -16,7 +16,7 @@ export async function cropToSquare(file: Blob, size = PHOTO_SIZE): Promise<strin
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error("Flint couldn't read that image. Try a PNG or JPEG.");
+    throw new Error("Penfold couldn't read that image. Try a PNG or JPEG.");
   }
   try {
     const { sx, sy, side } = squareCrop(bitmap.width, bitmap.height);
@@ -24,7 +24,7 @@ export async function cropToSquare(file: Blob, size = PHOTO_SIZE): Promise<strin
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Flint couldn't process that image.");
+    if (!ctx) throw new Error("Penfold couldn't process that image.");
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, size, size);
     return canvas.toDataURL("image/png");

@@ -73,7 +73,7 @@ public actor MailScheduler {
         guard let rows = try? await store.listScheduled() else { return }
         for row in rows where row.status == .sending {
             if let failed = try? await store.updateScheduled(row.id, ScheduledSendPatch(
-                status: .failed, error: .some("Flint closed while this was sending. Check Sent before sending again."))) { emit(.send(failed)) }
+                status: .failed, error: .some("Penfold closed while this was sending. Check Sent before sending again."))) { emit(.send(failed)) }
         }
     }
 

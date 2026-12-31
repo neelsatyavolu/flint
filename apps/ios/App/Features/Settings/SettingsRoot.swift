@@ -75,7 +75,7 @@ private struct SettingsIndex: View {
                         link(.receipts, icon: .eye, title: sl("Read receipts"))
                         link(.devices, icon: .smartphone, title: PairingText.pl("Devices"))
                     }
-                    SettingsGroup(title: sl("Flint")) {
+                    SettingsGroup(title: sl("Penfold")) {
                         link(.about, icon: .fileText, title: sl("About"))
                     }
                 }

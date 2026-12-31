@@ -32,7 +32,7 @@ final class SchedulingTests: XCTestCase {
         app.buttons["composer.schedule"].tap()
         let note = element(app, "composer.schedule.note")
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        XCTAssertTrue(note.label.hasPrefix("Sends when Flint can run"), note.label)
+        XCTAssertTrue(note.label.hasPrefix("Sends when Penfold can run"), note.label)
         app.buttons["composer.schedule.tomorrow"].tap()
         let toast = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scheduled for'")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 15), "the toast says when it goes")

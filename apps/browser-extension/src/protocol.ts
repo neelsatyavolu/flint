@@ -1,9 +1,9 @@
 /**
- * FROZEN CONTRACT between the extension's content script, its background worker and the Flint native host.
+ * FROZEN CONTRACT between the extension's content script, its background worker and the Penfold native host.
  * Mirrors packages/core/src/codes/contract.ts (WireCode, NativeRequest, NativeResponse); this package has no
  * dependency on @flint/core, so the shapes are repeated here. Keep them identical.
  *
- *   content script --runtime.sendMessage(ContentRequest)--> background --runtime.sendNativeMessage(HOST_NAME, NativeRequest)--> flint native-host
+ *   content script --runtime.sendMessage(ContentRequest)--> background --runtime.sendNativeMessage(HOST_NAME, NativeRequest)--> penfold native-host
  *
  * Only the background worker may talk to the host (content scripts cannot use nativeMessaging). The background must
  * ignore messages whose sender.id is not its own extension and must build the NativeRequest itself (never forward

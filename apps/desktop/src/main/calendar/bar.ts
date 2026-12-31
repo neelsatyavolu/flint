@@ -131,7 +131,7 @@ export function createCalendarBar(opts: { panelUrl: string; appOrigin: string; g
     plan();
     if (next.menuBar && !tray) {
       tray = new Tray(nativeImage.createEmpty());
-      tray.setToolTip("Flint Calendar");
+      tray.setToolTip("Penfold Calendar");
       tray.on("click", () => { if (tray) panel.toggle(tray); });
       tray.on("right-click", () => {
         const call = meetingToJoin(events, Date.now());

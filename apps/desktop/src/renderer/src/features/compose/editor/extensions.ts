@@ -2,6 +2,7 @@ import type { Extensions } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
+import { Proofread } from "./proofPlugin";
 import { Signature } from "./SignatureNode";
 
 export function createExtensions(placeholder: string): Extensions {
@@ -15,5 +16,6 @@ export function createExtensions(placeholder: string): Extensions {
     Image.configure({ allowBase64: true, inline: false }),
     Placeholder.configure({ placeholder }),
     Signature,
+    Proofread,
   ];
 }

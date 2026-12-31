@@ -39,5 +39,7 @@ export const SEND_RETRY_BACKOFF_MS = [5_000, 30_000, 120_000] as const;
 export const POLL_FAST_MS = 10_000;
 export const POLL_FAST_WINDOW_MS = 10 * 60_000;
 export const POLL_SLOW_MS = 60_000;
+/** While nobody is looking at Penfold. */
+export const POLL_AWAY_MS = 5 * 60_000;
 export const POLL_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 export const SEEN_PING_MS = 10 * 60_000;

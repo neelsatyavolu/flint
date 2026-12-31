@@ -54,7 +54,7 @@
 .ok { color: var(--ok); }
 .muted { color: var(--fg-3); }
 .hint { color: var(--fg-3); max-width: 62ch; }
-/* What Flint will connect to, and the way to change it. */
+/* What Penfold will connect to, and the way to change it. */
 .detected { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 .editServers { flex: none; }
 .mono { font: 400 var(--text-data) / var(--lh-data) var(--font-ui); font-variant-numeric: tabular-nums; }

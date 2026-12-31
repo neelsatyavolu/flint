@@ -11,7 +11,7 @@ extension AppModel {
 
     /// First page of a list as a stream: a value now and again whenever mail changes. Cancel the iterating task to stop.
     func threadPages(_ query: ThreadQuery) -> AsyncThrowingStream<ThreadPage, Error> {
-        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Flint is still starting.")) } }
+        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Penfold is still starting.")) } }
         return service.threads(query)
     }
 
@@ -26,7 +26,7 @@ extension AppModel {
 
     /// A conversation as a stream: bodies that are not stored yet arrive as later values.
     func threadStream(_ id: ThreadID) -> AsyncThrowingStream<ThreadDetail, Error> {
-        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Flint is still starting.")) } }
+        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Penfold is still starting.")) } }
         return service.thread(id)
     }
 
@@ -52,12 +52,12 @@ extension AppModel {
     }
 
     func drafts() -> AsyncThrowingStream<[Draft], Error> {
-        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Flint is still starting.")) } }
+        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Penfold is still starting.")) } }
         return service.drafts()
     }
 
     func scheduled() -> AsyncThrowingStream<[ScheduledSend], Error> {
-        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Flint is still starting.")) } }
+        guard let service else { return AsyncThrowingStream { $0.finish(throwing: FlintError(.internal, "Penfold is still starting.")) } }
         return service.scheduled()
     }
 

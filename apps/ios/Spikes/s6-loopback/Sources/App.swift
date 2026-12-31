@@ -24,7 +24,7 @@ final class Loopback: NSObject, ASWebAuthenticationPresentationContextProviding,
                     let path = first.split(separator: " ").dropFirst().first.map { String($0.split(separator: "?").first ?? "") } ?? "?"
                     let hasCode = first.contains("code=")
                     log("LISTENER got request path=\(path) hasCode=\(hasCode) from \(c.endpoint)")
-                    let body = "<html><body>Signed in. You can return to Flint.</body></html>"
+                    let body = "<html><body>Signed in. You can return to Penfold.</body></html>"
                     let resp = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
                     c.send(content: Data(resp.utf8), completion: .contentProcessed { _ in c.cancel() })
                 }

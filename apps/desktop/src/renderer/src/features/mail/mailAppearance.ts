@@ -18,7 +18,7 @@ export type MailAppearance = {
   /** True while the original colors are shown. */
   showingOriginal: boolean;
   toggleOriginal: () => void;
-  /** The message in Flint's own type, when that is how it shows. Quoted history is clean too unless it would lose something. */
+  /** The message in Penfold's own type, when that is how it shows. Quoted history is clean too unless it would lose something. */
   clean: { body: string; quoted: { html: string; clean: boolean } | null } | null;
   /** Clean view works for this message, so the choice between it and the original is offered. */
   canClean: boolean;

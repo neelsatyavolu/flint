@@ -13,7 +13,7 @@ import styles from "../settings.module.css";
 /** Status line text and tone for each state. Exported for tests. */
 export function autofillState(s: AutofillStatus | undefined): { text: string; tone: "ok" | "muted" | "err" } {
   if (!s) return { text: "Checking…", tone: "muted" };
-  if (!s.supported) return { text: "Not available in this build of Flint", tone: "muted" };
+  if (!s.supported) return { text: "Not available in this build of Penfold", tone: "muted" };
   const text: Record<AutofillState, string> = {
     off: "Off",
     unavailable: "Starting…",
@@ -23,7 +23,7 @@ export function autofillState(s: AutofillStatus | undefined): { text: string; to
   return { text: text[s.state], tone: s.state === "ready" ? "ok" : s.state === "needs_permission" ? "err" : "muted" };
 }
 
-/** While the permission is missing, look again this often: the grant happens in System Settings and Flint gets no event for it. */
+/** While the permission is missing, look again this often: the grant happens in System Settings and Penfold gets no event for it. */
 export const PERMISSION_POLL_MS = 1500;
 
 export function AutofillBlock() {
@@ -35,7 +35,7 @@ export function AutofillBlock() {
   const a = status.data;
   const { refetch } = status;
 
-  // The permission is granted in System Settings, so look again whenever the user comes back to Flint.
+  // The permission is granted in System Settings, so look again whenever the user comes back to Penfold.
   useEffect(() => {
     window.addEventListener("focus", refetch);
     return () => window.removeEventListener("focus", refetch);
@@ -53,7 +53,7 @@ export function AutofillBlock() {
     try {
       const next = await flint.requestAutofillPermission();
       refetch();
-      if (next.state !== "ready") setMsg({ ok: true, text: "Switch on Flint in the Accessibility list, then come back here." });
+      if (next.state !== "ready") setMsg({ ok: true, text: "Switch on Penfold in the Accessibility list, then come back here." });
     } catch (err) {
       setMsg({ ok: false, text: errorText(err, "Couldn't ask for Accessibility permission.") });
     }
@@ -98,7 +98,7 @@ export function AutofillBlock() {
           {a?.supported && a.state === "needs_permission" ? <Button variant="primary" onClick={() => void enable()}>Enable</Button> : null}
         </div>
       </SettingsRow>
-      <SettingsRow icon={<Keyboard size={18} strokeWidth={1.5} />} title="Fill shortcut" description="Types your newest code into the focused field, even when Flint didn't recognize it as a code field.">
+      <SettingsRow icon={<Keyboard size={18} strokeWidth={1.5} />} title="Fill shortcut" description="Types your newest code into the focused field, even when Penfold didn't recognize it as a code field.">
         <div className={styles.inline}>
           {capturing ? (
             <Button variant="ghost" autoFocus aria-label="Shortcut" onKeyDown={onShortcutKey} onBlur={() => setCapturing(false)}>Press keys… (Esc cancels, Delete turns off)</Button>
@@ -119,5 +119,5 @@ export function AutofillBlock() {
 }
 
 function permissionDescription(): string {
-  return "Only while a code is waiting, Flint reads the focused field's label and the page address, and turns on accessibility support in Chromium apps. It never reads your typing or clipboard.";
+  return "Only while a code is waiting, Penfold reads the focused field's label and the page address, and turns on accessibility support in Chromium apps. It never reads your typing or clipboard.";
 }

@@ -10,7 +10,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Flint</string>
+	<string>Penfold</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -51,13 +51,13 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-	<string>Flint adds an event to your calendar when you choose Add to Calendar on an invitation.</string>
+	<string>Penfold adds an event to your calendar when you choose Add to Calendar on an invitation.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Flint uses the camera to scan the pairing code shown on your Mac and to attach photos you choose to take.</string>
+	<string>Penfold uses the camera to scan the pairing code shown on your Mac and to attach photos you choose to take.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Flint uses Face ID to unlock the app when you turn on the app lock.</string>
+	<string>Penfold uses Face ID to unlock the app when you turn on the app lock.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Flint connects to your Mac on this network to copy your accounts and settings to this iPhone.</string>
+	<string>Penfold connects to your Mac on this network to copy your accounts and settings to this iPhone.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Geist-Regular.ttf</string>

@@ -24,13 +24,13 @@ describe("built binary", () => {
   it("prints help", async () => {
     const r = await flint(["--help"], {});
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("Usage: flint");
+    expect(r.stdout).toContain("Usage: penfold");
     expect(readShebang()).toBe("#!/usr/bin/env node");
   });
-  it("exits 2 when Flint isn't running", async () => {
+  it("exits 2 when Penfold isn't running", async () => {
     const r = await flint(["status"], { FLINT_DATA_DIR: tempDir() });
     expect(r.status).toBe(2);
-    expect(r.stderr).toBe("Flint isn't running. Open Flint, then try again.\n");
+    expect(r.stderr).toBe("Penfold isn't running. Open Penfold, then try again.\n");
   });
 
   describe("against a live server", () => {
@@ -50,7 +50,7 @@ describe("built binary", () => {
     it("round-trips a command and logs it under --as", async () => {
       const r = await flint(["archive", "1", "2", "3", "--as", "claude"], { FLINT_DATA_DIR: dir });
       expect(r.status).toBe(0);
-      expect(r.stdout).toBe("Archived 3 threads. Undo: flint undo u\n");
+      expect(r.stdout).toBe("Archived 3 threads. Undo: penfold undo u\n");
       expect(activity).toContain("claude|Archived 3 threads|ok");
     });
     it("lists accounts and labels activity from FLINT_AGENT", async () => {

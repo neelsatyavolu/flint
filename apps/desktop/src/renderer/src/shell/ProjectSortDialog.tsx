@@ -11,7 +11,7 @@ const MODES: { value: ProjectSortMode; label: string }[] = [
 ];
 const EXPLAIN: Record<ProjectSortMode, string> = {
   off: "Conversations are listed by date.",
-  smart: "Flint picks categories from the mail in this project, such as Flights, Lodging and Dining for a trip.",
+  smart: "Penfold picks categories from the mail in this project, such as Flights, Lodging and Dining for a trip.",
   custom: "Say which categories you want, and what to split further.",
 };
 const EXAMPLE = "Categorize by Activities, Dining, Transportation, or Other. Split Dining by city, like Kyoto and Tokyo.";

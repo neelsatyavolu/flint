@@ -9,7 +9,7 @@ struct DevicesPage: View {
         SettingsPage(title: PairingText.pl("Devices"), identifier: "devices") {
             SettingsGroup(
                 title: PairingText.pl("Mac"),
-                note: PairingText.pl("Copy your accounts, signatures, templates, rules and blocked senders from Flint on your Mac. It goes over Wi-Fi and is encrypted; nothing passes through a server.")
+                note: PairingText.pl("Copy your accounts, signatures, templates, rules and blocked senders from Penfold on your Mac. It goes over Wi-Fi and is encrypted; nothing passes through a server.")
             ) {
                 Button { showing = true } label: {
                     SettingsRowLayout(icon: .smartphone, title: PairingText.pl("Set up from your Mac"), detail: lastDetail) {

@@ -21,7 +21,7 @@ const MAX_PAGES = 3;
 const API_NOT_ENABLED = "Google Calendar is not turned on for this Google client. Enable the Google Calendar API in the Google Cloud project, then try again.";
 
 /** The 403 for a token that lacks the calendar scope. Only this error (not a 401) means the grant is gone. */
-export const SCOPE_MISSING_MESSAGE = "Flint needs permission to use Google Calendar. Connect Google Calendar and try again.";
+export const SCOPE_MISSING_MESSAGE = "Penfold needs permission to use Google Calendar. Connect Google Calendar and try again.";
 export const isScopeMissing = (e: unknown): boolean => e instanceof FlintError && e.code === "auth" && e.message === SCOPE_MISSING_MESSAGE;
 
 /** Maps a Google error reply to the FlintError the service understands (see GoogleCalendarClient). */
@@ -127,7 +127,7 @@ export function createGoogleCalendarClient(opts: { fetch: CalendarFetch }): Goog
         const done = res.data as ApiEvent;
         return { eventId: done.id ?? fresh.id!, htmlLink: done.htmlLink ?? fresh.htmlLink ?? null };
       }
-      throw new FlintError("conflict", "The event changed while Flint was answering. Try again.");
+      throw new FlintError("conflict", "The event changed while Penfold was answering. Try again.");
     },
 
     async listEvents({ accessToken, from, to }) {

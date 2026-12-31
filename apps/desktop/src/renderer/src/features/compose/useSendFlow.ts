@@ -57,8 +57,8 @@ function armUndoKey(scheduledId: number, toast: ToastApi, toastId: number, windo
   return () => disarm(entry);
 }
 
-/** Send, validation and the undo toast, shared by the full composer and the inline reply. */
-export function useSendFlow(session: Session, onSent: () => void) {
+/** Send, validation and the undo toast, shared by the full composer and the inline reply. `beforeSend` finishes whatever is still changing the text. */
+export function useSendFlow(session: Session, onSent: () => void, beforeSend?: () => void) {
   const toast = useToast();
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -96,6 +96,7 @@ export function useSendFlow(session: Session, onSent: () => void) {
   /** Waits a tick so a half-typed recipient commits first, then validates and sends. `skip` lists soft stops already confirmed. */
   const attempt = useCallback(
     async (opts?: SendOpts, skip: SoftStop[] = []) => {
+      beforeSend?.();
       await new Promise((r) => setTimeout(r, 0));
       const f = session.getFields();
       if (!f || sending) return;
@@ -105,7 +106,7 @@ export function useSendFlow(session: Session, onSent: () => void) {
       setProblem(null);
       await deliver(opts);
     },
-    [deliver, sending, session],
+    [beforeSend, deliver, sending, session],
   );
 
   /** "Send anyway" from the confirm dialog: retries the interrupted send with this stop confirmed. */

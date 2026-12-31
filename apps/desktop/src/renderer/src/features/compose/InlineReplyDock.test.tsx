@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import * as motion from "../../lib/motion";
 import { flint } from "../../lib/api";
 import { shortcuts } from "../../lib/shortcuts";
 import type { AppCommands } from "../../shell/useAppCommands";
@@ -58,6 +59,35 @@ describe("InlineReplyDock", () => {
       expect(screen.getByRole("button", { name: new RegExp(name.replace("+", "\\+"), "i") })).toBeTruthy();
     }
     expect(screen.getByRole("button", { name: /^Send from / })).toBeTruthy();
+  });
+
+  it("proofreads what was written, compares a fix, and puts everything back", async () => {
+    await mountDock("reply", { seedText: "I recieved it and will reply tommorow." });
+    await screen.findByText(/recieved/);
+    fireEvent.keyDown(screen.getByRole("region", { name: "Reply" }), { key: ";", metaKey: true });
+    const bar = await screen.findByRole("group", { name: "Proofread" });
+    expect(bar.textContent).toContain("Reading it over");
+    await waitFor(() => expect(bar.textContent).toContain("2 fixes"), { timeout: 4000 });
+    const text = () => screen.getByRole("textbox", { name: "Reply" }).textContent;
+    expect(text()).toContain("I received it and will reply tomorrow.");
+    fireEvent.click(await screen.findByRole("button", { name: "Undo all" }));
+    await waitFor(() => expect(text()).toContain("I recieved it and will reply tommorow."));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Proofread" })).toBeNull());
+  });
+
+  it("never saves a half corrected reply when it closes while the fixes are landing", async () => {
+    const animate = vi.spyOn(motion, "canAnimate").mockReturnValue(true);
+    const { onClose } = await mountDock("reply", { seedText: "I recieved it and will definately reply tommorow." });
+    await screen.findByText(/recieved/);
+    fireEvent.click(screen.getByRole("button", { name: /^Proofread/ }));
+    await waitFor(() => expect(document.querySelectorAll(".flint-fix")).toHaveLength(1), { timeout: 4000, interval: 10 });
+    fireEvent.click(screen.getByRole("button", { name: /^Close and keep draft/ }));
+    animate.mockRestore();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const { draftId } = onClose.mock.calls[0]![0];
+    const { html } = await flint.getDraft(draftId);
+    expect(html).toContain("I received it and will definitely reply tomorrow.");
+    expect(html).not.toContain("flint-fix");
   });
 
   it("sends on Cmd+Enter and reports sent", async () => {

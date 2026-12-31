@@ -1,0 +1,13 @@
+# Sends flint.xanom.co (the site until 1.5.0, when Penfold was called Flint) and www to penfoldmail.com, path included.
+# Deploy with: cd site/old-domain && npx wrangler deploy
+name = "flint-site"
+main = "redirect.js"
+compatibility_date = "2026-10-01"
+
+[[routes]]
+pattern = "flint.xanom.co"
+custom_domain = true
+
+[[routes]]
+pattern = "www.penfoldmail.com"
+custom_domain = true

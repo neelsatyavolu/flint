@@ -28,7 +28,7 @@ export function DevicesSection() {
   };
 
   return (
-    <SectionPage title="Devices" description="Set up Flint on your iPhone from this Mac. Everything goes over your local network, encrypted, and nothing is stored on a server.">
+    <SectionPage title="Devices" description="Set up Penfold on your iPhone from this Mac. Everything goes over your local network, encrypted, and nothing is stored on a server.">
       {pairing ? (
         <>
           <div className={styles.row}>
@@ -57,10 +57,10 @@ export function DevicesSection() {
               ))
             )}
           </div>
-          <p className={`${styles.muted} ${styles.padTop}`}>Flint keeps only the name and date. The iPhone keeps its own copy, and removing it here changes nothing on the phone.</p>
+          <p className={`${styles.muted} ${styles.padTop}`}>Penfold keeps only the name and date. The iPhone keeps its own copy, and removing it here changes nothing on the phone.</p>
         </>
       ) : (
-        <p className={styles.empty}>Setting up an iPhone works in the Flint app for Mac.</p>
+        <p className={styles.empty}>Setting up an iPhone works in the Penfold app for Mac.</p>
       )}
     </SectionPage>
   );

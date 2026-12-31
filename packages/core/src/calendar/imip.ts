@@ -69,7 +69,7 @@ export function buildReplyIcs(input: ImipReplyInput, organizer: Address): string
   const { invite, attendee, response, note, now } = input;
   const lines: string[] = [
     "BEGIN:VCALENDAR",
-    "PRODID:-//Flint//Flint Mail//EN",
+    "PRODID:-//Penfold//Penfold Mail//EN",
     "VERSION:2.0",
     "CALSCALE:GREGORIAN",
     "METHOD:REPLY",

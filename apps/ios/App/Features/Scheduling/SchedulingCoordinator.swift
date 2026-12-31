@@ -2,7 +2,7 @@ import FlintModel
 import Foundation
 
 /// Keeps the local notifications that back scheduling in step with the queue: a "Ready to send" reminder for send later (the
-/// fallback when iOS never gave Flint time to run), a follow-up reminder per message, and snooze wake-ups. The service does the
+/// fallback when iOS never gave Penfold time to run), a follow-up reminder per message, and snooze wake-ups. The service does the
 /// real work while the app runs; these cover the time when it does not.
 @MainActor
 final class SchedulingCoordinator {

@@ -1,9 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <rect x="100" y="100" width="824" height="824" rx="185" fill="#171716"/>
-  <!-- An F struck from three pieces of flint; the short one is lit. ui/FlintMark.tsx has the same shapes. -->
-  <g transform="translate(512 512) scale(1.06) translate(-523 -535)" fill="#F4F3F0" stroke="#F4F3F0" stroke-width="22" stroke-linejoin="round">
-    <polygon points="330,300 716,300 640,416 446,416"/>
-    <polygon points="330,356 440,470 440,724 330,770"/>
-    <polygon points="492,486 640,486 580,590 492,590" fill="#FF7A4D" stroke="#FF7A4D"/>
-  </g>
+  <!-- An envelope whose flap is a pen nib. ui/FlintMark.tsx has the same shapes. -->
+  <g transform="translate(512 512) scale(1.32) translate(-256 -256)"><defs><mask id="m"><rect width="512" height="512" fill="#fff"/><path d="M0,0 H512 V96 L404,166 C388,177 378,188 366,204 C336,246 302,292 264,333 Q256,341 248,333 C210,292 176,246 146,204 C134,188 124,177 108,166 L0,96 Z" fill="#000" stroke="#000" stroke-width="28" stroke-linejoin="round"/></mask><mask id="mn"><rect width="512" height="512" fill="#fff"/><circle cx="256" cy="198" r="25.0" fill="#000"/><path d="M256,198 V360" stroke="#000" stroke-width="14"/></mask><clipPath id="mc"><rect x="56" y="96" width="400" height="320" rx="64"/></clipPath></defs><g clip-path="url(#mc)"><rect x="56" y="96" width="400" height="320" fill="#F4F3F0" mask="url(#m)"/><path d="M0,0 H512 V96 L404,166 C388,177 378,188 366,204 C336,246 302,292 264,333 Q256,341 248,333 C210,292 176,246 146,204 C134,188 124,177 108,166 L0,96 Z" fill="#FF7A4D" mask="url(#mn)"/></g></g>
 </svg>

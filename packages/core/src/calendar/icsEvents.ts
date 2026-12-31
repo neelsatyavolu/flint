@@ -20,7 +20,7 @@ export const occurrenceKey = (at: number, allDay: boolean): string => {
   return allDay ? iso.slice(0, 10).replaceAll("-", "") : iso.replace(/[-:]|\.\d{3}/g, "");
 };
 
-/** One VEVENT of a file as Flint reads invitations, plus what a calendar shows on top. */
+/** One VEVENT of a file as Penfold reads invitations, plus what a calendar shows on top. */
 type Read = { invite: ParsedInvite; alerts: number[] | null; busy: boolean; status: RemoteEvent["status"]; recurrenceAt: number | null };
 
 function read(cal: Comp, ev: Comp, own: readonly string[], now: number): Read | null {
@@ -192,7 +192,7 @@ export type WriteContext = { organizer: Address; now: number; newUid: () => stri
 export function newIcs(input: CalendarEventInput, c: WriteContext): { uid: string; ics: string } {
   const cal = new ICAL.Component("vcalendar");
   cal.addPropertyWithValue("version", "2.0");
-  cal.addPropertyWithValue("prodid", "-//Flint//Flint Calendar//EN");
+  cal.addPropertyWithValue("prodid", "-//Penfold//Penfold Calendar//EN");
   const ev = new ICAL.Component("vevent");
   const uid = c.newUid();
   ev.addPropertyWithValue("uid", uid);

@@ -3,7 +3,7 @@ import type { UpdateSnapshot, UpdateStatus } from "../preload/update-status";
 
 type UpdaterEvent = "update-available" | "update-not-available" | "download-progress" | "update-downloaded" | "error";
 
-/** The part of electron-updater's AppUpdater that Flint uses (injected so the flow is testable). */
+/** The part of electron-updater's AppUpdater that Penfold uses (injected so the flow is testable). */
 export type UpdaterLike = {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
@@ -32,7 +32,7 @@ const INSTALL_TIMEOUT_MS = 2 * 60 * 1000;
 
 const describe = (err: unknown): string => {
   const raw = err instanceof Error ? err.message : String(err);
-  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|net::ERR_/i.test(raw)) return "Flint couldn't reach GitHub. Check your connection and try again.";
+  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|net::ERR_/i.test(raw)) return "Penfold couldn't reach GitHub. Check your connection and try again.";
   return raw.split("\n")[0]!.slice(0, 200);
 };
 
@@ -41,7 +41,7 @@ export type UpdateMode = "restart" | "auto" | "ask" | "manual";
 /**
  * Updates from GitHub Releases. Background checks run on launch and every hour unless the mode is "manual". The window
  * shows a card while a version downloads and when it is ready; it installs on Restart now or on the next quit. In
- * "restart", a downloaded update quits and relaunches Flint straight away, even mid-session (drafts are flushed first).
+ * "restart", a downloaded update quits and relaunches Penfold straight away, even mid-session (drafts are flushed first).
  */
 export function createUpdateController(deps: {
   updater: UpdaterLike;
@@ -50,7 +50,7 @@ export function createUpdateController(deps: {
   onStatus: (status: UpdateSnapshot) => void;
   /** Runs before the installer takes over (the app stops its service so nothing blocks the quit). */
   beforeInstall?: () => Promise<void>;
-  /** The installer gave up after beforeInstall stopped the app's service. Flint has to start again to be usable. */
+  /** The installer gave up after beforeInstall stopped the app's service. Penfold has to start again to be usable. */
   installFailed?: () => void;
   /** Shown from the start: why the update before this launch did not go in. */
   problem?: string;
@@ -58,7 +58,7 @@ export function createUpdateController(deps: {
   getMode?: () => UpdateMode;
   /** An update is ready and waiting. Once per version. */
   announce?: (version: string) => void;
-  /** A notice for "restart" mode, shown just before Flint quits to install. */
+  /** A notice for "restart" mode, shown just before Penfold quits to install. */
   restarting?: (version: string) => void;
 }): UpdateController {
   const { updater, currentVersion, onStatus, beforeInstall, announce, restarting } = deps;

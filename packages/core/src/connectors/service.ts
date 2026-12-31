@@ -229,7 +229,7 @@ export class ConnectorService {
     try {
       let m = store.getMessage(id);
       if (!m) { finish("skipped"); return; }
-      // Fetch a body only for mail its headers already match, or recent mail Flint downloads anyway.
+      // Fetch a body only for mail its headers already match, or recent mail Penfold downloads anyway.
       if (!matches(connection.manifest, m) && !this.#mayFetchBody(connection.manifest, m)) { finish("skipped"); return; }
       if (!m.bodyLoaded) await ensureBodies([id]);
       m = store.getMessage(id);

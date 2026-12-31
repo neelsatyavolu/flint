@@ -122,7 +122,7 @@ describe("compose", () => {
     });
     expect(f.calls.find((c) => c.method === "updateDraft")?.params).toEqual([12, { cc: [addr("", "d@e.co")] }]);
     expect(r.out).toContain("Draft 12 created.");
-    expect(r.out).toContain("flint send 12");
+    expect(r.out).toContain("penfold send 12");
   });
   it("validates recipients and body options", async () => {
     const f = fakeClient({ createDraft: draft });
@@ -183,7 +183,7 @@ describe("actions", () => {
     const r = await exec([cmd, "1", "2"], f);
     expect(f.calls[0]).toEqual({ method, params });
     expect(r.out).toContain("2 threads");
-    expect(r.out).toContain("Undo: flint undo u");
+    expect(r.out).toContain("Undo: penfold undo u");
   });
   it.each([
     ["mute", "setMuted", [[1, 2], true]],
@@ -198,12 +198,12 @@ describe("actions", () => {
     const f = fakeClient({ snooze: { undoToken: "u" } });
     const r = await exec(["snooze", "5", "tomorrow"], f);
     expect(f.calls[0]).toEqual({ method: "snooze", params: [[5], new Date(2026, 9, 26, 8).getTime()] });
-    expect(r.out).toBe("Snoozed thread 5 until 2026-10-26 08:00. Undo: flint undo u\n");
+    expect(r.out).toBe("Snoozed thread 5 until 2026-10-26 08:00. Undo: penfold undo u\n");
     expect((await exec(["snooze", "5", "yesterday"], f)).code).toBe(1);
   });
   it("categorizes a thread, optionally for the sender", async () => {
     const f = fakeClient({ setCategory: { undoToken: "u" } });
-    expect((await exec(["categorize", "7", "Notifications"], f)).out).toBe("Moved thread 7 to notifications. Undo: flint undo u\n");
+    expect((await exec(["categorize", "7", "Notifications"], f)).out).toBe("Moved thread 7 to notifications. Undo: penfold undo u\n");
     expect(f.calls.at(-1)).toEqual({ method: "setCategory", params: [[7], "notifications", undefined] });
     await exec(["categorize", "7", "people", "--sender"], f);
     expect(f.calls.at(-1)).toEqual({ method: "setCategory", params: [[7], "people", { sender: true }] });
@@ -212,7 +212,7 @@ describe("actions", () => {
 
   it("moves to a folder, by name or inbox", async () => {
     const f = fakeClient({ getThread: thread, listFolders: [{ id: 4, name: "Receipts", path: "Receipts", role: null }, { id: 5, name: "Archive", path: "A", role: "archive" }], moveToFolder: { undoToken: "u" }, moveToInbox: { undoToken: "u" } });
-    expect((await exec(["move", "7", "receipts"], f)).out).toBe("Moved thread 7 to Receipts. Undo: flint undo u\n");
+    expect((await exec(["move", "7", "receipts"], f)).out).toBe("Moved thread 7 to Receipts. Undo: penfold undo u\n");
     expect(f.calls.at(-1)).toEqual({ method: "moveToFolder", params: [[7], 4] });
     await exec(["move", "7", "archive"], f);
     expect(f.calls.at(-1)?.params).toEqual([[7], 5]);
@@ -230,7 +230,7 @@ describe("misc commands", () => {
       listAccounts: [{ id: "a1", email: "me@x.co", name: "Me", provider: "gmail", enabled: true }],
     });
     const s = await exec(["status"], f);
-    expect(s.out).toContain("Flint is running.");
+    expect(s.out).toContain("Penfold is running.");
     expect(s.out).toContain("me@x.co  idle, last sync 10:00");
     expect(s.out).toContain("awaiting approval 1");
     expect((await exec(["accounts"], f)).out).toMatch(/a1\s+me@x.co\s+Me\s+gmail\s+yes/);
@@ -290,7 +290,7 @@ describe("errors and exit codes", () => {
     const f = fakeClient({ listAccounts: () => { throw new AppNotRunningError(); } });
     const r = await exec(["accounts"], f);
     expect(r.code).toBe(2);
-    expect(r.err).toBe("Flint isn't running. Open Flint, then try again.\n");
+    expect(r.err).toBe("Penfold isn't running. Open Penfold, then try again.\n");
   });
   it("maps other errors to exit 1, as JSON with --json", async () => {
     const f = fakeClient({ getThread: () => { throw new FlintError("permission", "Agents can't do this."); } });
@@ -313,7 +313,7 @@ describe("errors and exit codes", () => {
     const h = await exec(["help", "send"], fakeClient());
     expect(h.code).toBe(0);
     expect(h.out).toContain("Examples:");
-    expect((await exec(["--help"], fakeClient())).out).toContain("Usage: flint");
+    expect((await exec(["--help"], fakeClient())).out).toContain("Usage: penfold");
   });
   it("prints the agent guide", async () => {
     const r = await exec(["help", "agents"], fakeClient());

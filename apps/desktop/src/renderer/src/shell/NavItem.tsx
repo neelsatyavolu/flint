@@ -15,6 +15,8 @@ export type NavItemProps = {
   depth?: 0 | 1;
   expandable?: boolean;
   expanded?: boolean;
+  /** What the chevron opens, for screen readers, when the label alone doesn't say. */
+  expandLabel?: string;
   onToggle?: () => void;
   onClick: () => void;
   rail?: boolean;
@@ -77,7 +79,7 @@ function tailStart(label: string): number {
 }
 
 /** One 32px sidebar row. An expandable row swaps its icon for a chevron on hover or focus. In rail mode only the icon shows, with the label in a tooltip. */
-export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expandable, expanded, onToggle, onClick, rail, shortcut, middleEllipsis, countNoun, onDropThreads }: NavItemProps) {
+export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expandable, expanded, expandLabel = label, onToggle, onClick, rail, shortcut, middleEllipsis, countNoun, onDropThreads }: NavItemProps) {
   const drop = useThreadDrop(onDropThreads);
   const ariaLabel = navAriaLabel(label, count, countNoun);
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -121,7 +123,7 @@ export function NavItem({ icon, label, count = 0, tone, active, depth = 0, expan
         <button
           type="button"
           className={clsx(styles.chevron, expanded && styles.chevronOpen)}
-          aria-label={expanded ? `Collapse ${label}` : `Expand ${label}`}
+          aria-label={expanded ? `Collapse ${expandLabel}` : `Expand ${expandLabel}`}
           aria-expanded={expanded}
           onClick={onToggle}
         >

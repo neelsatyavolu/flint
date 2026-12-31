@@ -56,7 +56,7 @@ struct InviteCardContent: View {
         case .cancelled: notice(String(localized: "The organizer cancelled this event.", table: "Invites"), id: "cancelled")
         case .past: notice(String(localized: "This event has ended.", table: "Invites"), id: "past")
         case .superseded: notice(String(localized: "A newer version of this invitation is in your mail.", table: "Invites"), id: "superseded")
-        case .counter: notice(String(localized: "This is a calendar message Flint can't answer.", table: "Invites"), id: "counter")
+        case .counter: notice(String(localized: "This is a calendar message Penfold can't answer.", table: "Invites"), id: "counter")
         case .reply:
             if let reply = invite.reply {
                 notice(FlintFormat.displayName(reply.from) + " " + InviteText.replyPhrase(reply.response), id: "reply", strong: true)
@@ -159,7 +159,7 @@ struct InviteCardContent: View {
             .accessibilityIdentifier("invite.addToCalendar.\(messageId)")
             if case .failed(let failure) = model.calendar {
                 Text(failure == .denied
-                     ? String(localized: "Calendar access is off. Allow Flint to add events in Settings.", table: "Invites")
+                     ? String(localized: "Calendar access is off. Allow Penfold to add events in Settings.", table: "Invites")
                      : String(localized: "Couldn't add the event. Try again.", table: "Invites"))
                     .flintText(.data, color: FlintColor.danger)
                     .accessibilityIdentifier("invite.calendarError.\(messageId)")

@@ -166,24 +166,24 @@
         }
       }
     },
-    "Flint couldn't start": {
+    "Penfold couldn't start": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint couldn't start"
+            "value": "Penfold couldn't start"
           }
         }
       }
     },
-    "Flint is locked": {
+    "Penfold is locked": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint is locked"
+            "value": "Penfold is locked"
           }
         }
       }
@@ -551,13 +551,13 @@
         }
       }
     },
-    "Unlock Flint": {
+    "Unlock Penfold": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unlock Flint"
+            "value": "Unlock Penfold"
           }
         }
       }

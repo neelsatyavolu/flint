@@ -229,9 +229,17 @@ export class ServerActions {
   }
 
   async #flag(locs: MessageLocation[], flag: string, on: boolean, op: string): Promise<ActionReport> {
-    const errors: ActionError[] = [];
-    await this.#each(groupByFolder(locs), op, errors, (c, g) =>
-      on ? c.messageFlagsAdd(uidSet(g), [flag], { uid: true }) : c.messageFlagsRemove(uidSet(g), [flag], { uid: true }));
+    let errors: ActionError[] = [];
+    const attempt = (): Promise<void> => this.#each(groupByFolder(locs), op, errors, async (c, g) => {
+      if (!on) return c.messageFlagsRemove(uidSet(g), [flag], { uid: true });
+      return keepsFlag(c, flag) ? c.messageFlagsAdd(uidSet(g), [flag], { uid: true }) : true;
+    });
+    await attempt();
+    // A connection that died while idle can answer the first command with a plain no. Flags can be set twice, so ask again.
+    if (errors.length > 0 && errors.every((e) => !e.unreachable)) {
+      errors = [];
+      await attempt();
+    }
     return report(errors);
   }
 
@@ -252,6 +260,12 @@ export class ServerActions {
       }
     }
   }
+}
+
+/** False when the open folder has no such flag (Proton Bridge has no \\Answered). Asking would only be refused, every time. */
+function keepsFlag(c: ImapFlow, flag: string): boolean {
+  const kept = c.mailbox ? c.mailbox.permanentFlags : undefined;
+  return !kept || kept.size === 0 || kept.has("\\*") || kept.has(flag);
 }
 
 /** Runs fn in the group's folder, unless its UIDs mean other messages there now. */

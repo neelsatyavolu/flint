@@ -2,7 +2,7 @@ import { z } from "zod";
 import { FlintError, type ServerConfig } from "../types";
 import { browserSignIn, postToken, type FetchLike } from "./oauth-loopback";
 
-// Outlook.com, Hotmail and Microsoft 365 no longer take passwords from mail apps. Flint is a public client: its ID is
+// Outlook.com, Hotmail and Microsoft 365 no longer take passwords from mail apps. Penfold is a public client: its ID is
 // not a secret and there is no client secret. The app registration's return address is http://localhost/oauth2callback.
 
 const AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0";

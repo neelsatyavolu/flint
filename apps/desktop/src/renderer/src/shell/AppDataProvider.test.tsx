@@ -37,7 +37,7 @@ describe("AppDataProvider", () => {
     vi.spyOn(flint, "getSettings").mockRejectedValueOnce(new Error("The database is locked."));
     const accounts = vi.spyOn(flint, "listAccounts").mockRejectedValueOnce(new Error("The database is locked."));
     render(<ToastProvider><AppDataProvider><Probe /></AppDataProvider></ToastProvider>);
-    await screen.findByText("Flint couldn't load your mail data");
+    await screen.findByText("Penfold couldn't load your mail data");
     expect(screen.getByText("The database is locked.")).toBeTruthy();
     await act(async () => { screen.getByRole("button", { name: "Try again" }).click(); });
     await screen.findByText(/accounts:\d+/);

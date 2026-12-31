@@ -15,7 +15,7 @@ export function notifyApi(ctx: ServiceContext): NotifyApi {
   return {
     async sendTestNotification() {
       ctx.platform.notify({
-        title: "Flint test notification",
+        title: "Penfold test notification",
         body: "If you can read this, new mail alerts are working.",
         sound: soundFor(ctx.getSettings().notifications),
       });

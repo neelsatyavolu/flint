@@ -72,7 +72,7 @@ export function CalendarDetail({ calendar, onRename, onAddresses, onRemove, onSi
           </div>
           <Dialog open={confirm} onClose={() => setConfirm(false)} title="Remove this calendar?"
             footer={<><Button variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button><Button variant="danger" disabled={busy} onClick={() => void run(async () => { await onRemove(); setConfirm(false); })}>Remove</Button></>}>
-            <p className={styles.prose}>Flint forgets the sign-in for {calendar.name}. Your events stay with your provider. Invitations to these addresses are answered by email again.</p>
+            <p className={styles.prose}>Penfold forgets the sign-in for {calendar.name}. Your events stay with your provider. Invitations to these addresses are answered by email again.</p>
           </Dialog>
         </>
       )}

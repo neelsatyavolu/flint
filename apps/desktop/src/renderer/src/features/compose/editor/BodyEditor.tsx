@@ -4,6 +4,7 @@ import type { Signature } from "@flint/core";
 import { swapSignatureHtml } from "../signature";
 import { aiTextToHtml } from "./aiHtml";
 import { createExtensions } from "./extensions";
+import { proofBlocks, type ProofBlock } from "./proofPlugin";
 import { sanitizePastedHtml } from "./sanitize";
 import { FormatBar } from "./FormatBar";
 import "./editor.css";
@@ -23,6 +24,9 @@ export type BodyEditorHandle = {
   /** Inserts trusted HTML (templates) at the cursor. */
   insertHtml(html: string): void;
   setSignature(signature: Signature | null): void;
+  editor(): Editor | null;
+  /** The paragraphs a proofread covers. */
+  proofBlocks(): ProofBlock[];
 };
 
 type Props = {
@@ -141,6 +145,8 @@ export function BodyEditor({ initialHtml, placeholder = "Enter text", onChange, 
         if (!e) return;
         e.commands.setContent(withLeadingParagraph(swapSignatureHtml(e.getHTML(), signature)), { emitUpdate: true });
       },
+      editor: () => editorRef.current,
+      proofBlocks: () => (editorRef.current ? proofBlocks(editorRef.current) : []),
     }),
     [],
   );

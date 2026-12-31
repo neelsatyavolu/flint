@@ -31,7 +31,7 @@ describe("linkMenuTemplate", () => {
       .toEqual(["Open Link", "separator", "Copy Link"]);
   });
 
-  it("shows no menu for anything that isn't a link Flint opens", () => {
+  it("shows no menu for anything that isn't a link Penfold opens", () => {
     for (const link of ["", "javascript:alert(1)", "file:///etc/hosts", "about:blank", "not a url"]) {
       expect(linkMenuTemplate(link, { perch: true, ...actions() })).toBeNull();
     }

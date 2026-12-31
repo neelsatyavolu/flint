@@ -12,7 +12,7 @@ const log = logger("ipc");
 
 export type IpcDeps = {
   getWindow: () => BrowserWindow | null;
-  /** Flint's other windows that may call: the menu bar panel and the meeting alert. */
+  /** Penfold's other windows that may call: the menu bar panel and the meeting alert. */
   getPanels: () => BrowserWindow[];
   getService: () => FlintService | null;
   /** Null in builds that do not update themselves. */
@@ -24,13 +24,13 @@ export type IpcDeps = {
   pairing: { dataDir: string; secrets: SecretStore };
 };
 
-/** Registers the IPC handlers. Only the top frame of Flint's own windows may call. */
+/** Registers the IPC handlers. Only the top frame of Penfold's own windows may call. */
 export function registerIpc(deps: IpcDeps): void {
   const matchesOrigin = createOriginMatcher(deps.appOrigin);
   const trusted = (e: IpcMainInvokeEvent): boolean => {
     const win = deps.getWindow();
     if (![win, ...deps.getPanels()].some((w) => w && !w.isDestroyed() && e.sender === w.webContents)) return false;
-    // A frame inside a page (mail) never calls, even from Flint's own origin.
+    // A frame inside a page (mail) never calls, even from Penfold's own origin.
     return e.senderFrame?.parent === null && matchesOrigin(e.senderFrame?.url);
   };
 
@@ -52,7 +52,7 @@ export function registerIpc(deps: IpcDeps): void {
     } catch (err) {
       return { ok: false, error: serializeError(err) };
     }
-    if (!service) return { ok: false, error: { code: "internal", message: "Flint is still starting" } };
+    if (!service) return { ok: false, error: { code: "internal", message: "Penfold is still starting" } };
     return dispatchCall(service as unknown as Record<string, (...a: unknown[]) => unknown>, method, args);
   });
 
@@ -82,14 +82,14 @@ export function registerIpc(deps: IpcDeps): void {
     await shell.openExternal(url);
   });
 
-  // Only an installed Flint may claim email links: macOS could not start a dev build from one.
+  // Only an installed Penfold may claim email links: macOS could not start a dev build from one.
   ipcMain.handle(CHANNELS.mailLinks, (e): boolean | null => {
     if (!trusted(e)) throw new Error("Not allowed");
     return app.isPackaged ? app.isDefaultProtocolClient("mailto") : null;
   });
   ipcMain.handle(CHANNELS.mailLinksTake, (e): void => {
     if (!trusted(e)) throw new Error("Not allowed");
-    if (!app.isPackaged || !app.setAsDefaultProtocolClient("mailto")) throw new Error("macOS didn't change it. Choose Flint in Mail, Settings, General, Default email reader.");
+    if (!app.isPackaged || !app.setAsDefaultProtocolClient("mailto")) throw new Error("macOS didn't change it. Choose Penfold in Mail, Settings, General, Default email reader.");
   });
 
   // The renderer names only the browser family; the folder comes from the service, never from the renderer.
@@ -98,7 +98,7 @@ export function registerIpc(deps: IpcDeps): void {
     const service = await resolveService();
     const status = await service?.browserHelperStatus();
     const folder = extensionFolder(status?.extensionDir ?? null, family);
-    if (!folder) throw new Error("This build of Flint doesn't include the browser extension.");
+    if (!folder) throw new Error("This build of Penfold doesn't include the browser extension.");
     shell.showItemInFolder(folder);
   });
 }

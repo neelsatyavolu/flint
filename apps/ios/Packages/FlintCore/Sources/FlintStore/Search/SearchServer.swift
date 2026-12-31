@@ -1,5 +1,5 @@
 // Parsed search to server-side queries (Gmail X-GM-RAW and plain IMAP SEARCH). Ported from packages/core/src/search/server.ts;
-// shared fixture: search.json. The local database applies Flint's exact rules to whatever the server returns.
+// shared fixture: search.json. The local database applies Penfold's exact rules to whatever the server returns.
 
 import Foundation
 
@@ -52,7 +52,7 @@ enum SearchServer {
         return "\(neg)label:\(word(label))"
     }
 
-    /// The query Gmail's X-GM-RAW understands for a parsed Flint search, or nil when there is nothing to ask the server.
+    /// The query Gmail's X-GM-RAW understands for a parsed Penfold search, or nil when there is nothing to ask the server.
     static func gmailRaw(_ p: ParsedSearch, calendar: Calendar = .current) -> String? {
         var parts: [String] = []
         for t in p.terms {

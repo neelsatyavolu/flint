@@ -1,8 +1,8 @@
 import { cleanup, launch, SHOTS, sleep } from "./lib/app.mts";
 import { join } from "node:path";
 
-// Boots the packaged Flint.app against a temp data dir and checks it reaches the welcome screen.
-const exe = new URL("../release/mac-arm64/Flint.app/Contents/MacOS/Flint", import.meta.url).pathname;
+// Boots the packaged Penfold.app against a temp data dir and checks it reaches the welcome screen.
+const exe = new URL("../release/mac-arm64/Penfold.app/Contents/MacOS/Penfold", import.meta.url).pathname;
 const l = await launch({ executablePath: exe, args: [] });
 let ok = false;
 try {

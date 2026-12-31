@@ -195,7 +195,7 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
     async addMicrosoftAccount(rawOptions) {
       const { sendOnly, accountId } = parse(microsoftOptions, rawOptions ?? {});
       const clientId = ctx.microsoftClientId();
-      if (!clientId) throw new FlintError("invalid", "This copy of Flint can't sign in with Microsoft. Install the latest version from flint.xanom.co.");
+      if (!clientId) throw new FlintError("invalid", "This copy of Penfold can't sign in with Microsoft. Install the latest version from penfoldmail.com.");
       const signIn = await (ctx.options.microsoftAuth ?? startMicrosoftAuth)({ clientId, openExternal: platform.openExternal, now: ctx.now, fetch: (url, init) => ctx.fetch(url, init) });
       const existing = store.getAccountByEmail(signIn.email);
       if (accountId !== undefined && existing?.id !== accountId) {

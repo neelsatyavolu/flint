@@ -6,12 +6,12 @@ import { buildThreadContext, neutralizeTags, stripQuotedAndSignature } from "./c
 import { planBundleSummary, planDigest, planNeedsReply } from "./digest";
 import type { AiContext } from "./ports";
 import {
-  composePrompt, quickRepliesPrompt, replyPrompt, rewritePrompt, summarizePrompt, translatePartsPrompt, translatePrompt, type Voice,
+  composePrompt, quickRepliesPrompt, PROOFREAD_PROMPT, replyPrompt, rewritePrompt, summarizePrompt, translatePartsPrompt, translatePrompt, type Voice,
 } from "./prompts";
-import { smallCompose, smallReplies, smallReply, smallSummary, type SmallPlan } from "./small";
+import { smallCompose, smallProofread, smallReplies, smallReply, smallSummary, type SmallPlan } from "./small";
 import type { ChatMessage, Effort } from "./stream";
 
-/** The most text one translateParts request takes; the window splits longer mail. */
+/** The most text one translateParts or proofread request takes; the window splits longer mail. */
 const MAX_PARTS_CHARS = 12_000;
 export const SUMMARY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const QUICK_REPLIES_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -70,6 +70,8 @@ export const aiTaskSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("quickReplies"), threadId }),
   z.object({ kind: z.literal("compose"), prompt: text(8000), draftId: z.number().int().positive().optional() }),
   z.object({ kind: z.literal("rewrite"), text: text(50_000), style: text(300) }),
+  z.object({ kind: z.literal("proofread"), parts: z.array(z.string().min(1).max(MAX_PARTS_CHARS)).min(1).max(100) })
+    .refine((t) => t.parts.reduce((n, p) => n + p.length, 0) <= MAX_PARTS_CHARS, "That is too much text to proofread at once."),
   z.object({
     kind: z.literal("translate"),
     text: text(50_000).optional(),
@@ -216,6 +218,14 @@ export async function planTask(task: AiTask, ctx: AiContext): Promise<TaskPlan> 
         messages: [{ role: "user", content: `<text>\n${neutralizeTags(task.text)}\n</text>` }],
         effort: "low",
         streamText: true,
+      };
+    case "proofread":
+      return {
+        system: PROOFREAD_PROMPT,
+        messages: [{ role: "user", content: `<text>\n${task.parts.map((p, i) => `[[${i + 1}]] ${neutralizeTags(p)}`).join("\n")}\n</text>` }],
+        effort: "low",
+        streamText: true,
+        small: smallProofread(task.parts.length),
       };
     case "translate": {
       if (task.threadId) {

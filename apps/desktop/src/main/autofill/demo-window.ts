@@ -1,7 +1,7 @@
 import { BrowserWindow } from "electron";
 import type { ScreenRect } from "@flint/core/autofill/contract";
 
-const PAGE = `<!doctype html><meta charset="utf-8"><title>Try Flint autofill</title>
+const PAGE = `<!doctype html><meta charset="utf-8"><title>Try Penfold autofill</title>
 <meta name="color-scheme" content="light dark">
 <style>
   :root { color-scheme: light dark; font: 13px -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -21,7 +21,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Try Flint autofill</ti
 export async function openDemoField(onClosed?: () => void, onMoved?: (field: ScreenRect) => void): Promise<ScreenRect> {
   const win = new BrowserWindow({
     width: 380, height: 240, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    title: "Try Flint autofill", show: false,
+    title: "Try Penfold autofill", show: false,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));

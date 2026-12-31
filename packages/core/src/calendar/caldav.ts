@@ -52,7 +52,7 @@ export function multistatus(text: string, base: string): DavEntry[] {
   try {
     root = parseXml(text);
   } catch {
-    throw new FlintError("invalid", "The calendar server sent an answer Flint could not read.");
+    throw new FlintError("invalid", "The calendar server sent an answer Penfold could not read.");
   }
   const entries: DavEntry[] = [];
   for (const r of descendants(root, "response")) {
@@ -104,14 +104,14 @@ export class CalDavClient {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const target = new URL(current);
       if (!sameSite(this.#origin, target) || (target.protocol !== "https:" && !isLoopback(target.hostname))) {
-        throw new FlintError("invalid", "The calendar server pointed Flint at a different site, so it stopped. Check the server address.");
+        throw new FlintError("invalid", "The calendar server pointed Penfold at a different site, so it stopped. Check the server address.");
       }
       let res: DavResponse;
       try {
         res = await this.opts.fetch(current, {
           method, redirect: "manual",
           headers: {
-            authorization: this.#auth, "user-agent": "Flint", accept: "application/xml, text/calendar, text/xml, */*",
+            authorization: this.#auth, "user-agent": "Penfold", accept: "application/xml, text/calendar, text/xml, */*",
             ...(init.body ? { "content-type": method === "PUT" ? "text/calendar; charset=utf-8" : "application/xml; charset=utf-8" } : {}),
             ...(init.depth ? { depth: init.depth } : {}), ...init.headers,
           },
@@ -227,7 +227,7 @@ export async function discover(client: CalDavClient, serverUrl: string): Promise
     } catch { /* not every server offers it */ }
   }
   // Only implicit scheduling (calendar-auto-schedule) makes the server tell the organizer when a PARTSTAT is PUT; a server with
-  // an outbox but without it expects the client to POST the reply itself, so Flint must still send the iMIP mail.
+  // an outbox but without it expects the client to POST the reply itself, so Penfold must still send the iMIP mail.
   const scheduling = /(^|[\s,])calendar-auto-schedule(\s*,|\s*$)/i.test(davHeader);
   return {
     principalUrl: principal, homeUrl: home, inboxUrl, outboxUrl, displayName: textOf(pe?.props.get("displayname")) || null, addresses,
@@ -292,7 +292,7 @@ export type PutResult = { ok: true; etag: string | null } | { ok: false; reason:
 /** PUT an event. `ifMatch` updates only that version; `ifNoneMatch` creates only when nothing is there. One of them is required. */
 export async function putEvent(client: CalDavClient, url: string, ics: string, cond: { ifMatch?: string | null; ifNoneMatch?: boolean }): Promise<PutResult> {
   const ifMatch = strongEtag(cond.ifMatch);
-  if (!ifMatch && !cond.ifNoneMatch) throw new FlintError("invalid", "The calendar server gave no version tag for this event, so Flint will not overwrite it.");
+  if (!ifMatch && !cond.ifNoneMatch) throw new FlintError("invalid", "The calendar server gave no version tag for this event, so Penfold will not overwrite it.");
   const r = await client.call("PUT", url, {
     body: ics,
     headers: { ...(ifMatch ? { "if-match": ifMatch } : {}), ...(cond.ifNoneMatch ? { "if-none-match": "*" } : {}) },

@@ -8,7 +8,7 @@ import { useToast } from "../ui/Toast";
 import { Button, FlintMark, IconButton } from "../ui";
 import styles from "./UpdateCard.module.css";
 
-const RELEASES = "https://github.com/neelsatyavolu/flint/releases/tag/v";
+const RELEASES = "https://github.com/neelsatyavolu/penfold/releases/tag/v";
 const CURRENT_MS = 5000;
 const MB = 1_000_000;
 
@@ -17,7 +17,7 @@ const megabytes = (done: number, total: number): string => `${Math.floor(done / 
 /** What the card is about: closing it hides this, and a new phase, version or check brings it back. */
 const topic = (s: UpdateSnapshot): string => `${s.phase}:${"version" in s ? s.version : ""}:${s.asked}`;
 
-/** One card in the corner for a new version of Flint: checking, downloading with progress, then ready to restart. */
+/** One card in the corner for a new version of Penfold: checking, downloading with progress, then ready to restart. */
 export function UpdateCard() {
   const [status, setStatus] = useState<UpdateSnapshot | null>(null);
   const [closed, setClosed] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function UpdateCard() {
     setRestarting(true);
     void updates?.install().catch(() => {
       setRestarting(false);
-      toast.show({ message: "Couldn't restart Flint. Quit it to update.", level: "error" });
+      toast.show({ message: "Couldn't restart Penfold. Quit it to update.", level: "error" });
     });
   };
 
@@ -58,24 +58,24 @@ export function UpdateCard() {
     case "checking":
       return <Card title="Checking for updates" onClose={close}><Bar percent={null} label="Checking for updates" /></Card>;
     case "current":
-      return <Card title="You're up to date" detail={`Flint ${status.version} is the newest version.`} onClose={close} />;
+      return <Card title="You're up to date" detail={`Penfold ${status.version} is the newest version.`} onClose={close} />;
     case "downloading": {
       const { percent, transferred, total } = status;
       const done = percent !== null && percent >= 100;
       return (
         <Card
-          title={`Downloading Flint ${status.version}`}
+          title={`Downloading Penfold ${status.version}`}
           detail={done ? "Getting it ready…" : percent === null ? "Starting…" : megabytes(transferred, total)}
           aside={percent !== null && !done ? `${Math.floor(percent)}%` : undefined}
           onClose={close}
         >
-          <Bar percent={done ? null : percent} label={`Downloading Flint ${status.version}`} />
+          <Bar percent={done ? null : percent} label={`Downloading Penfold ${status.version}`} />
         </Card>
       );
     }
     case "ready":
       return (
-        <Card title={`Flint ${status.version} is ready`} detail="Restart to update, or it installs the next time you quit." onClose={close}>
+        <Card title={`Penfold ${status.version} is ready`} detail="Restart to update, or it installs the next time you quit." onClose={close}>
           <div className={styles.actions}>
             <Button size="sm" variant="ghost" onClick={() => openExternal(`${RELEASES}${status.version}`)}>What's new</Button>
             <Button size="sm" variant="primary" disabled={restarting} onClick={restart}>{restarting ? "Restarting…" : "Restart now"}</Button>
@@ -83,10 +83,10 @@ export function UpdateCard() {
         </Card>
       );
     case "installing":
-      return <Card title={`Updating to Flint ${status.version}`} detail="Saving your drafts and restarting…"><Bar percent={null} label="Installing" /></Card>;
+      return <Card title={`Updating to Penfold ${status.version}`} detail="Saving your drafts and restarting…"><Bar percent={null} label="Installing" /></Card>;
     case "error":
       return (
-        <Card title="Couldn't update Flint" detail={status.message} onClose={close}>
+        <Card title="Couldn't update Penfold" detail={status.message} onClose={close}>
           <div className={styles.actions}><Button size="sm" variant="ghost" onClick={() => void updates?.check().catch(() => undefined)}>Try again</Button></div>
         </Card>
       );
@@ -95,7 +95,7 @@ export function UpdateCard() {
 
 function Card({ title, detail, aside, onClose, children }: { title: string; detail?: string; aside?: string; onClose?: () => void; children?: ReactNode }) {
   return (
-    <section ref={leaveRef("toast")} className={styles.card} aria-label="Flint update">
+    <section ref={leaveRef("toast")} className={styles.card} aria-label="Penfold update">
       <span className={styles.mark} aria-hidden><FlintMark size={22} spark /></span>
       <div className={styles.body}>
         {/* Only the title is announced: the figures below change every second. */}

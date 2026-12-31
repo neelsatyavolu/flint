@@ -169,10 +169,10 @@ describe("Sidebar", () => {
         at = idx;
       }
     };
-    inOrder(["Home", "Inbox", "Agent activity", "Pins", "Snoozed", "Drafts", "Sent", "More", "Ask Flint", "Settings"]);
+    inOrder(["Home", "Inbox", "Agent activity", "Pins", "Snoozed", "Drafts", "Sent", "Trash", "More", "Ask Penfold", "Settings"]);
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    inOrder(["Sent", "More", "Scheduled", "Archive", "Trash", "Spam", "Blocked", "Read receipts", "Ask Flint"]);
+    inOrder(["Sent", "Trash", "More", "Scheduled", "Archive", "Spam", "Blocked", "Read receipts", "Ask Penfold"]);
     expect(screen.getByRole("button", { name: /^Agent activity/ }).textContent).toContain(String(sidebar.counts.awaitingApproval));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sent" })); });
     expect(navStore.getState().view).toBe("sent");

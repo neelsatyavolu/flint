@@ -61,7 +61,7 @@ const SALE_BG = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="640" heig
 
 /**
  * A promo that dark mode cannot recolor safely: a background photo behind the headline, a pale body and a
- * white-on-photo subtitle. Flint shows it on a light sheet.
+ * white-on-photo subtitle. Penfold shows it on a light sheet.
  */
 export function darkHostileNewsletterHtml(opts: { name: string; headline: string; blurb: string }): string {
   return `<table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff"><tr><td align="center" background="${SALE_BG}" style="background-image:url(${SALE_BG});background-size:cover;background-color:#f2e3c6;padding:56px 32px">` +

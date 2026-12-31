@@ -11,7 +11,7 @@ protocol OnboardingServices: Sendable {
     func addAccount(_ input: AddAccountInput) async throws -> Account
     func addGoogleAccount(loginHint: String?) async throws -> Account
     func setSmartInbox(_ enabled: Bool) async
-    /// On: ask the system for permission. Off: switch Flint's alerts off. Defaults to nothing for fakes.
+    /// On: ask the system for permission. Off: switch Penfold's alerts off. Defaults to nothing for fakes.
     func setNotifications(_ wanted: Bool) async
     func saveSignature(_ signature: Signature) async throws
 }

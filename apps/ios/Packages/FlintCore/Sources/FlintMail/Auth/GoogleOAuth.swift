@@ -161,7 +161,7 @@ public struct GoogleOAuthClient: Sendable {
             "grant_type": "authorization_code", "code_verifier": request.pkce.verifier,
         ])
         guard let refresh = t.refresh_token else {
-            throw FlintError(.auth, "Google did not return a refresh token. Remove Flint from your Google account permissions and try again.")
+            throw FlintError(.auth, "Google did not return a refresh token. Remove Penfold from your Google account permissions and try again.")
         }
         guard let idToken = t.id_token else { throw FlintError(.auth, accountDetailsMissing) }
         let who = try parseGoogleIDToken(idToken)
@@ -194,13 +194,13 @@ public struct GoogleOAuthClient: Sendable {
         do { response = try await http.postForm(GoogleOAuthConfig.tokenURL, params) }
         catch { throw FlintError(.network, "Could not reach Google. Check your connection and try again.") }
         guard (200..<300).contains(response.status) else {
-            if response.status >= 500 || response.status == 429 { throw FlintError(.network, "Google is temporarily unavailable. Flint will try again.") }
+            if response.status >= 500 || response.status == 429 { throw FlintError(.network, "Google is temporarily unavailable. Penfold will try again.") }
             let code = (try? JSONDecoder().decode(ErrorResponse.self, from: response.body))?.error
             if code == "invalid_grant" { throw FlintError(.auth, "Google sign-in expired. Sign in again.") }
             throw FlintError(.auth, "Google rejected the sign-in\(code.map { " (\($0))" } ?? "").")
         }
         guard let token = try? JSONDecoder().decode(TokenResponse.self, from: response.body) else {
-            throw FlintError(.auth, "Google sent a response Flint could not read. Try signing in again.")
+            throw FlintError(.auth, "Google sent a response Penfold could not read. Try signing in again.")
         }
         return token
     }

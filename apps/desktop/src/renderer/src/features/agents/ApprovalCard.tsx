@@ -2,10 +2,10 @@ import { useMemo, type JSX } from "react";
 import { Paperclip } from "lucide-react";
 import clsx from "clsx";
 import type { Address, AgentActivity, Draft } from "@flint/core";
-import { formatAddress, formatFileSize } from "../../lib/format";
+import { displayName, formatAddress, formatFileSize, formatListTime } from "../../lib/format";
 import { useFlintQuery } from "../../lib/hooks";
 import { htmlToText } from "../../lib/html";
-import { Button, Skeleton } from "../../ui";
+import { Avatar, Button, Skeleton } from "../../ui";
 import styles from "./ApprovalCard.module.css";
 
 const PREVIEW_CHARS = 700;
@@ -17,34 +17,34 @@ type Props = {
   onDecide: (approve: boolean) => void;
 };
 
-function Recipients({ label, list }: { label: string; list: Address[] }): JSX.Element | null {
+function Copies({ label, list }: { label: string; list: Address[] }): JSX.Element | null {
   if (list.length === 0) return null;
-  return (
-    <div className={styles.field}>
-      <dt className="t-label">{label}</dt>
-      <dd className={styles.value}>{list.map(formatAddress).join(", ")}</dd>
-    </div>
-  );
+  return <span className={styles.copies}>{label} {list.map(formatAddress).join(", ")}</span>;
 }
 
-function Preview({ draft }: { draft: Draft }): JSX.Element {
+/** The mail as it will arrive: who it goes to, its subject, its text. */
+function Letter({ draft }: { draft: Draft }): JSX.Element {
   const text = useMemo(() => htmlToText(draft.html), [draft.html]);
   const cut = text.length > PREVIEW_CHARS;
+  const first = draft.to[0];
   return (
     <>
-      <Recipients label="To" list={draft.to} />
-      <Recipients label="Cc" list={draft.cc} />
-      <Recipients label="Bcc" list={draft.bcc} />
-      <div className={styles.field}>
-        <dt className="t-label">Subject</dt>
-        <dd className={clsx(styles.value, styles.subject)}>{draft.subject || "(no subject)"}</dd>
+      <div className={styles.to}>
+        {first ? <Avatar address={first.address} name={first.name} size={32} /> : null}
+        <div className={styles.people}>
+          <span className={styles.name}>To {draft.to.length === 1 ? displayName(first!) : draft.to.map(formatAddress).join(", ") || "nobody"}</span>
+          {draft.to.length === 1 && first!.name ? <span className={clsx("selectable", styles.copies)}>{first!.address}</span> : null}
+          <Copies label="Cc" list={draft.cc} />
+          <Copies label="Bcc" list={draft.bcc} />
+        </div>
       </div>
+      <h3 className={styles.subject}>{draft.subject || "(no subject)"}</h3>
       <div className={clsx("t-message selectable", styles.body)}>{text ? (cut ? `${text.slice(0, PREVIEW_CHARS).trimEnd()}…` : text) : "The message has no text."}</div>
       {draft.attachments.length > 0 ? (
         <ul className={styles.files} aria-label="Attachments">
           {draft.attachments.map((a) => (
             <li key={a.id} className={clsx("t-data", styles.file)}>
-              <Paperclip size={12} strokeWidth={1.5} aria-hidden />
+              <Paperclip size={12} strokeWidth={1.6} aria-hidden />
               <span className={styles.fileName}>{a.filename}</span>
               <span className={styles.fileSize}>{formatFileSize(a.size)}</span>
             </li>
@@ -59,24 +59,22 @@ function Preview({ draft }: { draft: Draft }): JSX.Element {
 export function ApprovalCard({ item, draftId, onDecide }: Props): JSX.Element {
   const draft = useFlintQuery((api) => api.getDraft(draftId as number), [draftId], { enabled: typeof draftId === "number", mail: false });
   return (
-    <div className={styles.card}>
-      <div className={styles.head}>
-        <span className={styles.summary}>{item.summary}</span>
-        <span className={clsx("t-data", styles.meta)}>{item.agent} · {item.method}</span>
-      </div>
-      <dl className={styles.fields}>
-        {draft.data ? (
-          <Preview draft={draft.data} />
-        ) : draft.error || draftId === null ? (
+    <article className={styles.card} aria-label={item.summary}>
+      {draft.data ? (
+        <Letter draft={draft.data} />
+      ) : draft.error || draftId === null ? (
+        <>
+          <h3 className={styles.subject}>{item.summary}</h3>
           <p className={styles.missing}>The draft behind this send could not be loaded. Check Scheduled before approving.</p>
-        ) : (
-          <div role="status" aria-label="Loading the message"><Skeleton width="60%" /><div style={{ height: 8 }} /><Skeleton width="85%" /></div>
-        )}
-      </dl>
-      <div className={styles.actions}>
-        <Button size="sm" variant="secondary" onClick={() => onDecide(true)}>Approve</Button>
+        </>
+      ) : (
+        <div role="status" aria-label="Loading the message"><Skeleton width="60%" /><div style={{ height: 8 }} /><Skeleton width="85%" /></div>
+      )}
+      <footer className={styles.foot}>
+        <span className={clsx("t-data", styles.meta)}>{item.agent} · {formatListTime(item.at)}</span>
         <Button size="sm" variant="ghost" onClick={() => onDecide(false)}>Deny</Button>
-      </div>
-    </div>
+        <Button size="sm" variant="primary" onClick={() => onDecide(true)}>Approve and send</Button>
+      </footer>
+    </article>
   );
 }

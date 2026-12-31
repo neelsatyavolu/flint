@@ -82,10 +82,10 @@ enum ThreadLogic {
     /// What Unsubscribe will do, in the order the service tries the methods.
     static func unsubscribeExplanation(_ info: UnsubscribeInfo) -> String {
         if info.oneClick, info.url != nil {
-            return String(localized: "Flint will ask the sender's server to remove you. Nothing opens and no email is sent.", table: "Thread")
+            return String(localized: "Penfold will ask the sender's server to remove you. Nothing opens and no email is sent.", table: "Thread")
         }
         let to = info.mailto?.replacingOccurrences(of: "mailto:", with: "", options: [.caseInsensitive, .anchored]).split(separator: "?").first.map(String.init) ?? ""
-        if !to.isEmpty { return String(localized: "Flint will send an unsubscribe email from your account to \(to).", table: "Thread") }
-        return String(localized: "Flint will open the sender's unsubscribe page in your browser. You may need to confirm there.", table: "Thread")
+        if !to.isEmpty { return String(localized: "Penfold will send an unsubscribe email from your account to \(to).", table: "Thread") }
+        return String(localized: "Penfold will open the sender's unsubscribe page in your browser. You may need to confirm there.", table: "Thread")
     }
 }

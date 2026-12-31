@@ -138,7 +138,7 @@ export function EventDetails({ event: e, calendar, now, onClose, onEdit, onDelet
       </div>
       <footer className={styles.foot}>
         {e.editable ? <Button size="sm" variant="ghost" icon={<Pencil size={13} strokeWidth={1.5} />} onClick={onEdit}>Edit</Button> : null}
-        {onFlint ? <Button size="sm" variant="ghost" icon={<CalendarDays size={13} strokeWidth={1.5} />} onClick={onFlint}>Open in Flint</Button> : null}
+        {onFlint ? <Button size="sm" variant="ghost" icon={<CalendarDays size={13} strokeWidth={1.5} />} onClick={onFlint}>Open in Penfold</Button> : null}
         {e.link ? <IconButton label="Open in Google Calendar" onClick={() => openExternal(e.link!)}><ExternalLink {...I} /></IconButton> : null}
         {copyButton("all", "Copy details", [e.title, whenText(e, dayOf(now)), e.location, url].filter(Boolean).join("\n"), <Copy {...I} />)}
         <span className={styles.space} />

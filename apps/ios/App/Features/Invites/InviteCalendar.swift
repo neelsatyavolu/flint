@@ -19,7 +19,7 @@ enum CalendarWriteError: Error, Equatable {
     case failed
 }
 
-/// Writes one event to the person's calendar. Write-only: Flint never reads the calendar, so it cannot check for duplicates or conflicts.
+/// Writes one event to the person's calendar. Write-only: Penfold never reads the calendar, so it cannot check for duplicates or conflicts.
 protocol CalendarWriting: Sendable {
     func add(_ event: CalendarEventDraft) async throws
 }
@@ -42,7 +42,7 @@ enum CalendarEventDrafts {
     }
 }
 
-/// EventKit with write-only access: the system asks once, and Flint can add events but not read any.
+/// EventKit with write-only access: the system asks once, and Penfold can add events but not read any.
 struct EventKitCalendarWriter: CalendarWriting {
     func add(_ draft: CalendarEventDraft) async throws {
         let store = EKEventStore()

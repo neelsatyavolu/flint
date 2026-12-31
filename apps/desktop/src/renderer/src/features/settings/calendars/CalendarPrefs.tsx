@@ -60,7 +60,7 @@ export function CalendarPrefs({ inPanel = false }: { inPanel?: boolean }) {
       <div className={base.group}>
         <SectionLabel className={base.groupLabel}>Calendars to show</SectionLabel>
         {mac.available ? (
-          <ToggleRow title="This Mac" description={mac.blocked ? "macOS is blocking this. Turn on Flint in System Settings, Privacy & Security, Calendars." : "Calendars and reminders from Apple Calendar. They stay on this Mac."} checked={c.macCalendars && !mac.blocked} disabled={mac.blocked} onChange={(on) => (on ? void mac.turnOn() : save({ macCalendars: false }))} />
+          <ToggleRow title="This Mac" description={mac.blocked ? "macOS is blocking this. Turn on Penfold in System Settings, Privacy & Security, Calendars." : "Calendars and reminders from Apple Calendar. They stay on this Mac."} checked={c.macCalendars && !mac.blocked} disabled={mac.blocked} onChange={(on) => (on ? void mac.turnOn() : save({ macCalendars: false }))} />
         ) : null}
         {calendars.length ? <div className={styles.lists}><CalendarList calendars={calendars} onChange={setCalendar} /></div> : null}
       </div>
@@ -104,7 +104,7 @@ export function CalendarPrefs({ inPanel = false }: { inPanel?: boolean }) {
           </div>
           {c.menuBarItems.includes("clock") && !c.zones.length ? <p>Add a city under World clocks to see its time here.</p> : null}
         </div>
-        <SelectRow title="Icon" value={c.menuBarIcon} choices={[{ value: "day", label: "Today's date" }, { value: "mark", label: "Flint" }]} onChange={(menuBarIcon) => save({ menuBarIcon })} />
+        <SelectRow title="Icon" value={c.menuBarIcon} choices={[{ value: "day", label: "Today's date" }, { value: "mark", label: "Penfold" }]} onChange={(menuBarIcon) => save({ menuBarIcon })} />
         <SettingsRow title="Open it from any app"><ShortcutButton label="Open shortcut" value={c.panelShortcut} onChange={(panelShortcut) => save({ panelShortcut })} /></SettingsRow>
         <SettingsRow title="Join the next meeting" description="Works in any app."><ShortcutButton label="Join shortcut" value={c.joinShortcut} onChange={(joinShortcut) => save({ joinShortcut })} /></SettingsRow>
       </div>

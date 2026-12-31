@@ -31,7 +31,7 @@ export async function rsvpViaGoogleCalendar(
     markStatus(ctx, row.id, "ok", null);
     return done.imported ? { imported: true } : {};
   } catch (error) {
-    if (isScopeMissing(error)) markStatus(ctx, row.id, "needs-signin", "Flint no longer has permission to use this calendar. Sign in again.");
+    if (isScopeMissing(error)) markStatus(ctx, row.id, "needs-signin", "Penfold no longer has permission to use this calendar. Sign in again.");
     throw error;
   }
 }
@@ -58,7 +58,7 @@ const resourceName = (uid: string): string => `${uid.replace(/[^A-Za-z0-9._@=-]/
 /**
  * True when the server will send the reply to the organizer for this attendee address: it supports scheduling AND knows the
  * address as the user's own (iCloud and Fastmail only schedule for the addresses of the account; an address the user added by
- * hand in Flint is just a name to them).
+ * hand in Penfold is just a name to them).
  */
 export const serverReplies = (row: StoredCalendarAccount, address: string): boolean =>
   row.scheduling && [row.email, ...row.discoveredAddresses].some((a) => a && a.toLowerCase() === address.toLowerCase());
@@ -100,7 +100,7 @@ export async function rsvpViaCalDav(
       const put = await putEvent(client, found.url, next.ics, { ifMatch: found.etag });
       if (put.ok) { markStatus(ctx, row.id, "ok", null); return { created: false, changed: true, address: next.address }; }
     }
-    throw new FlintError("conflict", "The event changed while Flint was answering. Try again.");
+    throw new FlintError("conflict", "The event changed while Penfold was answering. Try again.");
   } catch (error) {
     if (error instanceof FlintError && error.code === "auth") markStatus(ctx, row.id, "needs-signin", error.message);
     throw asFlint(error, "Could not reach the calendar server.");
@@ -116,7 +116,7 @@ async function caldavEvents(ctx: ServiceContext, row: StoredCalendarAccount, inv
     for (const e of simpleEvents(ics, addresses, zone)) {
       if (e.uid === invite.uid) continue; // the invited event itself never clashes with itself
       // A series master in the answer means the server ignored the expand request: the clash list would silently miss it.
-      if (e.recurring && !e.recurrenceOverride) throw new FlintError("invalid", "Your calendar server did not expand repeating events, so Flint could not check them for clashes.");
+      if (e.recurring && !e.recurrenceOverride) throw new FlintError("invalid", "Your calendar server did not expand repeating events, so Penfold could not check them for clashes.");
       // Cancelled, "free" and declined events do not block time.
       if (e.status === "CANCELLED" || e.transparent || e.selfDeclined) continue;
       out.push({ uid: e.uid, title: e.title, start: e.start, end: e.end, allDay: e.allDay });

@@ -296,7 +296,7 @@ extension AppModel {
     /// "Check now" on the Notifications page: the same sync a background run does, started by hand.
     func checkNow() async {
         let record = await BackgroundRunner().run(.checkNow) { [self] in
-            guard let service else { throw FlintError(.internal, "Flint is still starting.") }
+            guard let service else { throw FlintError(.internal, "Penfold is still starting.") }
             return try await syncForBackground(service)
         }
         recordRun(record)
@@ -344,7 +344,7 @@ extension AppModel {
 }
 
 extension AppModel {
-    /// The onboarding switch: on asks iOS for permission once, off turns Flint's alerts off. Both leave the other as it was.
+    /// The onboarding switch: on asks iOS for permission once, off turns Penfold's alerts off. Both leave the other as it was.
     func applyNotificationChoice(wanted: Bool) async {
         if wanted {
             await notifications.requestPermission()

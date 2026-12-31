@@ -239,3 +239,44 @@ describe("projects", () => {
     expect(group(other)).toEqual({ category: "Dining", subcategory: null });
   });
 });
+
+describe("project mail that moves", () => {
+  it("stays in the project when archived here, and leaves it for Trash", () => {
+    const { store, flight, trip, inProject } = setup();
+    store.setProject([flight], trip.id);
+    store.moveThreads([flight], { kind: "archive" });
+    expect(inProject()).toEqual([flight]);
+    store.moveThreads([flight], { kind: "trash" });
+    expect(inProject()).toEqual([]);
+  });
+
+  it("stays in the project, and its category, when another app archives it", () => {
+    const { store, s, ingest, flight, trip, inProject } = setup();
+    store.setProject([flight], trip.id);
+    store.setProjectSort(trip.id, "custom", "Flights or other");
+    store.moveToCategory(trip.id, [flight], { category: "Flights", subcategory: null });
+    // The inbox loses it before the archive is read, so the conversation comes back as a new one.
+    store.removeUids(s.inbox.id, [1]);
+    expect(inProject()).toEqual([]);
+    const back = ingest({ uid: 50, messageId: "flight@x", subject: "Your flight", flags: seen }, s.archive);
+    expect(inProject()).toEqual([back]);
+    expect(store.projectGroups(trip.id).get(back)).toEqual({ category: "Flights", subcategory: null });
+  });
+
+  it("does not come back to the project when another app puts it in Trash", () => {
+    const { store, s, ingest, flight, trip, inProject } = setup();
+    store.setProject([flight], trip.id);
+    store.removeUids(s.inbox.id, [1]);
+    ingest({ uid: 50, messageId: "flight@x", subject: "Your flight", flags: seen }, s.trash);
+    expect(inProject()).toEqual([]);
+  });
+
+  it("forgets the project when it is deleted in between", () => {
+    const { store, s, ingest, flight, trip } = setup();
+    store.setProject([flight], trip.id);
+    store.removeUids(s.inbox.id, [1]);
+    store.deleteProject(trip.id);
+    const back = ingest({ uid: 50, messageId: "flight@x", subject: "Your flight", flags: seen }, s.archive);
+    expect(store.listThreads({ view: "archive" }, NOW).items.map((i) => i.id)).toEqual([back]);
+  });
+});

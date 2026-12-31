@@ -22,7 +22,7 @@ type Props = {
   microsoft?: boolean;
 };
 
-const SEND_ONLY_HINT = "Flint sends from this address and keeps a copy in Sent on this computer. It never reads the inbox, so replies arrive wherever you read that mail. With Gmail it also reads Sent, so what you send there shows in the same conversation.";
+const SEND_ONLY_HINT = "Penfold sends from this address and keeps a copy in Sent on this computer. It never reads the inbox, so replies arrive wherever you read that mail. With Gmail it also reads Sent, so what you send there shows in the same conversation.";
 
 export function ImapStep({ preset, onDone, reauth, sendOnly: adding = false, microsoft = false }: Props) {
   const sendOnly = reauth?.sendOnly ?? adding;

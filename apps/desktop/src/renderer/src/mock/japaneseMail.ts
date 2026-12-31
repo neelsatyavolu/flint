@@ -2,7 +2,7 @@ import type { SeedThread } from "./seedTypes";
 
 // An invented payment receipt in Japanese, to try translation on. The mock AI answers from this table, piece by piece.
 
-/** What Flint sends for each piece, and its translation. */
+/** What Penfold sends for each piece, and its translation. */
 export const SAMPLE_TRANSLATIONS: Record<string, string> = {
   "お支払いの受領書": "Your payment receipt",
   "Alex Rivera 様": "Dear Alex Rivera,",

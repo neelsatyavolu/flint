@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import FlintAutofillCore
 
-/// Watches the frontmost app's focused element. Runs only while Flint holds a waiting code.
+/// Watches the frontmost app's focused element. Runs only while Penfold holds a waiting code.
 /// While running it also turns on web accessibility in Chromium based browsers and Electron apps
 /// (AXManualAccessibility, falling back to AXEnhancedUserInterface), once per app, and only when the app had it off.
 /// It puts back exactly what it changed when the watcher stops (no code is waiting any more), so those apps are not slowed the
@@ -16,7 +16,7 @@ final class FocusWatcher {
     private var observer: AXObserver?
     private var poll: Timer?
     private var activation: NSObjectProtocol?
-    /// Attribute Flint switched on per pid. Persists across app switches until stop().
+    /// Attribute Penfold switched on per pid. Persists across app switches until stop().
     private var touched: [pid_t: String] = [:]
     private var lastElement: AXUIElement?
     private var last: FocusedField?

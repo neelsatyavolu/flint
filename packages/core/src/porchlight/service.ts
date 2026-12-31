@@ -14,7 +14,7 @@ export type PorchlightDeps = {
   ensureBodies(ids: number[]): Promise<void>; poke(): void;
   /** Tells the window the connection changed ({ type: "porchlight" }). */
   emit?: (event: FlintEvent) => void;
-  /** The device part of the token label, "Flint on <name>". Defaults to this computer's host name. */
+  /** The device part of the token label, "Penfold on <name>". Defaults to this computer's host name. */
   deviceName?: () => string;
   origin?: string;
 };
@@ -92,7 +92,7 @@ export class PorchlightService {
     const code = normalizeCode(raw);
     const shown = typeof account === "string" && account.trim() ? account.trim().slice(0, 254) : null;
     const { store, platform, now } = this.deps;
-    const label = `Flint on ${(this.deps.deviceName ?? defaultDeviceName)()}`.slice(0, 100);
+    const label = `Penfold on ${(this.deps.deviceName ?? defaultDeviceName)()}`.slice(0, 100);
     let claimed: { token: string; tokenId: string };
     try {
       claimed = await this.#client.claim(code, label);
@@ -271,7 +271,7 @@ function normalizeCode(raw: string): string {
 
 function peekError(error: unknown): FlintError {
   const status = error instanceof PorchlightHttpError ? error.status : 0;
-  if (status === 404 || status === 400 || status === 401) return new FlintError("invalid", "This Porchlight link expired or was already used. In Porchlight, click Connect Flint again.");
+  if (status === 404 || status === 400 || status === 401) return new FlintError("invalid", "This Porchlight link expired or was already used. In Porchlight, click Connect Penfold again.");
   if (status === 429) return new FlintError("invalid", "Too many tries. Wait a few minutes, then try again.");
   if (status === 0) return new FlintError("network", "Couldn't reach Porchlight. Check your connection and try again.");
   return new FlintError("internal", `Porchlight couldn't check this link (HTTP ${status}). Try again in a minute.`);

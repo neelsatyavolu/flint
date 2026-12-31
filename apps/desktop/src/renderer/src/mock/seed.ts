@@ -196,7 +196,7 @@ function mockHelper(): BrowserHelperStatus {
     ({ id, name, family, detected, installed: false, foreign: false, manifestPath: `${base}/${dir}/NativeMessagingHosts/${CODES_HOST_NAME}.json` });
   return {
     hostName: CODES_HOST_NAME, extensionId: CODES_EXTENSION_ID, firefoxId: CODES_FIREFOX_ID,
-    wrapperPath: `${base}/Flint/flint-native-host`, wrapperInstalled: false, cliAvailable: true, extensionDir: "/Applications/Flint.app/Contents/Resources/browser-extension",
+    wrapperPath: `${base}/Penfold/flint-native-host`, wrapperInstalled: false, cliAvailable: true, extensionDir: "/Applications/Penfold.app/Contents/Resources/browser-extension",
     browsers: [b("chrome", "Google Chrome", "chromium", "Google/Chrome", true), b("arc", "Arc", "chromium", "Arc/User Data", true), b("firefox", "Firefox", "firefox", "Mozilla", true), b("brave", "Brave", "chromium", "BraveSoftware/Brave-Browser", false)],
   };
 }

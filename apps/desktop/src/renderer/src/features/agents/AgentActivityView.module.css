@@ -1,27 +1,27 @@
 /* The column is centered in wide panes; --pane-inset lines the PaneHeader title up with it. */
-.view { --page-column: 760px; --pane-inset: calc((100% - var(--page-column)) / 2); flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
+.view { --page-column: 720px; --pane-inset: calc((100% - var(--page-column)) / 2); flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 0 24px 48px; }
 .column { max-width: var(--page-column); margin-inline: auto; }
 .group { margin-top: 32px; }
-.group:first-child { margin-top: 16px; }
-.groupLabel { padding-bottom: 8px; }
+.group:first-child { margin-top: 12px; }
+.groupLabel { padding-bottom: 6px; }
 
-/* One line per call: time, what happened, status, who. */
-.row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 40px; padding: 8px 0 7px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--fg); text-align: left; font: inherit; }
-.time { flex: none; width: 64px; color: var(--fg-3); }
-.summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); text-align: right; }
-
-/* A folded burst of reads: quieter than changes, opens in place. */
-.reads { border-bottom: 1px solid var(--line); }
-/* The hover fill reaches 8px past the column so the text keeps its 8px inset; the rule stays on the column. */
-.reads > .row { margin-inline: -8px; padding: 8px; width: calc(100% + 16px); border-bottom: 0; cursor: default; }
-.reads > .row:hover { background: var(--hover); }
-.reads > .row:focus-visible { outline: none; background: var(--active); }
+/* The hover fill reaches 10px past the column, so icons line up with the title and the labels. */
+.row { display: flex; align-items: center; gap: 12px; width: calc(100% + 20px); height: 38px; margin-inline: -10px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); text-align: left; font: inherit; transition: background-color var(--dur-fast) var(--ease); }
+.row:hover { background: var(--hover); }
+.icon { flex: none; color: var(--fg-3); }
+.summary { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quiet { color: var(--fg-2); }
-.count { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); }
-.chevron { transition: transform var(--dur-fast) var(--ease); }
+.agent { flex: 0 1 auto; min-width: 64px; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); }
+.status { flex: none; font-weight: 500; }
+.failed { color: var(--danger); }
+.denied { color: var(--fg-2); }
+.time { flex: none; min-width: 60px; text-align: right; color: var(--fg-3); }
+
+.fold { cursor: default; }
+.fold:focus-visible { outline: 1px solid var(--accent-ring); outline-offset: -1px; }
+.chevron { transition: transform var(--dur-spring) var(--spring); }
 .turned { transform: rotate(90deg); }
-.calls { padding: 0 0 8px 80px; }
-.call { display: flex; align-items: baseline; gap: 16px; min-height: 28px; padding: 4px 0; color: var(--fg-2); }
-.call .time { width: 88px; }
+.calls { padding: 2px 0 10px 28px; }
+.call { display: flex; align-items: center; gap: 12px; height: 26px; color: var(--fg-2); }
+.callText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

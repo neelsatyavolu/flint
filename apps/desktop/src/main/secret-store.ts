@@ -96,7 +96,7 @@ export function createSecretStore(
       } else if (memoryOnly) {
         return startInMemory();
       } else if (!allowPlain) {
-        throw new Error("Flint can't read saved credentials because the system keychain is not available.");
+        throw new Error("Penfold can't read saved credentials because the system keychain is not available.");
       }
       json = body.toString("utf8");
     } else {
@@ -131,7 +131,7 @@ export function createSecretStore(
         return;
       }
       if (!allowPlain) {
-        throw new Error("Flint can't save credentials because the system keychain is not available.");
+        throw new Error("Penfold can't save credentials because the system keychain is not available.");
       }
       log.warn("safeStorage unavailable; storing secrets in a plain 0600 file");
       payload = Buffer.concat([Buffer.from([TAG_PLAIN]), Buffer.from(json, "utf8")]);

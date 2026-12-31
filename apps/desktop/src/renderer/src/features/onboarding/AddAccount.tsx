@@ -62,7 +62,7 @@ export function AddAccount({ onDone, onCancel, welcome, reauth }: Props): JSX.El
       ) : (
         <header className={styles.hero}>
           <FlintMark size={44} spark />
-          <h1 className="t-display">Welcome to Flint</h1>
+          <h1 className="t-display">Welcome to Penfold</h1>
           <p className={styles.lede}>Which email do you use most? You can add the others in a minute. Your mail stays on this Mac, and nothing is sent to us.</p>
         </header>
       )}

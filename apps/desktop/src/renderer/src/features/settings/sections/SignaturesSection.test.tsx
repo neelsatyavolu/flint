@@ -22,7 +22,7 @@ function mount(list: Signature[]) {
 describe("Signatures page", () => {
   it("offers one button that removes Spark's fonts from every signature that has them", async () => {
     const save = mount([sig(1, SPARK), sig(2, "<p>Clean</p>"), sig(3, '<p style="font-size:9pt">Other</p>')]);
-    const button = await screen.findByRole("button", { name: "Use Flint's font on 2 signatures" });
+    const button = await screen.findByRole("button", { name: "Use Penfold's font on 2 signatures" });
     fireEvent.click(button);
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
     const saved = save.mock.calls.map(([s]) => s);
@@ -34,7 +34,7 @@ describe("Signatures page", () => {
   it("hides the button once nothing carries a font", async () => {
     mount([sig(1, "<p>Clean</p>")]);
     await screen.findAllByText("Sig 1");
-    expect(screen.queryByRole("button", { name: /Use Flint's font on/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Use Penfold's font on/ })).toBeNull();
   });
 });
 

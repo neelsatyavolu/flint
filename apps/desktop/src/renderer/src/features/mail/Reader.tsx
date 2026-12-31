@@ -135,7 +135,7 @@ function ensurePorchlightWatch(): Promise<boolean> {
   return porchlightProbe;
 }
 
-/** Packages from this thread that Flint sent to Porchlight. Rechecked when a message arrives; skipped when not paired or staged. */
+/** Packages from this thread that Penfold sent to Porchlight. Rechecked when a message arrives; skipped when not paired or staged. */
 function usePorchlightPackages(threadId: ThreadId, messageCount: number, staged = false): PorchlightPackage[] {
   const [packages, setPackages] = useState<{ threadId: ThreadId; list: PorchlightPackage[] }>({ threadId, list: [] });
   const [pairRev, setPairRev] = useState(0);
@@ -174,7 +174,7 @@ export async function inboxThreadIdsFrom(address: string, api: Pick<FlintApi, "l
   return ids;
 }
 
-/** Says how Flint will unsubscribe before it does, then offers to archive what that sender already sent. */
+/** Says how Penfold will unsubscribe before it does, then offers to archive what that sender already sent. */
 function UnsubscribeDialog({ message, open, onClose }: { message: MessageView; open: boolean; onClose: () => void }) {
   const toast = useToast();
   const { run } = useThreadActions();

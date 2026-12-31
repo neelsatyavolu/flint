@@ -4,7 +4,7 @@ import type { AiAccountProvider, AiProvider } from "@flint/core";
 export type ConnectState =
   | { kind: "idle" }
   | { kind: "starting"; provider: AiAccountProvider }
-  /** Codex: the browser finishes sign-in on the localhost callback; Flint polls aiStatus. */
+  /** Codex: the browser finishes sign-in on the localhost callback; Penfold polls aiStatus. */
   | { kind: "waiting"; provider: AiAccountProvider; url: string; startedAt: number }
   /** Paste a code (Grok) or the callback link (Codex fallback). */
   | { kind: "paste"; provider: AiAccountProvider; url: string; busy: boolean; error: string | null; fallback: boolean }

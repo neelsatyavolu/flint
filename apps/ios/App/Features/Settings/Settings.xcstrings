@@ -23,13 +23,13 @@
         }
       }
     },
-    "%@ and its mail stored on this %@ will be removed from Flint. Your mail stays with your provider.": {
+    "%@ and its mail stored on this %@ will be removed from Penfold. Your mail stays with your provider.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ and its mail stored on this %@ will be removed from Flint. Your mail stays with your provider."
+            "value": "%@ and its mail stored on this %@ will be removed from Penfold. Your mail stays with your provider."
           }
         }
       }
@@ -408,13 +408,13 @@
         }
       }
     },
-    "Ask for Face ID or your passcode when you open Flint.": {
+    "Ask for Face ID or your passcode when you open Penfold.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask for Face ID or your passcode when you open Flint."
+            "value": "Ask for Face ID or your passcode when you open Penfold."
           }
         }
       }
@@ -727,79 +727,79 @@
         }
       }
     },
-    "Flint": {
+    "Penfold": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint"
+            "value": "Penfold"
           }
         }
       }
     },
-    "Flint can't sign in to this account. Sign in again to resume syncing.": {
+    "Penfold can't sign in to this account. Sign in again to resume syncing.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint can't sign in to this account. Sign in again to resume syncing."
+            "value": "Penfold can't sign in to this account. Sign in again to resume syncing."
           }
         }
       }
     },
-    "Flint follows the text size set in the iOS Settings app, including larger accessibility sizes.": {
+    "Penfold follows the text size set in the iOS Settings app, including larger accessibility sizes.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint follows the text size set in the iOS Settings app, including larger accessibility sizes."
+            "value": "Penfold follows the text size set in the iOS Settings app, including larger accessibility sizes."
           }
         }
       }
     },
-    "Flint has no account and no analytics. Your mail is stored on this %@.": {
+    "Penfold has no account and no analytics. Your mail is stored on this %@.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint has no account and no analytics. Your mail is stored on this %@."
+            "value": "Penfold has no account and no analytics. Your mail is stored on this %@."
           }
         }
       }
     },
-    "Flint is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text.": {
+    "Penfold is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text."
+            "value": "Penfold is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text."
           }
         }
       }
     },
-    "Flint is free. No account, no tracking of you.": {
+    "Penfold is free. No account, no tracking of you.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint is free. No account, no tracking of you."
+            "value": "Penfold is free. No account, no tracking of you."
           }
         }
       }
     },
-    "Flint talks to your mail provider. When you sign in with Google it also talks to Google. When you add an account it asks the Thunderbird settings database for your provider's server settings and sends it the domain of your address. If that has no answer, Flint looks up the domain's mail servers and tries a few likely server names. If you turn on read receipts, Flint also talks to the receipts address you set: it registers tracked messages there and asks it who opened them. Images load from the sender's server only when you allow them.": {
+    "Penfold talks to your mail provider. When you sign in with Google it also talks to Google. When you add an account it asks the Thunderbird settings database for your provider's server settings and sends it the domain of your address. If that has no answer, Penfold looks up the domain's mail servers and tries a few likely server names. If you turn on read receipts, Penfold also talks to the receipts address you set: it registers tracked messages there and asks it who opened them. Images load from the sender's server only when you allow them.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint talks to your mail provider. When you sign in with Google it also talks to Google. When you add an account it asks the Thunderbird settings database for your provider's server settings and sends it the domain of your address. If that has no answer, Flint looks up the domain's mail servers and tries a few likely server names. If you turn on read receipts, Flint also talks to the receipts address you set: it registers tracked messages there and asks it who opened them. Images load from the sender's server only when you allow them."
+            "value": "Penfold talks to your mail provider. When you sign in with Google it also talks to Google. When you add an account it asks the Thunderbird settings database for your provider's server settings and sends it the domain of your address. If that has no answer, Penfold looks up the domain's mail servers and tries a few likely server names. If you turn on read receipts, Penfold also talks to the receipts address you set: it registers tracked messages there and asks it who opened them. Images load from the sender's server only when you allow them."
           }
         }
       }
@@ -892,13 +892,13 @@
         }
       }
     },
-    "How far back Flint downloads when an account first syncs, for every account. Older mail loads when you reach the end of a list or search.": {
+    "How far back Penfold downloads when an account first syncs, for every account. Older mail loads when you reach the end of a list or search.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How far back Flint downloads when an account first syncs, for every account. Older mail loads when you reach the end of a list or search."
+            "value": "How far back Penfold downloads when an account first syncs, for every account. Older mail loads when you reach the end of a list or search."
           }
         }
       }
@@ -1068,13 +1068,13 @@
         }
       }
     },
-    "Mail accounts Flint syncs. Changes apply at once.": {
+    "Mail accounts Penfold syncs. Changes apply at once.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mail accounts Flint syncs. Changes apply at once."
+            "value": "Mail accounts Penfold syncs. Changes apply at once."
           }
         }
       }
@@ -1563,13 +1563,13 @@
         }
       }
     },
-    "Opens from Apple Mail Privacy Protection can't be confirmed, so Flint says so instead of guessing.": {
+    "Opens from Apple Mail Privacy Protection can't be confirmed, so Penfold says so instead of guessing.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens from Apple Mail Privacy Protection can't be confirmed, so Flint says so instead of guessing."
+            "value": "Opens from Apple Mail Privacy Protection can't be confirmed, so Penfold says so instead of guessing."
           }
         }
       }
@@ -2443,13 +2443,13 @@
         }
       }
     },
-    "Turn on the Flint lock": {
+    "Turn on the Penfold lock": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn on the Flint lock"
+            "value": "Turn on the Penfold lock"
           }
         }
       }
@@ -2674,13 +2674,13 @@
         }
       }
     },
-    "iOS decides when Flint can check for mail in the background. Mail arrives right away while the app is open.": {
+    "iOS decides when Penfold can check for mail in the background. Mail arrives right away while the app is open.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iOS decides when Flint can check for mail in the background. Mail arrives right away while the app is open."
+            "value": "iOS decides when Penfold can check for mail in the background. Mail arrives right away while the app is open."
           }
         }
       }

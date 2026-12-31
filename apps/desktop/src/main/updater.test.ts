@@ -54,7 +54,7 @@ describe("createUpdateController", () => {
     expect(t.seen).toEqual([{ phase: "checking", asked: 1 }, { phase: "current", version: "0.1.0", asked: 1 }]);
     t.c.check(true);
     t.emit("error", new Error("net::ERR_INTERNET_DISCONNECTED"));
-    expect(t.c.status()).toEqual({ phase: "error", message: "Flint couldn't reach GitHub. Check your connection and try again.", asked: 2 });
+    expect(t.c.status()).toEqual({ phase: "error", message: "Penfold couldn't reach GitHub. Check your connection and try again.", asked: 2 });
   });
 
   it("says so when a download it was showing fails", () => {

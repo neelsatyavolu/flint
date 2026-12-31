@@ -76,7 +76,7 @@ struct AppPairingServices: PairingServices {
 
 /// Used only if pairing is opened before the mail engine is ready; every call says so.
 private struct UnavailableImportTarget: ImportTarget {
-    private func fail() -> FlintError { FlintError(.internal, "Flint isn't ready yet. Try again in a moment.") }
+    private func fail() -> FlintError { FlintError(.internal, "Penfold isn't ready yet. Try again in a moment.") }
     func accounts() async throws -> [Account] { throw fail() }
     func addAccount(_ input: AddAccountInput) async throws -> Account { throw fail() }
     func addGoogleAccount(loginHint: String?) async throws -> Account { throw fail() }

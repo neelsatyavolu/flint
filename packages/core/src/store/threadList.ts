@@ -13,9 +13,12 @@ const log = logger("store.threads");
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 200;
 const DRAFTS_SCAN_LIMIT = 100_000;
+/** How far down the newest conversations the quick path looks before it leaves the page to a full read. */
+const NEWEST_SCAN = 3_000;
 
 type Where = { sql: string; params: Param[] };
 type MsgRow = { id: number; thread_id: number; from_json: string; date: number; seen: number; draft: number; has_attachments: number; snippet: string };
+type PageRow = { id: number; k: number; ids: string };
 type ThreadRow = { id: number; account_id: string; subject: string; category: string; pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null };
 
 const KEY = "MAX(MAX(m.date), COALESCE(t.resurfaced_at, 0))";
@@ -32,6 +35,15 @@ export function decodeCursor(cursor: string): [number, number] {
   throw new FlintError("invalid", "That page marker is no longer valid. Reload the list.");
 }
 
+/** Archive, and searches by state alone, match so much that the newest page is found near the top. */
+function matchesMost(query: ThreadQuery): boolean {
+  if (query.view === "archive") return true;
+  if (query.view !== "search") return false;
+  const p = parseSearch(query.search ?? "");
+  return !p.terms.length && !p.from.length && !p.to.length && !p.cc.length && !p.subject.length && !p.filename.length && !p.in.some((f) => f.value !== "archive")
+    && p.pinned !== true && p.snoozed !== true && p.muted !== true && p.larger === null;
+}
+
 export class ThreadListRepo {
   constructor(protected q: Sql, private accounts: AccountsRepo, private receipts: ReceiptsRepo, private rulesRepo: RulesRepo) {}
 
@@ -45,7 +57,7 @@ export class ThreadListRepo {
     try {
       const rows = this.#pageRows(where, query, limit);
       const page = rows.slice(0, limit);
-      const items = this.#hydrate(page.map((r) => r.id), where);
+      const items = this.#hydrate(page);
       const last = page[page.length - 1];
       const nextCursor = rows.length > limit && last ? encodeCursor(last.k, last.id) : null;
       const hiddenIn = nextCursor === null ? this.#hiddenIn(query, now) : [];
@@ -66,8 +78,9 @@ export class ThreadListRepo {
   /** List items for specific threads (home screen). Counts and snippets cover messages outside trash and spam. Input order is kept. */
   itemsForThreads(ids: ThreadId[]): ThreadListItem[] {
     if (ids.length === 0) return [];
-    const where: Where = { sql: NOT_TRASH_OR_SPAM, params: [] };
-    const items = this.#hydrate(ids, where);
+    const rows = this.q.all<{ id: number; ids: string }>(
+      `SELECT m.thread_id AS id, group_concat(m.id) AS ids FROM messages m WHERE m.thread_id IN (${Sql.marks(ids.length)}) AND ${NOT_TRASH_OR_SPAM} GROUP BY m.thread_id`, ...ids);
+    const items = this.#hydrate(rows);
     const byId = new Map(items.map((i) => [i.id, i]));
     return ids.map((id) => byId.get(id)).filter((i): i is ThreadListItem => i !== undefined);
   }
@@ -82,7 +95,7 @@ export class ThreadListRepo {
     const server = this.#buildWhere({ ...query, cursor: undefined }, now);
     const serverRows = server ? this.#pageRows(server, { ...query, cursor: undefined, unreadOnly: false }, DRAFTS_SCAN_LIMIT) : [];
     const serverItems = new Map(
-      (server ? this.#hydrate(serverRows.map((r) => r.id), server) : []).map((i) => [i.id, this.#withServerDraft(i, server!)]),
+      this.#hydrate(serverRows).map((i) => [i.id, this.#withServerDraft(i, server!)]),
     );
     const hidden = query.accountId ? new Set<string>() : new Set(this.accounts.listAccounts().filter((a) => !a.showInUnified).map((a) => a.id));
     const entries = [
@@ -149,7 +162,37 @@ export class ThreadListRepo {
     return { sql: parts.map((p) => `(${p})`).join(" AND "), params, excludedTrashSpam };
   }
 
-  #pageRows(where: Where, query: ThreadQuery, limit: number): { id: number; k: number }[] {
+  /** One page of conversations, each with the ids of its messages that match, so they don't have to be searched for again. */
+  #pageRows(where: Where, query: ThreadQuery, limit: number): PageRow[] {
+    return this.#newestRows(where, query, limit) ?? this.#groupedRows(where, query, limit);
+  }
+
+  /**
+   * The same page for a view most mail belongs to: reads conversations from the newest down and stops when the page is
+   * full, where grouping would read every one. Null when that can't tell the page for sure, or wouldn't be faster.
+   */
+  #newestRows(where: Where, query: ThreadQuery, limit: number): PageRow[] | null {
+    if (query.sort === "oldest" || query.cursor || query.unreadOnly || query.hasAttachments || !matchesMost(query)) return null;
+    const scan = (limit + 1) * 2;
+    const rows = this.q.all<{ id: number; bound: number; k: number; ids: string }>(
+      `SELECT * FROM (
+         SELECT t.id AS id, t.last_date AS bound,
+           (SELECT ${KEY} FROM messages m WHERE m.thread_id = t.id AND ${where.sql}) AS k,
+           (SELECT group_concat(m.id) FROM messages m WHERE m.thread_id = t.id AND ${where.sql}) AS ids
+         FROM threads t ORDER BY t.last_date DESC LIMIT ${NEWEST_SCAN}
+       ) WHERE ids IS NOT NULL LIMIT ?`, ...where.params, ...where.params, scan);
+    if (rows.length < scan) return null;
+    // Conversations further down rank below this, unless they came back from snooze or hold a server draft: neither counts in last_date.
+    const bound = rows[rows.length - 1]!.bound;
+    const odd = this.q.get(
+      `SELECT 1 FROM threads WHERE resurfaced_at > ? AND last_date <= ? UNION ALL
+       SELECT 1 FROM messages m JOIN threads t ON t.id = m.thread_id WHERE m.date > ? AND m.draft = 1 AND t.last_date <= ? LIMIT 1`, bound, bound, bound, bound);
+    if (odd) return null;
+    const sure = rows.filter((r) => r.k > bound).sort((a, b) => b.k - a.k || b.id - a.id);
+    return sure.length > limit ? sure.slice(0, limit + 1) : null;
+  }
+
+  #groupedRows(where: Where, query: ThreadQuery, limit: number): PageRow[] {
     const asc = query.sort === "oldest";
     const having: string[] = [];
     const params: Param[] = [...where.params];
@@ -162,8 +205,8 @@ export class ThreadListRepo {
       params.push(k, k, id);
     }
     const dir = asc ? "ASC" : "DESC";
-    return this.q.all<{ id: number; k: number }>(
-      `SELECT t.id AS id, ${KEY} AS k FROM messages m JOIN threads t ON t.id = m.thread_id
+    return this.q.all<PageRow>(
+      `SELECT t.id AS id, ${KEY} AS k, group_concat(m.id) AS ids FROM messages m JOIN threads t ON t.id = m.thread_id
        WHERE ${where.sql} GROUP BY t.id ${having.length ? `HAVING ${having.join(" AND ")}` : ""}
        ORDER BY k ${dir}, t.id ${dir} LIMIT ?`,
       ...params, limit + 1,
@@ -172,15 +215,16 @@ export class ThreadListRepo {
 
   // ---- hydration
 
-  #hydrate(ids: ThreadId[], where: Where): ThreadListItem[] {
-    if (ids.length === 0) return [];
+  /** List items for conversations and the messages of each that belong to the view. */
+  #hydrate(rows: { id: ThreadId; ids: string }[]): ThreadListItem[] {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
     const marks = Sql.marks(ids.length);
     const threads = new Map(this.q.all<ThreadRow>(`SELECT * FROM threads WHERE id IN (${marks})`, ...ids).map((t) => [t.id, t]));
     const msgs = this.q.all<MsgRow>(
       `SELECT m.id, m.thread_id, m.from_json, m.date, m.seen, m.draft, m.has_attachments, m.snippet
-       FROM messages m JOIN threads t ON t.id = m.thread_id
-       WHERE m.thread_id IN (${marks}) AND ${where.sql} ORDER BY m.thread_id, m.date, m.id`,
-      ...ids, ...where.params,
+       FROM messages m WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.thread_id, m.date, m.id`,
+      `[${rows.map((r) => r.ids).join(",")}]`,
     );
     const byThread = new Map<number, MsgRow[]>();
     for (const m of msgs) {

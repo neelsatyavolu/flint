@@ -99,7 +99,7 @@ export function avatarsApi(ctx: ServiceContext): AvatarsApi {
           const photo = await accountPhoto(mine);
           if (photo) return photo;
         }
-        // Sender logos (settings.appearance.senderLogos) have no fetch path in Flint yet, so only Gravatar is looked up.
+        // Sender logos (settings.appearance.senderLogos) have no fetch path in Penfold yet, so only Gravatar is looked up.
         if (!senderPhotos || address.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(address)) return null;
         return avatars.senderPhoto(address);
       }

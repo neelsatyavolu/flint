@@ -16,12 +16,12 @@ export type LoopbackHandle = { port: number; close(): void };
 export type LoopbackStarter = (opts: LoopbackOptions) => Promise<LoopbackHandle | null>;
 
 const page = (message: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Flint</title><meta name="viewport" content="width=device-width,initial-scale=1"></head>` +
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Penfold</title><meta name="viewport" content="width=device-width,initial-scale=1"></head>` +
   `<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#16140f;color:#e8e4da;font:15px/1.5 system-ui,sans-serif">` +
   `<p>${message}</p></body></html>`;
 
-export const CONNECTED_PAGE = page("Flint is connected. You can close this tab.");
-export const FAILED_PAGE = page("Flint couldn't connect. Close this tab and try again from Settings → +AI.");
+export const CONNECTED_PAGE = page("Penfold is connected. You can close this tab.");
+export const FAILED_PAGE = page("Penfold couldn't connect. Close this tab and try again from Settings → +AI.");
 
 export const startLoopback: LoopbackStarter = (opts) =>
   new Promise((resolve) => {

@@ -39,7 +39,7 @@ describe("unsubscribe copy", () => {
   it("explains the method core will try first", () => {
     expect(unsubscribeExplanation({ url: "https://x.test/u", oneClick: true })).toMatch(/ask the sender's server/);
     expect(unsubscribeExplanation({ mailto: "mailto:leave@list.test?subject=unsubscribe", oneClick: false })).toBe(
-      "Flint will send an unsubscribe email from your account to leave@list.test.",
+      "Penfold will send an unsubscribe email from your account to leave@list.test.",
     );
     expect(unsubscribeExplanation({ url: "https://x.test/u", oneClick: false })).toMatch(/open the sender's unsubscribe page/);
   });

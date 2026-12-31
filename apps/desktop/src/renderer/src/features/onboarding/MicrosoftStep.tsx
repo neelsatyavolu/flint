@@ -22,7 +22,7 @@ export function MicrosoftStep({ onDone }: { onDone: (a: Account) => void }) {
 
   return (
     <div className={styles.step}>
-      <p className={styles.hint}>Works with Outlook.com, Hotmail, and most work and school accounts. Flint opens your browser so you can sign in with Microsoft, and never sees your password.</p>
+      <p className={styles.hint}>Works with Outlook.com, Hotmail, and most work and school accounts. Penfold opens your browser so you can sign in with Microsoft, and never sees your password.</p>
       {waiting ? (
         <div className={styles.wait} role="status"><span className={styles.pulse} aria-hidden /><span>Waiting for Microsoft…</span></div>
       ) : (

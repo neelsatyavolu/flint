@@ -50,7 +50,7 @@ export function AutomationPage() {
   const { settings: s, save } = useSettingsStore();
   return (
     <SectionPage title="Inbox automation">
-      <ToggleRow icon={<ListChecks size={18} strokeWidth={1.5} />} title="AI categorization" description="When Flint can't tell if mail is from a person, a second opinion from AI decides." checked={s.ai.autoCategorize} onChange={(v) => void save({ ai: { autoCategorize: v } })} />
+      <ToggleRow icon={<ListChecks size={18} strokeWidth={1.5} />} title="AI categorization" description="When Penfold can't tell if mail is from a person, a second opinion from AI decides." checked={s.ai.autoCategorize} onChange={(v) => void save({ ai: { autoCategorize: v } })} />
       <ToggleRow icon={<Wand2 size={18} strokeWidth={1.5} />} title="Summarize long threads" description="Only for long conversations and long mail from people, never newsletters." checked={s.ai.autoSummarize} onChange={(v) => void save({ ai: { autoSummarize: v } })} />
     </SectionPage>
   );
@@ -65,7 +65,7 @@ export function TranslationPage() {
   };
   return (
     <SectionPage title="Translation">
-      <ToggleRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate automatically" description="When you open a thread that is clearly in another language, show the messages translated. You can always switch back to the original. If Flint isn't sure, it asks first." checked={s.ai.autoTranslate} onChange={(v) => void save({ ai: { autoTranslate: v } })} />
+      <ToggleRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate automatically" description="When you open a thread that is clearly in another language, show the messages translated. You can always switch back to the original. If Penfold isn't sure, it asks first." checked={s.ai.autoTranslate} onChange={(v) => void save({ ai: { autoTranslate: v } })} />
       <SettingsRow icon={<Languages size={18} strokeWidth={1.5} />} title="Translate to" description="The language the Translate action uses by default. Remembered on this computer.">
         <ChoiceSelect label="Translate to" value={lang} choices={languageChoices(lang, "Ask each time")} onChange={choose} />
       </SettingsRow>
@@ -77,7 +77,7 @@ export function AssistantPage() {
   return (
     <SectionPage title="Assistant">
       <SettingsRow icon={<Sparkles size={18} strokeWidth={1.5} />} title="Ask anything" description="The field at the bottom right of the reader answers questions about your mail, such as what a project owes you this week. Answers cite the threads they came from." />
-      <p className={styles.muted} style={{ paddingTop: "var(--s-3)" }}>Flint searches your local mail first and gives the AI only the relevant excerpts.</p>
+      <p className={styles.muted} style={{ paddingTop: "var(--s-3)" }}>Penfold searches your local mail first and gives the AI only the relevant excerpts.</p>
     </SectionPage>
   );
 }

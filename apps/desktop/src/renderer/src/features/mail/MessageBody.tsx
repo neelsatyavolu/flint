@@ -120,7 +120,7 @@ export function MessageBody({ message, onUpdated }: { message: MessageView; onUp
           <button type="button" className={styles.noticeAction} onClick={() => load(true)}>Always for this sender</button>
         </div>
       ) : null}
-      {message.hasTrackers && !blockedNotice ? <p className={clsx("t-label", styles.trackers)}>Flint removed tracking pixels from this message.</p> : null}
+      {message.hasTrackers && !blockedNotice ? <p className={clsx("t-label", styles.trackers)}>Penfold removed tracking pixels from this message.</p> : null}
       {appearance.clean ? (
         <HtmlBody body={{ html: appearance.clean.body, clean: true }} quoted={appearance.clean.quoted} translation={translation} allowed={allowed} sheet={appearance.sheet} title={title} />
       ) : message.html !== null && appearance.html !== null ? (

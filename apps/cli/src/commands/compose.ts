@@ -15,7 +15,7 @@ async function bodyHtml(ctx: Ctx, opts: ComposeOpts): Promise<string | undefined
 }
 
 function draftLine(d: Draft): string {
-  return [`Draft ${d.id} created.`, `To: ${formatAddresses(d.to) || "(none)"}`, `Subject: ${d.subject || "(none)"}`, `Send it with: flint send ${d.id}`].join("\n");
+  return [`Draft ${d.id} created.`, `To: ${formatAddresses(d.to) || "(none)"}`, `Subject: ${d.subject || "(none)"}`, `Send it with: penfold send ${d.id}`].join("\n");
 }
 
 async function newDraft(ctx: Ctx, opts: ComposeOpts): Promise<Draft> {
@@ -71,7 +71,7 @@ export async function send(ctx: Ctx, draftId: string | undefined, opts: ComposeO
   }
   const result = await ctx.client.sendDraft(id, sendAt === undefined ? undefined : { sendAt });
   emit(ctx, result, (r) => {
-    if (r.status === "awaiting_approval") return `Draft ${id} is waiting for your approval. Open Agent Activity in Flint to approve it.`;
+    if (r.status === "awaiting_approval") return `Draft ${id} is waiting for your approval. Open Agent Activity in Penfold to approve it.`;
     if (r.status === "failed" || r.status === "cancelled") return `Draft ${id} was not sent (${r.status}).`;
     return `Queued draft ${id}. It sends at ${formatFull(r.sendAt)}.`;
   });

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The flat cover shown while the Face ID lock is on and the app is locked, or the scene is not active (app switcher).
-/// An opaque plane with the Flint mark; no blur, no glass.
+/// An opaque plane with the Penfold mark; no blur, no glass.
 struct LockScreenView: View {
     let lock: AppLock
 
@@ -12,7 +12,7 @@ struct LockScreenView: View {
             VStack(spacing: FlintMetrics.Space.s6) {
                 FlintMark(color: FlintColor.fg, spark: FlintColor.accent).frame(width: 72, height: 72)
                 if lock.phase == .locked {
-                    Text("Flint is locked", tableName: "Shell")
+                    Text("Penfold is locked", tableName: "Shell")
                         .flintText(.title, color: FlintColor.fg)
                     Button { Task { await lock.unlock() } } label: {
                         Text("Unlock", tableName: "Shell")

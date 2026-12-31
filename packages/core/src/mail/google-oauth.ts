@@ -7,7 +7,7 @@ export { createPkce, type FetchLike } from "./oauth-loopback";
 export const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
-/** Lists every calendar of the account. Without it Flint only knows the main one. */
+/** Lists every calendar of the account. Without it Penfold only knows the main one. */
 export const GOOGLE_CALENDAR_LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 /** Scopes for a new Google sign-in: mail, who you are, calendar events, and the list of calendars. */
 export const GOOGLE_SCOPES = `https://mail.google.com/ openid email profile ${GOOGLE_CALENDAR_SCOPE} ${GOOGLE_CALENDAR_LIST_SCOPE}`;
@@ -85,7 +85,7 @@ export async function startGoogleAuth(opts: GoogleAuthOptions): Promise<GoogleSi
     code, client_id: opts.clientId, client_secret: opts.clientSecret, redirect_uri: redirectUri,
     grant_type: "authorization_code", code_verifier: verifier,
   }, opts.fetch);
-  if (!t.refresh_token) throw new FlintError("auth", "Google did not return a refresh token. Remove Flint from your Google account permissions and try again.");
+  if (!t.refresh_token) throw new FlintError("auth", "Google did not return a refresh token. Remove Penfold from your Google account permissions and try again.");
   if (!t.id_token) throw new FlintError("auth", "Google did not return account details. Try signing in again.");
   return { accessToken: t.access_token, refreshToken: t.refresh_token, expiresAt: now() + t.expires_in * 1000, ...parseIdToken(t.id_token), ...(t.scope ? { scope: t.scope } : {}) };
 }

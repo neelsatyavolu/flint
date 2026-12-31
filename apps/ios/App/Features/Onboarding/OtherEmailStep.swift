@@ -33,7 +33,7 @@ struct OtherEmailStep: View {
                 tone: .danger,
                 text: String(localized: "Proton Mail only works through Proton Bridge, an app that runs on a computer. A phone can't reach it, so this account can't be added here.", table: "Onboarding"),
                 identifier: "onboarding.proton")
-            Text("Use Flint on your Mac for Proton Mail.", tableName: "Onboarding").flintText(.body, color: FlintColor.fg3)
+            Text("Use Penfold on your Mac for Proton Mail.", tableName: "Onboarding").flintText(.body, color: FlintColor.fg3)
         }
     }
 

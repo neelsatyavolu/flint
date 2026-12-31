@@ -10,7 +10,7 @@ afterAll(async () => { await gm?.stop(); });
 const GMAIL = `gmail@${TEST_DOMAIN}`;
 const BOB = `bob@${TEST_DOMAIN}`;
 
-/** Bob writes to the Gmail address, which forwards to alice, the account read in Flint. */
+/** Bob writes to the Gmail address, which forwards to alice, the account read in Penfold. */
 describe.skipIf(!gm)("a send-only Gmail account whose mail is forwarded", () => {
   let rig: Rig;
   let gmailId = "";
@@ -40,7 +40,7 @@ describe.skipIf(!gm)("a send-only Gmail account whose mail is forwarded", () => 
   afterAll(async () => { await rig.service.stop(); });
 
   it("shows what was sent from Gmail itself in the conversation, and nothing but Sent", async () => {
-    await append("gmail", "INBOX", [`From: Bob <${BOB}>`, `To: ${GMAIL}`, "Subject: Private", "Message-ID: <inbox@gmail>"], "Not for Flint");
+    await append("gmail", "INBOX", [`From: Bob <${BOB}>`, `To: ${GMAIL}`, "Subject: Private", "Message-ID: <inbox@gmail>"], "Not for Penfold");
     await waitFor(async () => (await rig.service.getThread(threadId)).messages.length === 2 || null);
     await append("gmail", "Sent", [`From: Me <${GMAIL}>`, `To: ${BOB}`, "Subject: Re: Tour", "Message-ID: <book@gmail>", "In-Reply-To: <offer@tours>", "References: <ask@gmail> <offer@tours>"], "Please book it.", ["\\Seen"]);
     await rig.service.syncNow(gmailId);

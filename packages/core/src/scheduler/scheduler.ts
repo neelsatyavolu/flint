@@ -68,6 +68,13 @@ export class Scheduler {
     this.#arm();
   }
 
+  /** Penfold went to the background, or came back: what can wait runs less often while away, and catches up on return. */
+  setAway(away: boolean): void {
+    if (this.#receipts.away === away) return;
+    this.#receipts.away = away;
+    this.poke();
+  }
+
   /** The time the timer is armed for, or null. Exposed for tests and diagnostics. */
   nextDueAt(): number | null {
     if (this.#stopped) return null;

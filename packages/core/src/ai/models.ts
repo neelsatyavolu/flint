@@ -1,7 +1,7 @@
 import { bundledModels, loadModels, selectModels, type ModelCatalog, type Provider } from "@neelsatyavolu/shared-ai-auth";
 
 export const MODEL_CACHE_MS = 10 * 60_000;
-// Add model IDs here only when Flint should hide them. New catalog entries show by default.
+// Add model IDs here only when Penfold should hide them. New catalog entries show by default.
 const HIDDEN_MODELS: Record<Provider, readonly string[]> = { codex: [], grok: [] };
 const LAST_RESORT: Record<Provider, string> = { codex: "gpt-6-astra", grok: "grok-4.7" };
 

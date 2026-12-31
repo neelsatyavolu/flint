@@ -7,7 +7,7 @@ private final class FloatingPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Flint-styled rows: graphite plane, 1px line, 6px radius, one row per waiting code.
+/// Penfold-styled rows: graphite plane, 1px line, 6px radius, one row per waiting code.
 private final class RowsView: NSView {
     var codes: [HelperCode] = []
     var hovered = -1
@@ -65,7 +65,7 @@ private final class RowsView: NSView {
         }
     }
 
-    /// The Flint spark: a four-point star in the accent color.
+    /// The Penfold spark: a four-point star in the accent color.
     func drawMark(center c: NSPoint) {
         let r: CGFloat = 5, k: CGFloat = 1.4
         let p = NSBezierPath()

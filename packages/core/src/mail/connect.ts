@@ -24,7 +24,7 @@ export type GoogleClient = { clientId: string; clientSecret: string };
 export type AuthDeps = {
   secrets: SecretStore;
   google?: () => GoogleClient;
-  /** The client ID Flint is registered under at Microsoft; null when this build has none. */
+  /** The client ID Penfold is registered under at Microsoft; null when this build has none. */
   microsoft?: () => string | null;
   fetch?: FetchLike;
   now?: () => number;
@@ -50,7 +50,7 @@ type RefreshInput = { refreshToken: string; fetch?: FetchLike; now?: () => numbe
 function refresherFor(account: Account, deps: AuthDeps): (input: RefreshInput) => ReturnType<typeof refreshGoogleToken> {
   if (account.authKind === "oauth_microsoft") {
     const clientId = deps.microsoft?.();
-    if (!clientId) throw new FlintError("auth", "This copy of Flint can't sign in with Microsoft. Install the latest version from flint.xanom.co.");
+    if (!clientId) throw new FlintError("auth", "This copy of Penfold can't sign in with Microsoft. Install the latest version from penfoldmail.com.");
     return (input) => refreshMicrosoftToken({ clientId, ...input });
   }
   const google = deps.google?.();
@@ -76,7 +76,7 @@ export async function resolveAuth(account: Account, deps: AuthDeps): Promise<Mai
     const next = await refresh({ refreshToken: secret.refreshToken, fetch: deps.fetch, now: deps.now });
     // The account may have signed in again meanwhile, even with a password: that newer sign-in must not be overwritten.
     const current = await readSecret(deps.secrets, account.id);
-    if (!("refreshToken" in current) || current.refreshToken !== secret.refreshToken) throw new FlintError("network", "The sign-in for this account just changed. Flint will try again.");
+    if (!("refreshToken" in current) || current.refreshToken !== secret.refreshToken) throw new FlintError("network", "The sign-in for this account just changed. Penfold will try again.");
     await deps.secrets.set(secretKey(account.id), JSON.stringify(secret.scope ? { ...next, scope: secret.scope } : next));
     return { user: account.username, accessToken: next.accessToken };
   })().finally(() => {
@@ -163,7 +163,7 @@ export function describeConnectError(error: unknown, what: "IMAP" | "SMTP", host
   const transient = /^(UNAVAILABLE|OVERQUOTA|INUSE|LIMIT)$/i.test(e.serverResponseCode ?? "")
     || /too many (simultaneous )?connections|temporar|try again|unavailable|overquota|rate limit/i.test(text)
     || (typeof e.responseCode === "number" && e.responseCode >= 400 && e.responseCode < 500);
-  if (transient) return new FlintError("network", `The ${what} server is busy or temporarily unavailable. Flint will try again.`);
+  if (transient) return new FlintError("network", `The ${what} server is busy or temporarily unavailable. Penfold will try again.`);
   // Gmail answers "Lookup failed" when the Google account has no Gmail mailbox. That is not a wrong password.
   if (isLookupFailure(error)) return new FlintError("auth", `The ${what} server has no mailbox for this account.`);
   if (e.authenticationFailed || /AUTH/i.test(code) || /auth|credentials|login/i.test(e.responseText ?? e.message ?? "")) {

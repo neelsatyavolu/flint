@@ -3,7 +3,7 @@ import XCTest
 /// Runs Xcode's accessibility audit on the main screens of the demo mailbox and fails on any issue it does not explain away.
 ///
 /// Skipped on purpose, each for a stated reason:
-/// - Mail content (the message web view): the sender's HTML, not Flint's.
+/// - Mail content (the message web view): the sender's HTML, not Penfold's.
 /// - Text clipped, on Search and Thread only: their one-line mono labels (times, addresses) are reported although the frame is
 ///   as wide as the text. The other screens run the check, and the composer runs it again at AX3 (`testComposerAX3`), where the
 ///   title and the From address used to be cut. The inbox bundle rows' one-line summary truncates by design and is skipped,

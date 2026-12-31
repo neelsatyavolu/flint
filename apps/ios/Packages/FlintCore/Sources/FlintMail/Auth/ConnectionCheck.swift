@@ -50,7 +50,7 @@ func describeConnectError(_ error: Error, what: String, host: String) -> FlintEr
         return FlintError(.auth, "The server rejected the username or password.\(passwordAdvice(host))")
     case .network:
         let transient = text.range(of: #"too many (simultaneous )?connections|temporar|try again|unavailable|overquota|rate limit"#, options: [.regularExpression, .caseInsensitive]) != nil
-        if transient { return FlintError(.network, "The \(what) server is busy or temporarily unavailable. Flint will try again.") }
+        if transient { return FlintError(.network, "The \(what) server is busy or temporarily unavailable. Penfold will try again.") }
         if text.range(of: #"certificate|self.signed|CERT_|\bSSL\b|\bTLS\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
             return FlintError(.network, "The \(what) server's security certificate was not accepted.")
         }

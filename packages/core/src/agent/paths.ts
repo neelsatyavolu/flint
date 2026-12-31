@@ -39,4 +39,4 @@ export function readSocketPointer(dataDir: string): string | null {
   }
 }
 
-export const NOT_RUNNING_MESSAGE = "Flint isn't running. Open Flint, then try again.";
+export const NOT_RUNNING_MESSAGE = "Penfold isn't running. Open Penfold, then try again.";

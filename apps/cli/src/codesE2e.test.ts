@@ -50,7 +50,7 @@ function decode(buf: Buffer): unknown[] {
   return out;
 }
 
-describe("mail -> codes.sock -> flint native-host", () => {
+describe("mail -> codes.sock -> penfold native-host", () => {
   it("returns the detected code framed, then marks it used", async () => {
     arrive();
     const stdin = new PassThrough();

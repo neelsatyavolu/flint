@@ -49,7 +49,7 @@ export type Account = ServerConfig & {
    * the scope was added (they can grant it with FlintApi.connectGoogleCalendar).
    */
   calendarScope: boolean;
-  /** True: Flint only sends from this account (SMTP). It never signs in to incoming mail, and Sent copies are kept on this computer. */
+  /** True: Penfold only sends from this account (SMTP). It never signs in to incoming mail, and Sent copies are kept on this computer. */
   sendOnly: boolean;
 };
 
@@ -379,6 +379,8 @@ export type AiTask =
   | { kind: "quickReplies"; threadId: ThreadId }
   | { kind: "compose"; prompt: string; draftId?: number }
   | { kind: "rewrite"; text: string; style: RewriteStyle | string }
+  /** Corrects numbered paragraphs the user is writing. The text is "[[n]] corrected paragraph" per part. */
+  | { kind: "proofread"; parts: string[] }
   | { kind: "translate"; text?: string; threadId?: ThreadId; language: string }
   /** Translates numbered pieces of a message, so each can go back where it came from. The text is "[[n]] translation" per piece. */
   | { kind: "translateParts"; parts: string[]; language: string }
@@ -411,13 +413,13 @@ export type AgentActivity = {
   detail: Record<string, unknown>;
 };
 
-/** One coding agent's user-level skills folder and whether Flint's "flint" skill is in it. */
+/** One coding agent's user-level skills folder and whether Penfold's "flint" skill is in it. */
 export type AgentSkillTarget = {
   id: string;
   label: string;          // "Claude Code", "Codex, Gemini CLI, Copilot CLI and OpenCode", ...
   path: string;           // the skill folder, e.g. ~/.claude/skills/flint
   present: boolean;       // the agent seems to be installed on this Mac
-  installed: boolean;     // Flint's skill is there
+  installed: boolean;     // Penfold's skill is there
   note?: string;          // why it was skipped
 };
 export type AgentSkillStatus = { targets: AgentSkillTarget[]; installed: boolean };
@@ -452,7 +454,7 @@ export type CodeBadge = Pick<VerificationCode, "id" | "code" | "service" | "expi
  * process; builds without it (web preview, tests) report supported:false.
  *   off              settings.codes.autofill (or codes.enabled) is off
  *   unavailable      not macOS, or this build ships no helper, or the helper keeps crashing
- *   needs_permission the helper runs but Accessibility is not granted to Flint
+ *   needs_permission the helper runs but Accessibility is not granted to Penfold
  *   ready            permission granted and the helper is running
  */
 export type AutofillState = "off" | "unavailable" | "needs_permission" | "ready";
@@ -475,9 +477,9 @@ export type BrowserHelperBrowser = {
   family: "chromium" | "firefox";
   /** The browser's data folder exists under the (injectable) home folder, so it looks installed. */
   detected: boolean;
-  /** Flint's host manifest is in this browser's NativeMessagingHosts folder. */
+  /** Penfold's host manifest is in this browser's NativeMessagingHosts folder. */
   installed: boolean;
-  /** A manifest with our host name exists there that is not Flint's. Flint never overwrites it. */
+  /** A manifest with our host name exists there that is not Penfold's. Penfold never overwrites it. */
   foreign: boolean;
   manifestPath: string;
 };
@@ -486,7 +488,7 @@ export type BrowserHelperStatus = {
   hostName: string;
   extensionId: string;           // Chromium extension ID (from the manifest key)
   firefoxId: string;
-  wrapperPath: string;           // script in Flint's data folder that runs the bundled CLI as the native host
+  wrapperPath: string;           // script in Penfold's data folder that runs the bundled CLI as the native host
   wrapperInstalled: boolean;
   /** This build can write the helper: the bundled CLI script exists. */
   cliAvailable: boolean;
@@ -499,7 +501,7 @@ export * from "./calendar/types";
 
 // ---------- Calendar invitations ----------
 
-/** iTIP METHOD values Flint recognizes. REQUEST is a new or updated invite; REPLY is a guest answering one. */
+/** iTIP METHOD values Penfold recognizes. REQUEST is a new or updated invite; REPLY is a guest answering one. */
 export type InviteMethod = "REQUEST" | "CANCEL" | "REPLY" | "PUBLISH" | "COUNTER" | "DECLINECOUNTER" | "REFRESH" | "ADD";
 
 /** A guest's answer (iCalendar PARTSTAT folded to four values: DELEGATED and the rest count as needs-action). */
@@ -509,8 +511,8 @@ export type RsvpResponse = Exclude<InviteResponse, "needs-action">;
 
 /**
  * What the card shows, worked out by the service at read time (never stored):
- *  new        a REQUEST (or PUBLISH) with the highest SEQUENCE Flint has seen for this event
- *  updated    a REQUEST whose SEQUENCE is higher than an earlier invite for the same event Flint has seen; `changes` says what
+ *  new        a REQUEST (or PUBLISH) with the highest SEQUENCE Penfold has seen for this event
+ *  updated    a REQUEST whose SEQUENCE is higher than an earlier invite for the same event Penfold has seen; `changes` says what
  *  cancelled  METHOD:CANCEL, or a later CANCEL for the same UID has arrived; no RSVP
  *  past       the event has ended (and is not cancelled); RSVP is off
  *  superseded a newer invite for the same event is in another message; the card links to it instead of taking an RSVP
@@ -648,7 +650,7 @@ export type InviteConflicts =
 
 // ---------- Calendar accounts (Settings > Calendars) ----------
 
-/** CalDAV servers Flint knows the address of. */
+/** CalDAV servers Penfold knows the address of. */
 export type CalDavPreset = "icloud" | "fastmail";
 export const CALDAV_PRESETS: Record<CalDavPreset, { name: string; url: string }> = {
   icloud: { name: "iCloud Calendar", url: "https://caldav.icloud.com" },
@@ -656,7 +658,7 @@ export const CALDAV_PRESETS: Record<CalDavPreset, { name: string; url: string }>
 };
 
 /**
- * A calendar Flint answers invitations on, independent of the mail account the invitation arrived on. Besides the rows the
+ * A calendar Penfold answers invitations on, independent of the mail account the invitation arrived on. Besides the rows the
  * user added, every Gmail sign-in with the calendar scope appears here as an implicit entry (id "mail:<accountId>",
  * viaMailAccountId set): it covers its own address and aliases, is managed from its mail account, and cannot be edited or
  * removed here.
@@ -742,7 +744,7 @@ export type Settings = {
     senderPhotos: boolean;        // look up sender photos on Gravatar (off by default; the address is hashed, which Gravatar can still match)
     /** HTML mail in dark mode: 'match' adapts colors to the theme, 'light' always shows the original white sheet. */
     emailAppearance: "match" | "light";
-    /** Show HTML mail as plain content in Flint's own type; mail that only works as designed keeps its design. */
+    /** Show HTML mail as plain content in Penfold's own type; mail that only works as designed keeps its design. */
     cleanMail: boolean;
     /** Addresses whose mail the user wants as sent, lower case. */
     originalSenders: string[];
@@ -806,7 +808,7 @@ export type Settings = {
   microsoftSignIn?: boolean;
   // How the desktop app updates itself from GitHub Releases: "restart" downloads then quits and relaunches straight
   // away, "auto" installs on the next quit without asking, "ask" downloads then offers a restart, "manual" checks only
-  // from Flint > Check for Updates.
+  // from Penfold > Check for Updates.
   updates: { mode: "restart" | "auto" | "ask" | "manual" };
   calendar: import("./calendar/types").CalendarSettings;
   /** Verification codes found in new mail. Defaults: enabled true, notify true, autoCopy false, autofill true, shortcut Control+Option+V. */
@@ -891,13 +893,13 @@ export type PorchlightStatus = {
   pending: number;
   lastImportAt: number | null;
 };
-/** A package Flint found in mail and imported into Porchlight. */
+/** A package Penfold found in mail and imported into Porchlight. */
 export type PorchlightPackage = {
   packageId: string;
   /** https://porchlight.xanom.co/app/p/<packageId> */
   url: string;
   threadId: ThreadId;
-  /** Flint's carrier name ("UPS", "FedEx"), or null when Porchlight picked it from the number. */
+  /** Penfold's carrier name ("UPS", "FedEx"), or null when Porchlight picked it from the number. */
   carrier: string | null;
   trackingNumber: string;
   importedAt: number;

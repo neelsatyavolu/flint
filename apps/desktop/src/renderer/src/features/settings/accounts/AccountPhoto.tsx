@@ -41,13 +41,13 @@ export function AccountPhoto({ account, onChanged }: AccountPhotoProps) {
     try {
       image = await cropToSquare(file);
     } catch (err) {
-      setError(errorText(err, "Flint couldn't read that image."));
+      setError(errorText(err, "Penfold couldn't read that image."));
       return;
     }
     await save(image);
   };
 
-  const hint = account.avatarSource ? SOURCE_TEXT[account.avatarSource] : "Shown next to mail you send. Without a photo Flint shows your initials.";
+  const hint = account.avatarSource ? SOURCE_TEXT[account.avatarSource] : "Shown next to mail you send. Without a photo Penfold shows your initials.";
   return (
     <SettingsRow title="Photo" description={error ? <span role="alert">{error}</span> : hint}>
       <Avatar address={account.email} name={account.name} accountId={account.id} size={32} />

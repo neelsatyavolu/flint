@@ -21,7 +21,7 @@ const FIRST_MS = 4_000;
 /** Servers with a change marker are read whole this often anyway, in case the marker is wrong. */
 const FULL_MS = 6 * 3_600_000;
 const MAX_RANGE = 800 * DAY;
-const LIMITED = "Flint can only see your main calendar. Sign in to Google again to see the others.";
+const LIMITED = "Penfold can only see your main calendar. Sign in to Google again to see the others.";
 
 export type CalendarApi = Pick<FlintApi,
   | "listCalendars" | "updateCalendar" | "listEvents" | "searchEvents" | "createEvent" | "updateEvent" | "deleteEvent" | "setEventAlerts" | "respondToEvent" | "refreshCalendars"
@@ -196,7 +196,7 @@ export function wireCalendar(ctx: ServiceContext, invites: InvitesApi): { api: C
     if (p.allDay ? !(p.startDate && p.endDate && p.endDate > p.startDate) : p.start !== undefined && p.end !== undefined && p.end < p.start) throw new FlintError("invalid", "The event ends before it starts.");
   };
   const checkGuests = (cal: StoredCalendar, p: CalendarEventPatch): void => {
-    if (p.guests?.length && !cal.canInvite) throw new FlintError("invalid", cal.provider === "mac" ? "macOS doesn't let apps invite people. Pick a calendar from an account connected to Flint." : "This calendar can't send invitations.");
+    if (p.guests?.length && !cal.canInvite) throw new FlintError("invalid", cal.provider === "mac" ? "macOS doesn't let apps invite people. Pick a calendar from an account connected to Penfold." : "This calendar can't send invitations.");
   };
 
   /** CalDAV servers write to guests themselves and can't be asked not to. */

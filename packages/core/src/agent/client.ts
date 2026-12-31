@@ -38,7 +38,7 @@ function mapTransportError(e: unknown): FlintError {
   const code = (e as { code?: string } | null)?.code;
   if (code && NOT_RUNNING_CODES.has(code)) return new AppNotRunningError();
   if (e instanceof FlintError) return e;
-  return new FlintError("network", "Couldn't talk to Flint. Open Flint, then try again.");
+  return new FlintError("network", "Couldn't talk to Penfold. Open Penfold, then try again.");
 }
 
 function toFlintError(code: string, message: string): FlintError {
@@ -88,7 +88,7 @@ export function connectAgent(opts: ConnectOptions = {}): AgentClient {
     try {
       parsed = replySchema.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     } catch {
-      throw new FlintError("internal", "Flint sent a reply the CLI couldn't read. Update the flint command and try again.");
+      throw new FlintError("internal", "Penfold sent a reply the CLI couldn't read. Update the penfold command and try again.");
     }
     if (!parsed.ok) throw toFlintError(parsed.error.code, parsed.error.message);
     return parsed.result;
@@ -121,7 +121,7 @@ export function connectAgent(opts: ConnectOptions = {}): AgentClient {
         }
       }
     } catch (e) {
-      if (e instanceof SyntaxError) throw new FlintError("internal", "Got an unreadable event from Flint.");
+      if (e instanceof SyntaxError) throw new FlintError("internal", "Got an unreadable event from Penfold.");
       throw mapTransportError(e);
     } finally {
       res.destroy();

@@ -1,6 +1,6 @@
 {
   "name": "@flint/desktop",
-  "version": "1.4.10",
+  "version": "1.5.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -30,6 +30,7 @@
     "@tiptap/extension-text-align": "^3.32.0",
     "@tiptap/extension-text-style": "^3.32.0",
     "@tiptap/extension-underline": "^3.32.0",
+    "@tiptap/pm": "^3.32.0",
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
     "clsx": "^2.1.1",

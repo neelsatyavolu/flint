@@ -5,7 +5,7 @@ import UIKit
 struct FlintApp: App {
     private let launchMark: Void = PerfProbe.mark("appEntry") // first stored property: runs before the model below is built
     @State private var model = BackgroundHub.model
-    @State private var lock = AppLock.live(reason: String(localized: "Unlock Flint", table: "Shell"))
+    @State private var lock = AppLock.live(reason: String(localized: "Unlock Penfold", table: "Shell"))
     @State private var lockWindow = LockWindowPresenter()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(FlintAppearance.defaultsKey) private var appearanceRaw = FlintAppearance.system.rawValue

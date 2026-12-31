@@ -40,12 +40,12 @@ export function styleWithoutFonts(style: string): string {
   return kept.join(";");
 }
 
-/** True when the signature carries its own typeface or size, so "Use Flint's font" would change it. */
+/** True when the signature carries its own typeface or size, so "Use Penfold's font" would change it. */
 export function hasCustomFont(html: string): boolean {
   return /font-family|font-size|\bline-height|\bfont\s*:|<font\b[^>]*\b(face|size)\s*=/i.test(html);
 }
 
-/** Removes fonts a signature brings with it so it inherits the one Flint composes in. */
+/** Removes fonts a signature brings with it so it inherits the one Penfold composes in. */
 export function applyFlintFont(html: string): string {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   doc.body.querySelectorAll("*").forEach((el) => {

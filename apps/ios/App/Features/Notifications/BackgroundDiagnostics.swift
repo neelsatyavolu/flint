@@ -1,6 +1,6 @@
 import Foundation
 
-/// One background run, kept so the owner can measure how often iOS really wakes Flint (docs/ios/spikes/background-cadence.md).
+/// One background run, kept so the owner can measure how often iOS really wakes Penfold (docs/ios/spikes/background-cadence.md).
 /// It holds counts and an error code only: never a sender, a subject or any message text.
 struct BackgroundRunRecord: Codable, Equatable, Identifiable, Sendable {
     enum Kind: String, Codable, Sendable { case refresh, processing, checkNow, notificationAction }

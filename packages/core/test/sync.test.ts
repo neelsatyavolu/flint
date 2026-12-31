@@ -68,7 +68,7 @@ describe.skipIf(!gm)("IMAP sync against GreenMail", () => {
   });
 
   it("removes an expunged message when new mail kept the folder's count the same", async () => {
-    // Proton Bridge files its Sent copy after Flint's, and Flint deletes it: one in, one out, same EXISTS.
+    // Proton Bridge files its Sent copy after Penfold's, and Penfold deletes it: one in, one out, same EXISTS.
     const rig = makeRig(g, "gina");
     await g.deliver({ to: addr("gina"), subject: "Ours", text: "o" });
     await rig.sync.syncNow();

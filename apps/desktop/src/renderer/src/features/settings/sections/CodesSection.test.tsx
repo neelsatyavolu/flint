@@ -81,7 +81,7 @@ describe("Autofill in any app", () => {
   });
 
   it("shows an error when the demo fails", async () => {
-    vi.spyOn(flint, "tryAutofillDemo").mockRejectedValue(new Error("Allow Accessibility for Flint first."));
+    vi.spyOn(flint, "tryAutofillDemo").mockRejectedValue(new Error("Allow Accessibility for Penfold first."));
     mount();
     const btn = await screen.findByRole("button", { name: "Try it" });
     await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(false));

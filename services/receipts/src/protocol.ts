@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Wire types and schemas for the Flint receipts service. The desktop client mirrors these. */
+/** Wire types and schemas for the Penfold receipts service. The desktop client mirrors these. */
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 export const MAX_RECIPIENTS = 100;

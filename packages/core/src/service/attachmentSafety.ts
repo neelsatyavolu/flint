@@ -4,7 +4,7 @@ import { logger } from "../log";
 
 const log = logger("service.attachments");
 
-/** File types that run code, or render active content, when the system opens them. Flint never opens these itself. */
+/** File types that run code, or render active content, when the system opens them. Penfold never opens these itself. */
 const RISKY_EXTENSIONS: ReadonlySet<string> = new Set([
   ".command", ".terminal", ".app", ".pkg", ".mpkg", ".dmg", ".workflow", ".action", ".scpt", ".scptd", ".applescript", ".jar",
   ".sh", ".bash", ".zsh", ".csh", ".ksh", ".bat", ".cmd", ".com", ".exe", ".msi", ".scr", ".pif", ".ps1", ".psm1", ".vbs", ".vbe",
@@ -24,7 +24,7 @@ export function riskyExtension(filename: string): string | null {
  */
 export async function quarantine(path: string, platform: NodeJS.Platform = process.platform): Promise<void> {
   if (platform !== "darwin") return;
-  const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Flint;`;
+  const value = `0081;${Math.floor(Date.now() / 1000).toString(16)};Penfold;`;
   await new Promise<void>((resolve) => {
     execFile("/usr/bin/xattr", ["-w", "com.apple.quarantine", value, path], (error) => {
       if (error) log.warn("could not quarantine a file", { reason: error.message });

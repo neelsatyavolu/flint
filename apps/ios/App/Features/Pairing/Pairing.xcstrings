@@ -188,13 +188,13 @@
         }
       }
     },
-    "Camera access is off for Flint. Turn it on in Settings, or scan the code with the Camera app, which opens Flint.": {
+    "Camera access is off for Penfold. Turn it on in Settings, or scan the code with the Camera app, which opens Penfold.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera access is off for Flint. Turn it on in Settings, or scan the code with the Camera app, which opens Flint."
+            "value": "Camera access is off for Penfold. Turn it on in Settings, or scan the code with the Camera app, which opens Penfold."
           }
         }
       }
@@ -265,13 +265,13 @@
         }
       }
     },
-    "Copy your accounts, signatures, templates, rules and blocked senders from Flint on your Mac. It goes over Wi-Fi and is encrypted; nothing passes through a server.": {
+    "Copy your accounts, signatures, templates, rules and blocked senders from Penfold on your Mac. It goes over Wi-Fi and is encrypted; nothing passes through a server.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy your accounts, signatures, templates, rules and blocked senders from Flint on your Mac. It goes over Wi-Fi and is encrypted; nothing passes through a server."
+            "value": "Copy your accounts, signatures, templates, rules and blocked senders from Penfold on your Mac. It goes over Wi-Fi and is encrypted; nothing passes through a server."
           }
         }
       }
@@ -309,13 +309,13 @@
         }
       }
     },
-    "Flint asks to use the camera and to find devices on your local network. Choose Allow for both. Google accounts arrive as Sign in rows because Google logins can't be copied.": {
+    "Penfold asks to use the camera and to find devices on your local network. Choose Allow for both. Google accounts arrive as Sign in rows because Google logins can't be copied.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint asks to use the camera and to find devices on your local network. Choose Allow for both. Google accounts arrive as Sign in rows because Google logins can't be copied."
+            "value": "Penfold asks to use the camera and to find devices on your local network. Choose Allow for both. Google accounts arrive as Sign in rows because Google logins can't be copied."
           }
         }
       }
@@ -430,24 +430,24 @@
         }
       }
     },
-    "On your Mac, open Flint, then Settings > Devices, then Show code.": {
+    "On your Mac, open Penfold, then Settings > Devices, then Show code.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On your Mac, open Flint, then Settings > Devices, then Show code."
+            "value": "On your Mac, open Penfold, then Settings > Devices, then Show code."
           }
         }
       }
     },
-    "Only continue if you opened this link by scanning the code on your own Mac. A link from a web page or a message can point somewhere else. Flint will show six digits to compare with your Mac before anything is sent.": {
+    "Only continue if you opened this link by scanning the code on your own Mac. A link from a web page or a message can point somewhere else. Penfold will show six digits to compare with your Mac before anything is sent.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only continue if you opened this link by scanning the code on your own Mac. A link from a web page or a message can point somewhere else. Flint will show six digits to compare with your Mac before anything is sent."
+            "value": "Only continue if you opened this link by scanning the code on your own Mac. A link from a web page or a message can point somewhere else. Penfold will show six digits to compare with your Mac before anything is sent."
           }
         }
       }
@@ -661,13 +661,13 @@
         }
       }
     },
-    "This device can't scan codes. Scan it with the Camera app, which opens Flint.": {
+    "This device can't scan codes. Scan it with the Camera app, which opens Penfold.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This device can't scan codes. Scan it with the Camera app, which opens Flint."
+            "value": "This device can't scan codes. Scan it with the Camera app, which opens Penfold."
           }
         }
       }

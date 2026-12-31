@@ -591,7 +591,7 @@ public actor SwiftMailTransport: MailTransport {
             return FlintError(.invalid, "The server refused the message.")
         case .retryable:
             if case .reply(let response) = error.reason, response.code >= 500 { return FlintError(.invalid, "The server refused the message.") }
-            return FlintError(.network, "The message couldn't be sent. Flint will try again.")
+            return FlintError(.network, "The message couldn't be sent. Penfold will try again.")
         }
     }
 }

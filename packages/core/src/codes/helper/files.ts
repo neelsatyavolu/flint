@@ -6,12 +6,12 @@ export const shellQuote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`
 
 /**
  * The native messaging host wrapper: browsers launch this script, which runs the bundled CLI's `native-host` command.
- * Same shape as the `flint` command wrapper (service/agents.ts), but with `native-host` before the browser's own arguments
+ * Same shape as the `penfold` command wrapper (agent/command.ts), but with `native-host` before the browser's own arguments
  * (Chrome passes the extension origin, Firefox the manifest path and extension id).
  */
 export function nativeHostWrapperScript(executable: string, cliPath: string, electron: boolean): string {
   const prefix = electron ? "ELECTRON_RUN_AS_NODE=1 " : "";
-  return `#!/bin/sh\n# Installed by Flint for the verification code browser extension.\n${prefix}exec ${shellQuote(executable)} ${shellQuote(cliPath)} native-host "$@"\n`;
+  return `#!/bin/sh\n# Installed by Penfold for the verification code browser extension.\n${prefix}exec ${shellQuote(executable)} ${shellQuote(cliPath)} native-host "$@"\n`;
 }
 
 /** Writes a file atomically (temp file then rename), refusing to replace a symbolic link. */
@@ -29,6 +29,13 @@ export function writeFileAtomic(path: string, body: string, mode: number): void 
     try { unlinkSync(tmp); } catch { /* nothing to clean */ }
     throw error;
   }
+}
+
+/** Points a host wrapper installed earlier at the app's current path. The browsers' manifests name the wrapper, so they stay as they are. */
+export function refreshHostWrapper(path: string, body: string): boolean {
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile() || readFileSync(path, "utf8") === body) return false;
+  writeFileAtomic(path, body, 0o755);
+  return true;
 }
 
 export type ManifestRead = { exists: false } | { exists: true; value: unknown };

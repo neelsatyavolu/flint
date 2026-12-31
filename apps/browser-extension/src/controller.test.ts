@@ -40,11 +40,11 @@ describe("suggestion", () => {
     expect(s.ui()!.style.display).toBe("none");
   });
 
-  it("single code reads 'Fill 530331 · KAYAK · from Flint'", async () => {
+  it("single code reads 'Fill 530331 · KAYAK · from Penfold'", async () => {
     const s = setup({ ok: true, codes: [KAYAK] });
     s.input.focus();
     await flush();
-    expect(s.rows()[0]!.textContent).toBe("Fill530331·KAYAK·from Flint");
+    expect(s.rows()[0]!.textContent).toBe("Fill530331·KAYAK·from Penfold");
   });
 
   it("Enter fills the selected code, arrows move, Esc dismisses until refocus", async () => {

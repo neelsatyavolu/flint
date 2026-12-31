@@ -1,23 +1,40 @@
-.view { --page-column: 760px; --pane-inset: calc((100% - var(--page-column)) / 2); flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
+/* The column is centered in wide panes; --pane-inset lines the PaneHeader title up with it. */
+.view { --page-column: 720px; --pane-inset: calc((100% - var(--page-column)) / 2); flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 0 24px 48px; }
-/* Centered in wide panes; --pane-inset lines the pane title up with it. */
-.list { max-width: var(--page-column); margin-inline: auto; }
-.item { padding: 12px 0 11px; border-bottom: 1px solid var(--line); }
-.itemHead { display: flex; align-items: center; gap: 8px; min-height: 22px; }
-.chevron { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-3); }
-.chevron:hover { color: var(--fg); background: var(--hover); }
-.turned { transform: rotate(90deg); }
-.subject { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--fg); }
-.subject:enabled:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
-.marker { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); flex: none; }
-.ok { color: var(--ok); }
-.time { flex: none; width: 64px; text-align: right; color: var(--fg-3); }
-.recipients { margin: 8px 0 0 28px; }
-.timelineWrap { margin: 12px 0 0 28px; }
-.timeline { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 1px solid var(--line); }
-.event { display: flex; gap: 12px; color: var(--fg-2); }
-.eventTime { flex: none; width: 96px; color: var(--fg-3); }
+.column { max-width: var(--page-column); margin-inline: auto; }
+.group { margin-top: 32px; }
+.group:first-child { margin-top: 12px; }
+.groupLabel { padding-bottom: 6px; }
+
+/* The hover fill reaches 10px past the column, so pictures line up with the title and the labels. */
+.row { display: flex; align-items: center; gap: 12px; width: calc(100% + 20px); height: 60px; margin-inline: -10px; padding: 0 10px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); text-align: left; font: inherit; cursor: default; transition: background-color var(--dur-fast) var(--ease); }
+.row:hover { background: var(--hover); }
+.row:focus-visible { outline: 1px solid var(--accent-ring); outline-offset: -1px; }
+/* Two people share the space of one picture. */
+.pair { position: relative; flex: none; width: 36px; height: 36px; }
+.pair > * { position: absolute; top: 0; left: 0; }
+.pair > * + * { top: 12px; left: 12px; box-shadow: 0 0 0 2px var(--plane-2); }
+.text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.line { display: flex; align-items: center; gap: 16px; min-width: 0; height: 20px; }
+.names, .subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.names { font-weight: 600; }
+.subject { color: var(--fg-2); }
+.status { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--fg-3); }
+.read { color: var(--ok); }
+.sent { flex: none; color: var(--fg-3); }
+
+.detail { display: flex; flex-direction: column; gap: 16px; margin: 6px 0 14px 48px; padding: 16px; border-radius: var(--r-card); background: var(--plane-0); }
+.people { display: flex; flex-direction: column; gap: 14px; }
+.person { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+.personName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.personStatus { color: var(--fg-3); }
+.personStatus.read { color: var(--ok); }
+.events { grid-column: 2 / -1; margin-top: 4px; }
+.event { display: flex; align-items: center; gap: 16px; min-height: 22px; color: var(--fg-2); }
+.eventText { flex: 1; min-width: 0; }
+.eventTime { flex: none; color: var(--fg-3); }
 .muted { color: var(--fg-3); }
+.openThread { align-self: flex-start; }
 /* Spinners only inside buttons: this one turns the Refresh icon. */
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

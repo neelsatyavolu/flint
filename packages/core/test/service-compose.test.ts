@@ -318,10 +318,10 @@ describe.skipIf(!gm)("compose and send against GreenMail", { timeout: 90_000 }, 
     expect(after[0]!.draft).toEqual({ draftId: opened.id, messageId: null });
     expect((await svc().getSidebar()).counts.drafts).toBe((await draftsView()).length);
 
-    await svc().updateDraft(opened.id, { html: "<p>Finished in Flint</p>" });
+    await svc().updateDraft(opened.id, { html: "<p>Finished in Penfold</p>" });
     const copies = await waitFor(async () => {
       const m = (await mailbox(gm!, "alice", "Drafts")).filter((x) => header(x.source, "Subject") === "Started in Gmail web");
-      return m.length === 1 && unfold(m[0]!.source).includes("Finished in Flint") ? m : null;
+      return m.length === 1 && unfold(m[0]!.source).includes("Finished in Penfold") ? m : null;
     }, "the server copy to be replaced, not duplicated", 30_000);
     expect(copies).toHaveLength(1);
     await svc().syncNow();

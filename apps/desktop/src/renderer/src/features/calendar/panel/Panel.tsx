@@ -34,7 +34,7 @@ const inFlint = (action: string, arg?: string) => void host()?.open(action, arg)
 type Show = "all" | "events" | "reminders";
 const SHOWS: { value: Show; label: string }[] = [{ value: "all", label: "All" }, { value: "events", label: "Events" }, { value: "reminders", label: "Reminders" }];
 
-/** The menu bar calendar: the month, invitations to answer, and what is coming up. Everything can be done without opening Flint. */
+/** The menu bar calendar: the month, invitations to answer, and what is coming up. Everything can be done without opening Penfold. */
 export function Panel() {
   const { settings, update } = useSettings();
   const prefs = settings?.calendar ?? DEFAULT_CALENDAR_SETTINGS;
@@ -160,7 +160,7 @@ export function Panel() {
       ...(e.yourResponse ? [{ type: "separator" as const, id: "s1" }, ...(["accepted", "tentative", "declined"] as const).map((r) => ({ id: r, label: { accepted: "Yes", tentative: "Maybe", declined: "No" }[r], checked: e.yourResponse === r, onSelect: () => void actions.answer(e, r) }))] : []),
       { type: "separator", id: "s2" },
       ...(e.editable ? [{ id: "edit", label: "Edit", icon: <Pencil {...I} />, onSelect: () => startDraft(draftOf(e)) }] : []),
-      { id: "open", label: "Open in Flint", icon: <ExternalLink {...I} />, onSelect: () => seeInFlint(e) },
+      { id: "open", label: "Open in Penfold", icon: <ExternalLink {...I} />, onSelect: () => seeInFlint(e) },
       ...(calendars.find((c) => c.id === e.calendarId)?.writable ? [{ id: "delete", label: e.editable ? "Delete" : "Remove from my calendar", icon: <Trash2 {...I} />, danger: true, onSelect: () => actions.tryRemove(e) }] : []),
     ];
   };

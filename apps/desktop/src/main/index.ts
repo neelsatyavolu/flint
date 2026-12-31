@@ -2,7 +2,10 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFlintService } from "@flint/core";
+import { commandDirs, refreshCommand, wrapperScript } from "@flint/core/agent/command";
 import { refreshSkill } from "@flint/core/agent/skill";
+import { codesPaths } from "@flint/core/codes/contract";
+import { nativeHostWrapperScript, refreshHostWrapper } from "@flint/core/codes/helper/files";
 import { PORCHLIGHT_HOST } from "@flint/core/porchlight/config";
 import { initLog, logger } from "@flint/core/log";
 import type { FlintService } from "@flint/core/service/index";
@@ -20,7 +23,7 @@ import { badgeCount, createBadgeUpdater, type BadgeUpdater } from "./badge";
 import { forwardEvents, registerIpc } from "./ipc";
 import { installMenu } from "./menu";
 import { parseMailto } from "./mailto";
-import { createPorchlightLinkHandler, FLINT_SCHEME, isFlintLink } from "./porchlight-link";
+import { createPorchlightLinkHandler, isFlintLink, LINK_SCHEMES } from "./porchlight-link";
 import { createPlatform, resolveDataDir } from "./platform";
 import { createRequestFilter, receiptsHostFromEndpoint } from "./request-filter";
 import { secureSession } from "./security";
@@ -29,6 +32,8 @@ import { bootstrapService } from "./service";
 import { createUpdateController, type UpdateController, type UpdateMode } from "./updater";
 import { createMainWindow, focusWindow, isMac } from "./window";
 
+// Until 1.5.0 the app was called Flint. The data folder and the keychain entry that encrypts saved passwords ("Flint Safe
+// Storage", named from the app's name before it is ready) keep that name so an update finds them; main() sets the new one.
 app.setName("Flint");
 app.setPath("userData", process.env.FLINT_DATA_DIR?.trim() || join(app.getPath("appData"), "Flint"));
 registerAppScheme();
@@ -60,13 +65,24 @@ function bundledExtensionDir(): string {
     ? join(process.resourcesPath, "browser-extension")
     : fileURLToPath(new URL("../../../browser-extension/dist", import.meta.url));
 }
-type SuspendableService = FlintService & { suspend?: () => void };
+/** The penfold command and the browser helper hold the app's path, which changes when an update renames the app or the user moves it. */
+function refreshInstalledPaths(dataDir: string): void {
+  try {
+    const written = refreshCommand(commandDirs(), wrapperScript(process.execPath, bundledCliPath(), true));
+    if (refreshHostWrapper(codesPaths(dataDir).wrapperPath, nativeHostWrapperScript(process.execPath, bundledCliPath(), true))) written.push("browser helper");
+    if (written.length) logger("main").info("pointed installed commands at this app", { written });
+  } catch (err) {
+    logger("main").warn("could not refresh the installed commands", { message: String(err) });
+  }
+}
+type SuspendableService = FlintService & { suspend?: () => void; setActive?: (active: boolean) => void };
 let service: SuspendableService | null = null;
 let autofill: AutofillManager | null = null;
 let badge: BadgeUpdater | null = null;
 let updates: UpdateController | null = null;
 let resumeTimer: ReturnType<typeof setTimeout> | null = null;
 let wakeUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+let awayTimer: ReturnType<typeof setTimeout> | null = null;
 let rendererReady = false;
 let quitting = false;
 const pendingMenu: { action: string; arg?: string }[] = [];
@@ -75,6 +91,7 @@ const pendingLinks: string[] = [];
 /** Opens the window again if it was closed (macOS keeps running). Set once the service is up. */
 let ensureWindow: (() => void) | null = null;
 
+const AWAY_AFTER_MS = 30_000;
 const RESUME_DEBOUNCE_MS = 2_500;
 const RESUME_UPDATE_DELAY_MS = 15_000;
 
@@ -138,8 +155,8 @@ function showToast(level: "info" | "error", message: string): void {
 async function confirmPorchlight(account: string): Promise<boolean> {
   const opts = {
     type: "question" as const,
-    message: `Connect Flint to Porchlight (${account})?`,
-    detail: "Flint will send tracking numbers it finds in your mail: carrier, number, sender and subject.",
+    message: `Connect Penfold to Porchlight (${account})?`,
+    detail: "Penfold will send tracking numbers it finds in your mail: carrier, number, sender and subject.",
     buttons: ["Connect", "Cancel"],
     defaultId: 0,
     cancelId: 1,
@@ -166,10 +183,12 @@ function openFlintLink(url: string): void {
   handlePorchlightLink(url).catch((err: unknown) => logger("main").warn("flint link failed", { message: String(err) }));
 }
 
-/** Registers flint:// with macOS. Packaged builds also declare it in Info.plist. A dev run only claims it with FLINT_DEV_LINKS=1, so it doesn't take links from the installed Flint. */
+/** Registers flint:// with macOS. Packaged builds also declare it in Info.plist. A dev run only claims it with FLINT_DEV_LINKS=1, so it doesn't take links from the installed Penfold. */
 function registerFlintScheme(): void {
-  if (app.isPackaged) app.setAsDefaultProtocolClient(FLINT_SCHEME);
-  else if (process.env.FLINT_DEV_LINKS === "1" && process.argv[1]) app.setAsDefaultProtocolClient(FLINT_SCHEME, process.execPath, [resolve(process.argv[1])]);
+  for (const scheme of LINK_SCHEMES) {
+    if (app.isPackaged) app.setAsDefaultProtocolClient(scheme);
+    else if (process.env.FLINT_DEV_LINKS === "1" && process.argv[1]) app.setAsDefaultProtocolClient(scheme, process.execPath, [resolve(process.argv[1])]);
+  }
 }
 
 function openWindow(dataDir: string): void {
@@ -250,18 +269,18 @@ async function main(): Promise<void> {
         updater: electronUpdater.autoUpdater,
         currentVersion: app.getVersion(),
         getMode: () => (installFailed && updateMode === "restart" ? "ask" : updateMode),
-        ...(installFailed ? { problem: "The update couldn't be installed. Flint will try again." } : {}),
+        ...(installFailed ? { problem: "The update couldn't be installed. Penfold will try again." } : {}),
         onStatus: (status) => sendToRenderer(CHANNELS.updateEvent, status),
-        // The card in the window says it too, so a notification only when Flint is not in front.
+        // The card in the window says it too, so a notification only when Penfold is not in front.
         announce: (version) => {
           if (!Notification.isSupported() || BrowserWindow.getFocusedWindow()) return;
-          const note = new Notification({ title: `Flint ${version} is ready`, body: "Restart Flint to update, or it installs the next time you quit.", silent: true });
+          const note = new Notification({ title: `Penfold ${version} is ready`, body: "Restart Penfold to update, or it installs the next time you quit.", silent: true });
           note.on("click", () => showWindow());
           note.show();
         },
         restarting: (version) => {
           if (!Notification.isSupported()) return;
-          new Notification({ title: `Updating to Flint ${version}`, body: "Flint is restarting to install it. Your drafts are saved.", silent: true }).show();
+          new Notification({ title: `Updating to Penfold ${version}`, body: "Penfold is restarting to install it. Your drafts are saved.", silent: true }).show();
         },
         installFailed: () => {
           app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== UPDATE_FAILED_FLAG), UPDATE_FAILED_FLAG] });
@@ -300,7 +319,7 @@ async function main(): Promise<void> {
   });
   if (!result.ok) {
     rejectServiceReady(new Error(result.message));
-    dialog.showErrorBox("Flint can't start", `The mail engine failed to load.\n\n${result.message}`);
+    dialog.showErrorBox("Penfold can't start", `The mail engine failed to load.\n\n${result.message}`);
     quitting = true;
     app.exit(1);
     return;
@@ -353,16 +372,31 @@ async function main(): Promise<void> {
     void applyDefaultReceiptsEndpoint(service, dataDir).catch((err: unknown) =>
       log.warn("could not apply default receipts endpoint", { message: String(err) }),
     );
-    // Keep an installed flint skill in step with this version's command without blocking startup.
+    // Keep an installed penfold skill in step with this version's command without blocking startup.
     setImmediate(() => {
       try {
         const changed = refreshSkill(homedir(), app.getVersion());
-        if (changed) log.info("refreshed the flint agent skill", { changed });
+        if (changed) log.info("refreshed the penfold agent skill", { changed });
       } catch (err) {
-        log.warn("could not refresh the flint agent skill", { message: String(err) });
+        log.warn("could not refresh the penfold agent skill", { message: String(err) });
       }
+      if (app.isPackaged) refreshInstalledPaths(dataDir);
     });
   }
+
+  // Switching apps for a moment changes nothing; staying away lets Penfold do less and hold less.
+  app.on("browser-window-focus", () => {
+    clearTimeout(awayTimer ?? undefined);
+    awayTimer = null;
+    if (!quitting) service?.setActive?.(true);
+  });
+  app.on("browser-window-blur", () => {
+    clearTimeout(awayTimer ?? undefined);
+    awayTimer = setTimeout(() => {
+      awayTimer = null;
+      if (!quitting && !BrowserWindow.getFocusedWindow()) service?.setActive?.(false);
+    }, AWAY_AFTER_MS);
+  });
 
   // Close idle IMAP sockets cleanly before sleep and debounce wake so Wi-Fi, DNS and Proton Bridge recover first.
   powerMonitor.on("suspend", () => {
@@ -415,8 +449,11 @@ if (!app.requestSingleInstanceLock()) {
       .catch((err: unknown) => logger("main").error("service stop failed", { message: String(err) }))
       .finally(() => app.quit());
   });
-  void app.whenReady().then(main).catch((err: unknown) => {
-    dialog.showErrorBox("Flint can't start", err instanceof Error ? err.message : String(err));
+  void app.whenReady().then(() => {
+    app.setName("Penfold");
+    return main();
+  }).catch((err: unknown) => {
+    dialog.showErrorBox("Penfold can't start", err instanceof Error ? err.message : String(err));
     app.exit(1);
   });
 }

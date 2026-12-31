@@ -61,7 +61,7 @@ export function CalendarsSection({ page }: { page?: string }) {
   return (
     <SectionPage
       title="Calendars"
-      description="What the Calendar shows, and where Flint answers invitations."
+      description="What the Calendar shows, and where Penfold answers invitations."
       actions={<Button variant="primary" icon={<Plus size={14} strokeWidth={1.5} />} onClick={() => setChoosing("")}>Add calendar</Button>}
     >
       <div className={styles.listTop}>

@@ -1,7 +1,7 @@
 import FlintModel
 import Foundation
 
-/// Wire schemas for the Flint receipts service. Mirrors services/receipts/src/protocol.ts (copied through
+/// Wire schemas for the Penfold receipts service. Mirrors services/receipts/src/protocol.ts (copied through
 /// packages/core/src/receipts/protocol.ts). Keep the three in step.
 enum ReceiptsWire {
     static let maxRecipients = 100

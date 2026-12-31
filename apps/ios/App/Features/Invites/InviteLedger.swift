@@ -1,7 +1,7 @@
 import FlintModel
 import Foundation
 
-/// What Flint remembers about invitations on this device: the versions of each event it has read, the person's own answers and
+/// What Penfold remembers about invitations on this device: the versions of each event it has read, the person's own answers and
 /// whether the event went into their calendar. Re-derivable from mail except the answers, so a damaged file is simply dropped.
 @MainActor
 final class InviteLedger {

@@ -54,7 +54,7 @@ describe("unsubscribe in the thread header", () => {
     show(newsletter);
     fireEvent.click(screen.getByRole("button", { name: "Unsubscribe" }));
     expect(screen.getByRole("dialog", { name: "Unsubscribe from Weekly?" })).toBeTruthy();
-    expect(screen.getByText("Flint will send an unsubscribe email from your account to leave@weekly.test.")).toBeTruthy();
+    expect(screen.getByText("Penfold will send an unsubscribe email from your account to leave@weekly.test.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(flint.unsubscribe).not.toHaveBeenCalled();
   });

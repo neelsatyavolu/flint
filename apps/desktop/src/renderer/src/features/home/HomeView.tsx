@@ -192,7 +192,7 @@ export function HomeView() {
           {error && !data ? (
             <div className={styles.failed}>
               <h2 className={clsx("t-headline-sm", styles.failedTitle)}>Couldn't load Home</h2>
-              <p className={clsx("t-body", styles.failedBody)}>Flint couldn't read your mail just now.</p>
+              <p className={clsx("t-body", styles.failedBody)}>Penfold couldn't read your mail just now.</p>
               <Button size="sm" variant="ghost" onClick={refetch}>Try again</Button>
             </div>
           ) : null}

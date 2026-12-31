@@ -38,7 +38,7 @@ struct SidebarSyncLine: View {
     private func text(for problem: SyncProblem) -> String {
         let base: String
         switch problem.kind {
-        case .offline: base = String(localized: "Offline. Flint retries every minute.", table: "Sidebar")
+        case .offline: base = String(localized: "Offline. Penfold retries every minute.", table: "Sidebar")
         case .signIn: base = String(localized: "Sign in again", table: "Sidebar")
         case .failed(let detail): base = detail ?? String(localized: "Sync failed", table: "Sidebar")
         }

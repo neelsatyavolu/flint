@@ -1,4 +1,4 @@
--- Flint receipts service. No raw IP addresses are ever stored: only HMAC fingerprints.
+-- Penfold receipts service. No raw IP addresses are ever stored: only HMAC fingerprints.
 
 CREATE TABLE installs (
   id          TEXT PRIMARY KEY,

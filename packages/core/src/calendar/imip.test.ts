@@ -21,7 +21,7 @@ describe("buildImipReply", () => {
   it("writes a byte-exact METHOD:REPLY calendar part", () => {
     const r = build();
     expect(r.ics).toBe([
-      "BEGIN:VCALENDAR", "PRODID:-//Flint//Flint Mail//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", "METHOD:REPLY", "BEGIN:VEVENT",
+      "BEGIN:VCALENDAR", "PRODID:-//Penfold//Penfold Mail//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", "METHOD:REPLY", "BEGIN:VEVENT",
       "UID:7f3k2a9d8c@google.com", "SEQUENCE:2", "DTSTAMP:20261025T183005Z", "DTSTART:20261027T220000Z", "DTEND:20261027T230000Z",
       "ORGANIZER;CN=Dana Whitfield:mailto:dana@northwind.example",
       "ATTENDEE;CN=Neel Rao;PARTSTAT=ACCEPTED:mailto:me@example.com",

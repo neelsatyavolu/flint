@@ -49,7 +49,7 @@ export async function startCodesServer(opts: CodesServerOptions): Promise<CodesS
     if (!parsed.success) return fail(id, "invalid", "Unknown request.");
     const r = parsed.data;
     if (r.op === "hello") return fail(r.id, "invalid", "Already signed in.");
-    if (!opts.isEnabled()) return fail(r.id, "disabled", "Verification codes are turned off in Flint.");
+    if (!opts.isEnabled()) return fail(r.id, "disabled", "Verification codes are turned off in Penfold.");
     if (r.op === "list") return { id: r.id, ok: true, codes: opts.registry.list().map(toWire) };
     const code = opts.registry.get(r.codeId);
     if (!code) return fail(r.id, "not_found", "That code is gone.");
@@ -94,7 +94,7 @@ export async function startCodesServer(opts: CodesServerOptions): Promise<CodesS
           send(handle(json, id));
         } catch (error) {
           log.warn("codes request failed", { reason: (error as Error).message });
-          send(fail(id, "internal", "Something went wrong inside Flint."));
+          send(fail(id, "internal", "Something went wrong inside Penfold."));
         }
       }
     });

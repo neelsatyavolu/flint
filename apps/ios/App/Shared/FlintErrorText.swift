@@ -30,7 +30,7 @@ enum FlintErrorText {
         case .notFound: String(localized: "That item no longer exists.", table: "Shared")
         case .invalid: String(localized: "That didn't work. Check what you entered.", table: "Shared")
         case .auth: String(localized: "Sign in again to continue.", table: "Shared")
-        case .permission: String(localized: "Flint doesn't have permission to do that.", table: "Shared")
+        case .permission: String(localized: "Penfold doesn't have permission to do that.", table: "Shared")
         case .conflict: String(localized: "That conflicts with something that already exists.", table: "Shared")
         case .aiNotConnected: String(localized: "That feature isn't available.", table: "Shared")
         case .internal: String(localized: "Something went wrong. Try again.", table: "Shared")

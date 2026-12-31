@@ -2,7 +2,7 @@ import AppKit
 import FlintAutofillCore
 import Foundation
 
-// FlintAutofill: Flint's Accessibility helper. Commands arrive as JSON lines on stdin, events leave as JSON lines on stdout
+// FlintAutofill: Penfold's Accessibility helper. Commands arrive as JSON lines on stdin, events leave as JSON lines on stdout
 // (packages/core/src/autofill/contract.ts). Codes and raw lines are never logged.
 // `FlintAutofill --self-test` prints the Accessibility permission state without prompting and exits.
 
@@ -18,7 +18,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let controller = Controller(version: version)
 
-// stdin is read off the main thread; EOF means Flint is gone, so the helper exits too.
+// stdin is read off the main thread; EOF means Penfold is gone, so the helper exits too.
 Thread.detachNewThread {
     while let line = readLine(strippingNewline: true) {
         if line.utf8.count > 64 * 1024 { System.log("dropped an oversized line"); continue }

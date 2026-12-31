@@ -68,12 +68,12 @@ struct AccountDetailView: View {
             Button(sl("Remove"), role: .destructive) { remove(account) }
             Button(sl("Cancel"), role: .cancel) {}
         } message: {
-            Text(String(format: sl("%@ and its mail stored on this %@ will be removed from Flint. Your mail stays with your provider."), account.email, ThisDevice.name))
+            Text(String(format: sl("%@ and its mail stored on this %@ will be removed from Penfold. Your mail stays with your provider."), account.email, ThisDevice.name))
         }
     }
 
     @ViewBuilder private func reauthSection(_ account: Account, needsSignIn: Bool) -> some View {
-        SettingsGroup(title: sl("Sign in"), note: needsSignIn ? sl("Flint can't sign in to this account. Sign in again to resume syncing.") : nil) {
+        SettingsGroup(title: sl("Sign in"), note: needsSignIn ? sl("Penfold can't sign in to this account. Sign in again to resume syncing.") : nil) {
             if account.authKind == .oauthGoogle {
                 SettingsButton(title: sl("Sign in with Google again"), kind: needsSignIn ? .primary : .ghost, disabled: busy, identifier: "settings.account.reauth") {
                     reauthGoogle(account)

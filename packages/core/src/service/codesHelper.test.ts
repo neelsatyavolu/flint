@@ -25,9 +25,9 @@ function setup(opts: { cli?: boolean; browsers?: string[]; extension?: boolean }
 
 describe("wrapper script", () => {
   it("runs the CLI native-host command with the app binary in node mode", () => {
-    const s = nativeHostWrapperScript("/Applications/Flint.app/Contents/MacOS/Flint", "/x/it's/flint.js", true);
+    const s = nativeHostWrapperScript("/Applications/Penfold.app/Contents/MacOS/Penfold", "/x/it's/flint.js", true);
     expect(s.startsWith("#!/bin/sh\n")).toBe(true);
-    expect(s).toContain(`ELECTRON_RUN_AS_NODE=1 exec '/Applications/Flint.app/Contents/MacOS/Flint' '/x/it'\\''s/flint.js' native-host "$@"`);
+    expect(s).toContain(`ELECTRON_RUN_AS_NODE=1 exec '/Applications/Penfold.app/Contents/MacOS/Penfold' '/x/it'\\''s/flint.js' native-host "$@"`);
     expect(nativeHostWrapperScript("/usr/bin/node", "/f.js", false)).not.toContain("ELECTRON_RUN_AS_NODE");
   });
 });
@@ -72,7 +72,7 @@ describe("installBrowserHelper", () => {
     expect(m.allowed_origins).toBeUndefined();
   });
 
-  it("is idempotent and refreshes Flint's own manifest", async () => {
+  it("is idempotent and refreshes Penfold's own manifest", async () => {
     const { api, manifest } = setup();
     await api.installBrowserHelper();
     const stale = { ...JSON.parse(readFileSync(manifest("Google/Chrome"), "utf8")), allowed_origins: ["chrome-extension://old/"] };
@@ -81,7 +81,7 @@ describe("installBrowserHelper", () => {
     expect(JSON.parse(readFileSync(manifest("Google/Chrome"), "utf8")).allowed_origins[0]).toContain("gacbkfpccalfbcooobpoppipaaidlink");
   });
 
-  it("never overwrites or removes a manifest that is not Flint's", async () => {
+  it("never overwrites or removes a manifest that is not Penfold's", async () => {
     const { api, manifest } = setup();
     mkdirSync(join(manifest("Google/Chrome"), ".."), { recursive: true });
     const foreign = JSON.stringify({ name: CODES_HOST_NAME, description: "Someone else", path: "/opt/other/host", type: "stdio" });
@@ -134,7 +134,7 @@ describe("extension copy in Documents", () => {
       mkdirSync(join(t.root, "ext", family));
       writeFileSync(join(t.root, "ext", family, "manifest.json"), `{"name":"${family} v1"}`);
     }
-    return { ...t, copy: join(t.home, "Documents", "Flint Browser Extension") };
+    return { ...t, copy: join(t.home, "Documents", "Penfold Browser Extension") };
   }
 
   it("copies the extension into Documents on install and points the steps there", async () => {
@@ -146,7 +146,7 @@ describe("extension copy in Documents", () => {
     expect(s.extensionDir).toBe(copy);
   });
 
-  it("refreshes the copy when Flint starts again, so updates reach the browser", async () => {
+  it("refreshes the copy when Penfold starts again, so updates reach the browser", async () => {
     const { api, restart, root, copy } = withBuiltExtension();
     await api.installBrowserHelper();
     writeFileSync(join(root, "ext", "chromium", "manifest.json"), '{"name":"chromium v2"}');
@@ -162,7 +162,7 @@ describe("extension copy in Documents", () => {
     expect(existsSync(copy)).toBe(false);
   });
 
-  it("never replaces a folder of the same name that Flint didn't make, or follows a symlink", async () => {
+  it("never replaces a folder of the same name that Penfold didn't make, or follows a symlink", async () => {
     const mine = withBuiltExtension();
     mkdirSync(join(mine.copy, "chromium"), { recursive: true });
     writeFileSync(join(mine.copy, "chromium", "manifest.json"), "mine");
@@ -208,7 +208,7 @@ describe("extension copy in Documents", () => {
 });
 
 describe("removeBrowserHelper", () => {
-  it("removes the wrapper and Flint's manifests", async () => {
+  it("removes the wrapper and Penfold's manifests", async () => {
     const { api, manifest, wrapper } = setup();
     await api.installBrowserHelper();
     const s = await api.removeBrowserHelper();

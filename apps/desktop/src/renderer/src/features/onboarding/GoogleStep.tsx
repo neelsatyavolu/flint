@@ -19,7 +19,7 @@ export function GoogleStep({ onDone, onSwitch }: Props) {
   const g = settings.data.google;
 
   const ownClient = g.clientId.trim() !== "";
-  // Builds ship Flint's own Google client (settings.google.builtIn), so the setup panel is only needed without one.
+  // Builds ship Penfold's own Google client (settings.google.builtIn), so the setup panel is only needed without one.
   if (editing || (!ownClient && !g.builtIn)) {
     return (
       <GoogleSetupPanel
@@ -44,7 +44,7 @@ export function GoogleStep({ onDone, onSwitch }: Props) {
 
   return (
     <div className={styles.step}>
-      <p className={styles.hint}>Flint opens your browser so you can sign in with Google. Flint never sees your Google password.</p>
+      <p className={styles.hint}>Penfold opens your browser so you can sign in with Google. Penfold never sees your Google password.</p>
       {waiting ? (
         <div className={styles.wait} role="status"><span className={styles.pulse} aria-hidden /><span>Waiting for Google…</span></div>
       ) : (

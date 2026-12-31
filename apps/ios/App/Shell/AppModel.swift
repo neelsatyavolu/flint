@@ -291,7 +291,7 @@ final class AppModel {
 
     /// The service, or `.internal` before `bootstrap()` finished. Features use it for anything AppModel does not wrap.
     func requireService() throws -> FlintService {
-        guard let service else { throw FlintError(.internal, "Flint is still starting.") }
+        guard let service else { throw FlintError(.internal, "Penfold is still starting.") }
         return service
     }
 

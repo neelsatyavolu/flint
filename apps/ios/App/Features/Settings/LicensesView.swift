@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The open-source projects Flint ships, one row each; a row opens the copyright line and license text.
+/// The open-source projects Penfold ships, one row each; a row opens the copyright line and license text.
 struct LicensesView: View {
     private let catalog = LicenseCatalog.load()
 
     var body: some View {
         SettingsPage(title: sl("Licenses"), identifier: "licenses") {
-            Text("Flint is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text.", tableName: "Settings")
+            Text("Penfold is MIT licensed and ships with these open-source projects. Each page has the copyright line and license text.", tableName: "Settings")
                 .flintText(.body, color: FlintColor.fg3).padding(.horizontal, FlintMetrics.Size.gutter).padding(.vertical, FlintMetrics.Space.s3)
             FlintHairline()
             if let catalog {

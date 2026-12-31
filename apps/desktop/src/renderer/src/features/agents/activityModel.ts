@@ -53,8 +53,13 @@ export type ActivityEntry =
 const READ_BURST_GAP_MS = 10 * 60_000;
 const MAX_READ_PARTS = 3;
 
+/** Whether a call only looked at mail. */
+export function isRead(method: string): boolean {
+  return (METHOD_TIERS as Record<string, string>)[method] === "read";
+}
+
 function isQuietRead(item: AgentActivity): boolean {
-  return item.status === "ok" && (METHOD_TIERS as Record<string, string>)[item.method] === "read";
+  return item.status === "ok" && isRead(item.method);
 }
 
 /** Folds consecutive reads by the same agent (newest first, a few minutes apart) into one entry. */

@@ -41,7 +41,7 @@ enum DraftFiles {
     /// Copies a file the user chose into the draft's folder.
     static func copyIn(_ source: URL, to dir: URL, existing: [DraftAttachment]) throws -> DraftAttachment {
         let values = try? source.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard FileManager.default.fileExists(atPath: source.path) else { throw FlintError(.notFound, "Flint couldn't find that file.") }
+        guard FileManager.default.fileExists(atPath: source.path) else { throw FlintError(.notFound, "Penfold couldn't find that file.") }
         guard values?.isRegularFile == true else { throw FlintError(.invalid, "Choose a file, not a folder.") }
         let size = values?.fileSize ?? 0
         guard size <= maxAttachmentBytes else { throw FlintError(.invalid, "That file is larger than 25 MB.") }

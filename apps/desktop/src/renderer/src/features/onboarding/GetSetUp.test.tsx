@@ -62,7 +62,7 @@ describe("GetSetUp", () => {
     expect(updateSettings).toHaveBeenCalledWith({ calendar: { menuBar: true } });
   });
 
-  it("makes Flint the default mail app, and leaves the row out where it can't", async () => {
+  it("makes Penfold the default mail app, and leaves the row out where it can't", async () => {
     let taken = false;
     (window as { flintHost?: unknown }).flintHost = { platform: "darwin", mailLinks: { taken: async () => taken, take: async () => { taken = true; } }, onMenu: () => () => {} };
     await mount();

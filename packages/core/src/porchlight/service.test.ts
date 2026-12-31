@@ -69,10 +69,10 @@ describe("Porchlight pairing", () => {
   it("claims the code with a label, keeps the token only in the secret store, and reports the connection", async () => {
     const t = setup();
     const status = await t.service.api.pairPorchlight(" abcd-efgh ");
-    expect(t.calls[0]).toMatchObject({ url: "https://porchlight.xanom.co/v1/pairing/claim", method: "POST", body: { code: "ABCDEFGH", label: "Flint on Studio" } });
+    expect(t.calls[0]).toMatchObject({ url: "https://porchlight.xanom.co/v1/pairing/claim", method: "POST", body: { code: "ABCDEFGH", label: "Penfold on Studio" } });
     expect(t.calls[0]!.headers.authorization).toBeUndefined();
     expect(JSON.parse(t.secrets.get(PORCHLIGHT_SECRET)!)).toEqual({ token: TOKEN, tokenId: TOKEN_ID });
-    expect(status).toEqual({ connection: { label: "Flint on Studio", account: null, pairedAt: T0, signedOut: false }, imported: 0, pending: 0, lastImportAt: null });
+    expect(status).toEqual({ connection: { label: "Penfold on Studio", account: null, pairedAt: T0, signedOut: false }, imported: 0, pending: 0, lastImportAt: null });
     const everyRow = JSON.stringify([t.store.db.prepare("SELECT * FROM porchlight_connection").all(), t.store.db.prepare("SELECT * FROM kv_cache").all()]);
     expect(everyRow).not.toContain(TOKEN);
   });
@@ -88,7 +88,7 @@ describe("Porchlight pairing", () => {
   it("keeps the account a link was confirmed for, and shows it", async () => {
     const t = setup();
     const status = await t.service.api.pairPorchlight("ABCDEFGH", { account: "n•••@xanom.co" });
-    expect(status.connection).toMatchObject({ label: "Flint on Studio", account: "n•••@xanom.co" });
+    expect(status.connection).toMatchObject({ label: "Penfold on Studio", account: "n•••@xanom.co" });
     expect((await t.service.api.porchlightStatus()).connection?.account).toBe("n•••@xanom.co");
   });
 

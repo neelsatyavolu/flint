@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Load Apple Developer ID signing + notarization credentials for Flint (copied from strix/scripts/load-apple-creds.sh).
+# Load Apple Developer ID signing + notarization credentials for Penfold (copied from strix/scripts/load-apple-creds.sh).
 #
 # Usage (source, do not execute):
 #   source scripts/load-apple-creds.sh
@@ -143,7 +143,7 @@ flint_prepare_signing_keychain() {
     security find-identity -v -p codesigning 2>&1 || true
     return 1
   fi
-  echo "  Flint: imported Developer ID + Apple CAs into temp keychain"
+  echo "  Penfold: imported Developer ID + Apple CAs into temp keychain"
   return 0
 }
 
@@ -197,4 +197,4 @@ flint_cleanup_apple_creds() {
         AGMUX_APPLE_CREDS_DIR 2>/dev/null || true
 }
 
-echo "  Flint: signing ready (CSC_NAME=$CSC_NAME${CSC_KEYCHAIN:+, CSC_KEYCHAIN set})"
+echo "  Penfold: signing ready (CSC_NAME=$CSC_NAME${CSC_KEYCHAIN:+, CSC_KEYCHAIN set})"

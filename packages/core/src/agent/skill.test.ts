@@ -9,14 +9,14 @@ function home(...agents: string[]): string {
   for (const a of agents) mkdirSync(join(dir, a), { recursive: true });
   return dir;
 }
-const skillFile = (h: string, dir: string) => join(h, dir, "flint", "SKILL.md");
+const skillFile = (h: string, dir: string) => join(h, dir, "penfold", "SKILL.md");
 
-describe("flint agent skill", () => {
-  it("is a valid Agent Skill with Flint's marker and version", () => {
+describe("penfold agent skill", () => {
+  it("is a valid Agent Skill with Penfold's marker and version", () => {
     const md = skillMarkdown("1.2.3");
-    expect(md.startsWith("---\nname: flint\ndescription: ")).toBe(true);
-    expect(md).toContain('flint-version: "1.2.3"');
-    expect(md).toContain("flint agents");
+    expect(md.startsWith("---\nname: penfold\ndescription: ")).toBe(true);
+    expect(md).toContain('penfold-version: "1.2.3"');
+    expect(md).toContain("penfold agents");
   });
 
   it("installs only for agents found on this Mac, with one shared copy for Codex and friends", () => {
@@ -30,13 +30,13 @@ describe("flint agent skill", () => {
     expect(skillStatus(h).installed).toBe(true);
   });
 
-  it("leaves a different skill named flint alone, and won't follow a symlink", () => {
+  it("leaves a different skill named penfold alone, and won't follow a symlink", () => {
     const h = home(".claude", ".cursor");
-    mkdirSync(join(h, ".claude/skills/flint"), { recursive: true });
-    writeFileSync(skillFile(h, ".claude/skills"), "---\nname: flint\ndescription: rock collecting\n---\n");
+    mkdirSync(join(h, ".claude/skills/penfold"), { recursive: true });
+    writeFileSync(skillFile(h, ".claude/skills"), "---\nname: penfold\ndescription: rock collecting\n---\n");
     mkdirSync(join(h, "elsewhere"));
     mkdirSync(join(h, ".cursor/skills"), { recursive: true });
-    symlinkSync(join(h, "elsewhere"), join(h, ".cursor/skills/flint"));
+    symlinkSync(join(h, "elsewhere"), join(h, ".cursor/skills/penfold"));
     const status = installSkill(h, "0.1.1");
     const claude = status.targets.find((t) => t.id === "claude")!;
     expect(claude.installed).toBe(false);
@@ -48,14 +48,28 @@ describe("flint agent skill", () => {
     expect(readFileSync(skillFile(h, ".claude/skills"), "utf8")).toContain("rock collecting");
   });
 
-  it("refreshes copies from an older Flint and removes only its own", () => {
+  it("refreshes copies from an older Penfold and removes only its own", () => {
     const h = home(".claude", ".grok");
     installSkill(h, "0.1.0");
     expect(refreshSkill(h, "0.1.0")).toBe(0);
     expect(refreshSkill(h, "0.2.0")).toBe(2);
-    expect(readFileSync(skillFile(h, ".grok/skills"), "utf8")).toContain('flint-version: "0.2.0"');
+    expect(readFileSync(skillFile(h, ".grok/skills"), "utf8")).toContain('penfold-version: "0.2.0"');
     const after = removeSkill(h);
     expect(after.installed).toBe(false);
+    expect(existsSync(join(h, ".claude/skills/penfold"))).toBe(false);
+  });
+
+  it("moves a skill written when the app was called Flint, and leaves someone else's flint skill alone", () => {
+    const h = home(".claude", ".grok");
+    const old = (dir: string) => join(h, dir, "flint", "SKILL.md");
+    for (const [dir, body] of [[".claude/skills", "metadata:\n  installed-by: flint\n"], [".grok/skills", "about rocks"]] as const) {
+      mkdirSync(join(h, dir, "flint"), { recursive: true });
+      writeFileSync(old(dir), body);
+    }
+    expect(refreshSkill(h, "1.5.0")).toBe(1);
     expect(existsSync(join(h, ".claude/skills/flint"))).toBe(false);
+    expect(readFileSync(skillFile(h, ".claude/skills"), "utf8")).toContain("name: penfold");
+    expect(readFileSync(old(".grok/skills"), "utf8")).toBe("about rocks");
+    expect(existsSync(skillFile(h, ".grok/skills"))).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-name = "flint-site"
+name = "penfold-site"
 compatibility_date = "2026-10-01"
 
 [assets]
@@ -7,5 +7,5 @@ html_handling = "drop-trailing-slash"
 not_found_handling = "404-page"
 
 [[routes]]
-pattern = "flint.xanom.co"
+pattern = "penfoldmail.com"
 custom_domain = true

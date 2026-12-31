@@ -37,7 +37,7 @@ public struct PreparedTracking: Sendable, Hashable {
     public var untracked: [Address]
 }
 
-/// Client for the Flint receipts service (port of packages/core/src/receipts/client.ts). Never logs tokens or secrets.
+/// Client for the Penfold receipts service (port of packages/core/src/receipts/client.ts). Never logs tokens or secrets.
 /// Reply detection (`markReplied` on desktop) is not here: the store derives replied status in
 /// `recomputeReceipts(threadId:)` and ingest outcomes carry `receiptChanges`; pass those to `notify(_:)`.
 public actor ReceiptsClient {

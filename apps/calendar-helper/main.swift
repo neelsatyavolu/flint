@@ -62,7 +62,7 @@ func request() async {
 }
 func need(_ type: EKEntityType) throws {
     guard word(EKEventStore.authorizationStatus(for: type)) == "granted" else {
-        throw Failure(code: "denied", message: "Flint isn't allowed to use \(type == .event ? "Calendars" : "Reminders"). Turn it on in System Settings, Privacy & Security.")
+        throw Failure(code: "denied", message: "Penfold isn't allowed to use \(type == .event ? "Calendars" : "Reminders"). Turn it on in System Settings, Privacy & Security.")
     }
 }
 

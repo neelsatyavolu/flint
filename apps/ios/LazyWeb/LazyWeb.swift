@@ -15,7 +15,7 @@ public final class LazyWeb: NSObject, ASWebAuthenticationPresentationContextProv
     @MainActor private static var running: LazyWeb?
     private var session: ASWebAuthenticationSession?
 
-    /// Safari's in-app view for a link. No Flint data goes with it, and it shares no cookies with the reader.
+    /// Safari's in-app view for a link. No Penfold data goes with it, and it shares no cookies with the reader.
     @MainActor @objc(safariControllerForURL:)
     public static func safariController(for url: NSURL) -> UIViewController {
         // SFSafariViewController raises for any scheme but http and https.

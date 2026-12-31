@@ -45,7 +45,7 @@ struct TimePickerKindTests {
 
     @Test("only send later states the iOS limit")
     func footnotes() {
-        #expect(TimePickerKind.sendLater.footnote?.hasPrefix("Sends when Flint can run") == true)
+        #expect(TimePickerKind.sendLater.footnote?.hasPrefix("Sends when Penfold can run") == true)
         #expect(TimePickerKind.snooze.footnote == nil)
     }
 

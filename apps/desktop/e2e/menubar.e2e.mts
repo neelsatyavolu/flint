@@ -39,7 +39,7 @@ try {
 
   await win.evaluate(() => window.flint.updateSettings({ calendar: { menuBar: false } }));
   await l.close();
-  // An account whose server can't be reached: what was read before still shows. Flint keeps its database to itself, so this happens between two runs.
+  // An account whose server can't be reached: what was read before still shows. Penfold keeps its database to itself, so this happens between two runs.
   const db = new DatabaseSync(join(l.dataDir, "flint.db"));
   const start = Date.now() + 5 * MIN + 25_000;
   const info = { id: "made|up", sourceId: "made", sourceName: "Test", provider: "caldav", name: "Test", color: "#3b82f6", visible: true, primary: true, writable: false, canInvite: false, kind: "events", meet: false };

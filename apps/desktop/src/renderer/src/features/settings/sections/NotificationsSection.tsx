@@ -67,7 +67,7 @@ export function NotificationsSection() {
       <SelectRow
         icon={<BellRing size={18} strokeWidth={1.5} />}
         title="Dock badge"
-        description="The number on the Flint icon."
+        description="The number on the Penfold icon."
         value={n.badge}
         choices={[
           { value: "unified_unread", label: "Unread in unified inbox" },

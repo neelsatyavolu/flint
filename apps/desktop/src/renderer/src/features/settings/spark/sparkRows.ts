@@ -3,9 +3,9 @@ import type { AccountId, ImportSparkSignaturesInput, SparkSignatureOffer } from 
 /** One Spark signature in the import sheet, with what the user has chosen so far. */
 export type SparkRow = SparkSignatureOffer & {
   checked: boolean;
-  /** The editable name; starts as the name Flint made from the signature. */
+  /** The editable name; starts as the name Penfold made from the signature. */
   label: string;
-  /** Flint accounts that will use it by default. */
+  /** Penfold accounts that will use it by default. */
   defaults: AccountId[];
 };
 

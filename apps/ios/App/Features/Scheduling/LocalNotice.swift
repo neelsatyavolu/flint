@@ -52,7 +52,7 @@ enum SchedulingNotices {
         let title = who.isEmpty ? String(localized: "Ready to send", table: "Scheduling") : String(localized: "Ready to send to \(who)", table: "Scheduling")
         var notice = LocalNotice(
             kind: .sendLater, id: LocalNotice.id(.sendLater, String(scheduledId)), title: title,
-            body: String(localized: "Tap to open Flint and send it.", table: "Scheduling"), fireAt: date(sendAt))
+            body: String(localized: "Tap to open Penfold and send it.", table: "Scheduling"), fireAt: date(sendAt))
         notice.scheduledId = scheduledId
         return notice
     }

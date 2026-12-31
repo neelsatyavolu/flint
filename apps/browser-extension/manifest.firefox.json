@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Flint verification codes",
+  "name": "Penfold verification codes",
   "version": "0.1.0",
-  "description": "Suggests verification codes that arrive in Flint when a page asks for one. Talks only to the Flint app on this Mac.",
+  "description": "Suggests verification codes that arrive in Penfold when a page asks for one. Talks only to the Penfold app on this Mac.",
   "browser_specific_settings": { "gecko": { "id": "flint-codes@xanom.co", "strict_min_version": "115.0" } },
   "permissions": ["nativeMessaging"],
   "background": { "scripts": ["background.js"] },

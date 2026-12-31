@@ -28,7 +28,7 @@ export type SyncSummary = {
 
 const PROBLEM_COPY: Partial<Record<SyncStatus["state"], string>> = {
   auth_error: "Sign in again",
-  offline: "Offline. Flint retries every minute.",
+  offline: "Offline. Penfold retries every minute.",
   error: "Sync failed",
 };
 

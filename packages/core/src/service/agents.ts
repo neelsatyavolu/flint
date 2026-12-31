@@ -1,10 +1,12 @@
-import { chmodSync, existsSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { FlintApi } from "../api";
+import { COMMAND_NAME, commandDirs, OLD_COMMAND_NAME, wrapperScript } from "../agent/command";
 import { agentPaths } from "../agent/paths";
 import { canExempt } from "../agent/policy";
 import { installSkill, removeSkill, skillStatus } from "../agent/skill";
+import { writeFileAtomic } from "../codes/helper/files";
 import { logger } from "../log";
 import { FlintError, type AgentActivity } from "../types";
 import type { ServiceContext } from "./context";
@@ -16,30 +18,20 @@ export type AgentsApi = Pick<FlintApi, "listAgentActivity" | "agentInfo" | "inst
 const MAX_SCAN = 500;
 
 function installDirs(ctx: ServiceContext): string[] {
-  return ctx.options.cliInstallDirs ?? [join(homedir(), ".local", "bin"), "/usr/local/bin"];
+  return ctx.options.cliInstallDirs ?? commandDirs();
 }
 
 function installedAt(ctx: ServiceContext): string | null {
-  for (const dir of installDirs(ctx)) {
-    const path = join(dir, "flint");
-    try {
-      lstatSync(path);
-      return path;
-    } catch { /* not there */ }
+  for (const name of [COMMAND_NAME, OLD_COMMAND_NAME]) {
+    for (const dir of installDirs(ctx)) {
+      const path = join(dir, name);
+      try {
+        lstatSync(path);
+        return path;
+      } catch { /* not there */ }
+    }
   }
   return null;
-}
-
-const shellQuote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
-
-/**
- * The command line wrapper. The desktop app is Electron, so it runs the bundled CLI script with the
- * app's own binary in node mode (ELECTRON_RUN_AS_NODE=1) and needs no system Node. Outside Electron
- * (dev, tests) process.execPath is a plain node binary and runs the script directly.
- */
-export function wrapperScript(executable: string, cliPath: string, electron: boolean): string {
-  const prefix = electron ? "ELECTRON_RUN_AS_NODE=1 " : "";
-  return `#!/bin/sh\n# Installed by Flint. Run "Install flint command" in Settings to refresh it.\n${prefix}exec ${shellQuote(executable)} ${shellQuote(cliPath)} "$@"\n`;
 }
 
 /**
@@ -70,34 +62,22 @@ export function agentsApi(ctx: ServiceContext): AgentsApi {
     async installCli() {
       const script = ctx.options.cliPath;
       if (!script || !existsSync(script)) {
-        throw new FlintError("not_found", "This build of Flint doesn't include the flint command.");
+        throw new FlintError("not_found", "This build of Penfold doesn't include the penfold command.");
       }
       const body = wrapperScript(process.execPath, script, Boolean(process.versions.electron));
       let lastError = "";
       for (const dir of installDirs(ctx)) {
-        const path = join(dir, "flint");
+        const path = join(dir, COMMAND_NAME);
         try {
-          mkdirSync(dir, { recursive: true });
-          if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-            throw new Error(`${path} is a symbolic link; refusing to overwrite it`);
-          }
-          const tmp = `${path}.${process.pid}.tmp`;
-          try {
-            writeFileSync(tmp, body, { mode: 0o755, flag: "wx" });
-            chmodSync(tmp, 0o755);
-            renameSync(tmp, path);
-          } catch (error) {
-            try { unlinkSync(tmp); } catch { /* nothing to clean */ }
-            throw error;
-          }
-          log.info("installed the flint command", { path });
+          writeFileAtomic(path, body, 0o755);
+          log.info("installed the penfold command", { path });
           return { path };
         } catch (error) {
           lastError = (error as Error).message;
-          log.warn("could not install the flint command here", { dir, reason: lastError });
+          log.warn("could not install the penfold command here", { dir, reason: lastError });
         }
       }
-      throw new FlintError("permission", "Flint couldn't write the flint command. Check that ~/.local/bin is writable.");
+      throw new FlintError("permission", "Penfold couldn't write the penfold command. Check that ~/.local/bin is writable.");
     },
 
     async agentSkillStatus() {
@@ -105,12 +85,12 @@ export function agentsApi(ctx: ServiceContext): AgentsApi {
     },
 
     async installAgentSkill() {
-      // The skill tells agents to run `flint`, so put the command on the PATH first.
+      // The skill tells agents to run `penfold`, so put the command on the PATH first.
       if (!installedAt(ctx)) {
-        await api.installCli().catch((error: Error) => log.warn("installing the skill without the flint command", { reason: error.message }));
+        await api.installCli().catch((error: Error) => log.warn("installing the skill without the penfold command", { reason: error.message }));
       }
       const status = installSkill(home(), ctx.platform.appVersion);
-      log.info("installed the flint skill", { targets: status.targets.filter((t) => t.installed).map((t) => t.id) });
+      log.info("installed the penfold skill", { targets: status.targets.filter((t) => t.installed).map((t) => t.id) });
       return status;
     },
 

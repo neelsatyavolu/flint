@@ -36,9 +36,9 @@ export function ReceiptsSection() {
     setStatus({ kind: "checking" });
     try {
       await flint.refreshReceipts();
-      setStatus({ kind: "ok", text: "Flint reached the receipts service." });
+      setStatus({ kind: "ok", text: "Penfold reached the receipts service." });
     } catch (err) {
-      setStatus({ kind: "error", text: errorText(err, "Flint couldn't reach the receipts service.") });
+      setStatus({ kind: "error", text: errorText(err, "Penfold couldn't reach the receipts service.") });
     }
   };
 
@@ -63,12 +63,12 @@ export function ReceiptsSection() {
       <details className={styles.more}>
         <summary className={styles.disclosure}>How read receipts work</summary>
         <div className={styles.prose}>
-          <p>Flint adds one tiny private image to the copy of the message each recipient receives. Every recipient gets their own address for it, so an open is tied to one person and never to the whole group.</p>
+          <p>Penfold adds one tiny private image to the copy of the message each recipient receives. Every recipient gets their own address for it, so an open is tied to one person and never to the whole group.</p>
           <p>When the image loads, the receipts service records the hit and classifies it. Only hits that look like a person opening the mail count as opened. Security scanners, link previews and bots are filtered out. A reply counts as read.</p>
           <h3>What can't be known</h3>
-          <p>Apple Mail Privacy Protection loads images for every message whether or not anyone looks at it. For those recipients Flint shows that opens can't be confirmed instead of guessing. Gmail also caches images, so the count of opens can be lower than the real number. Some people block images and will never register.</p>
+          <p>Apple Mail Privacy Protection loads images for every message whether or not anyone looks at it. For those recipients Penfold shows that opens can't be confirmed instead of guessing. Gmail also caches images, so the count of opens can be lower than the real number. Some people block images and will never register.</p>
           <h3>Your own opens</h3>
-          <p>Your own opens never count. The copy in your Sent folder has no image, and Flint recognizes your own network and devices.</p>
+          <p>Your own opens never count. The copy in your Sent folder has no image, and Penfold recognizes your own network and devices.</p>
           <h3>What is stored</h3>
           <p>The service stores no IP addresses. It keeps a one-way fingerprint that can be compared but not reversed, plus the mail app and rough location needed to tell opens from scanners. Events are deleted after 180 days.</p>
         </div>

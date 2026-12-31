@@ -23,13 +23,13 @@
         }
       }
     },
-    "Flint": {
+    "Penfold": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint"
+            "value": "Penfold"
           }
         }
       }
@@ -89,13 +89,13 @@
         }
       }
     },
-    "Offline. Flint retries every minute.": {
+    "Offline. Penfold retries every minute.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline. Flint retries every minute."
+            "value": "Offline. Penfold retries every minute."
           }
         }
       }

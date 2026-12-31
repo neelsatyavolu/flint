@@ -1,4 +1,4 @@
-/* Flint design tokens ("Quiet"). Source of truth: DESIGN.md §2-§7. Components never use raw hex. tokens.test.ts checks the contrast floors. */
+/* Penfold design tokens ("Quiet"). Source of truth: DESIGN.md §2-§7. Components never use raw hex. tokens.test.ts checks the contrast floors. */
 
 :root,
 [data-theme="dark"] {

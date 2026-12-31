@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Flint for macOS (electron-builder) into apps/desktop/release/.
+# Build Penfold for macOS (electron-builder) into apps/desktop/release/.
 #
 #   scripts/dist.sh            unsigned (local only)
 #   scripts/dist.sh --sign     Developer ID signature from 1Password, no notarization
@@ -44,7 +44,7 @@ else
   echo "==> Unsigned build"
 fi
 
-# The Google OAuth client Flint ships with (1Password "Flint Google OAuth (Desktop)"), baked into the main bundle at
+# The Google OAuth client Penfold ships with (1Password "Flint Google OAuth (Desktop)"), baked into the main bundle at
 # build time and never committed. Releases require it; other builds fall back to "bring your own client".
 GOOGLE_ITEM="op://Private/up35cvpqwmkehksfib4f35taq4"
 if [ -z "${FLINT_GOOGLE_CLIENT_ID:-}" ] && command -v op >/dev/null 2>&1; then
@@ -53,21 +53,21 @@ if [ -z "${FLINT_GOOGLE_CLIENT_ID:-}" ] && command -v op >/dev/null 2>&1; then
 fi
 export FLINT_GOOGLE_CLIENT_ID="${FLINT_GOOGLE_CLIENT_ID:-}" FLINT_GOOGLE_CLIENT_SECRET="${FLINT_GOOGLE_CLIENT_SECRET:-}"
 if [ -n "$FLINT_GOOGLE_CLIENT_ID" ] && [ -n "$FLINT_GOOGLE_CLIENT_SECRET" ]; then
-  echo "==> Bundling the Flint Google OAuth client"
+  echo "==> Bundling the Penfold Google OAuth client"
 elif [ "$MODE" = "apple" ]; then
   echo "error: a release needs the Google OAuth client from 1Password ($GOOGLE_ITEM)" >&2; exit 1
 else
   echo "==> No Google OAuth client: users add their own"
 fi
 
-# The ID Flint is registered under at Microsoft. Not a secret (desktop apps get none), but kept beside the Google one.
+# The ID Penfold is registered under at Microsoft. Not a secret (desktop apps get none), but kept beside the Google one.
 # Without it Outlook accounts fall back to a password, which Microsoft mostly refuses.
 MICROSOFT_ITEM="op://Private/Flint Microsoft OAuth (Desktop)"
 if [ -z "${FLINT_MICROSOFT_CLIENT_ID:-}" ] && command -v op >/dev/null 2>&1; then
   FLINT_MICROSOFT_CLIENT_ID="$(op --account E3OXZANXQRDOBNXQMPXZ6YBHTY read "$MICROSOFT_ITEM/username" 2>/dev/null || true)"
 fi
 export FLINT_MICROSOFT_CLIENT_ID="${FLINT_MICROSOFT_CLIENT_ID:-}"
-if [ -n "$FLINT_MICROSOFT_CLIENT_ID" ]; then echo "==> Bundling the Flint Microsoft client ID"; else echo "==> No Microsoft client ID: Outlook sign-in is off in this build"; fi
+if [ -n "$FLINT_MICROSOFT_CLIENT_ID" ]; then echo "==> Bundling the Penfold Microsoft client ID"; else echo "==> No Microsoft client ID: Outlook sign-in is off in this build"; fi
 
 cd "$ROOT"
 pnpm --filter @flint/cli build
@@ -80,14 +80,14 @@ rm -rf release
 pnpm exec electron-vite build
 pnpm exec electron-builder --mac --config electron-builder.config.cjs --publish never
 
-APP="$(find release -maxdepth 2 -name 'Flint.app' -type d | head -1 || true)"
+APP="$(find release -maxdepth 2 -name 'Penfold.app' -type d | head -1 || true)"
 if [ -n "$APP" ]; then
   codesign -dv --verbose=2 "$APP" 2>&1 | grep -E '^(Authority|TeamIdentifier|Identifier)=' || true
   [ "$MODE" = "apple" ] && { spctl --assess --type execute --verbose "$APP" 2>&1 || true; xcrun stapler validate "$APP" 2>&1 | tail -1 || true; }
 fi
 
 # The Accessibility helper must ship inside the bundle, signed with the app's identity, hardened runtime and a secure timestamp.
-# Accessibility permission is attributed to Flint.app only when the helper is launched from a correctly signed bundle.
+# Accessibility permission is attributed to Penfold.app only when the helper is launched from a correctly signed bundle.
 if [ -n "$APP" ]; then
   HELPER="$APP/Contents/Resources/autofill/FlintAutofill"
   [ -x "$HELPER" ] || { echo "error: $HELPER is missing from the app" >&2; exit 1; }

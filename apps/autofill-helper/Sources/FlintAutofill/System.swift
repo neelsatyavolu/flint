@@ -7,7 +7,7 @@ import Foundation
 /// Process-level guards and output.
 enum System {
     static func trusted(prompt: Bool = false) -> Bool {
-        // Prompting is only ever requested by Flint's main process through the request_permission command.
+        // Prompting is only ever requested by Penfold's main process through the request_permission command.
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary)
     }
     static var secureInput: Bool { IsSecureEventInputEnabled() }
@@ -17,7 +17,7 @@ enum System {
     }
     static var nowMs: Double { Date().timeIntervalSince1970 * 1000 }
 
-    /// Flint itself (the process that launched us, or any app with a Flint bundle id) is never autofilled by suggestion.
+    /// Penfold itself (the process that launched us, or any app with a Penfold bundle id) is never autofilled by suggestion.
     static func isFlint(_ app: NSRunningApplication) -> Bool {
         app.processIdentifier == getppid() || (app.bundleIdentifier ?? "").hasPrefix("co.xanom.flint")
     }

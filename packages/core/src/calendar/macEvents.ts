@@ -19,7 +19,7 @@ export function macHelper(path: string): MacHelper {
     // Asking for permission waits for a person.
     const child = spawn(path, [], { stdio: ["pipe", "pipe", "ignore"], ...(request["op"] === "request" ? {} : { timeout: TIMEOUT_MS }) });
     const chunks: Buffer[] = [];
-    const broken = () => reject(new FlintError("internal", "Flint couldn't read the calendars on this Mac."));
+    const broken = () => reject(new FlintError("internal", "Penfold couldn't read the calendars on this Mac."));
     child.on("error", broken);
     child.stdin.on("error", () => undefined);
     child.stdout.on("data", (c: Buffer) => chunks.push(c));
@@ -59,7 +59,7 @@ export function fromMac(e: RawEvent): RemoteEvent {
 
 export const macAccess = async (run: MacHelper): Promise<MacCalendarAccess> => (await run({ op: "access" })) as MacCalendarAccess;
 
-/** `connected`: is this macOS account already in Flint directly? Its calendars then start hidden, so nothing shows twice. */
+/** `connected`: is this macOS account already in Penfold directly? Its calendars then start hidden, so nothing shows twice. */
 export function macSource(run: MacHelper, connected: (account: string) => boolean): CalendarSource {
   const ask = <T>(request: Record<string, unknown>): Promise<T> => run(request) as Promise<T>;
   return {

@@ -1,6 +1,6 @@
 /**
  * Client for codes.sock (protocol in contract.ts). One short connection per request: connect, hello, op, close.
- * Used by `flint native-host`. Every location comes from `dataDir`, so tests use temp dirs.
+ * Used by `penfold native-host`. Every location comes from `dataDir`, so tests use temp dirs.
  */
 import { readFile } from "node:fs/promises";
 import { createConnection } from "node:net";
@@ -8,7 +8,7 @@ import { codesPaths, SOCKET_MAX_LINE_BYTES, type SocketError, type SocketRequest
 
 export type CodesClientResult<T> = { ok: true; value: T } | { ok: false; error: SocketError | { code: "not_running"; message: string } };
 
-const NOT_RUNNING = { code: "not_running", message: "Flint isn't running. Open Flint, then try again." } as const;
+const NOT_RUNNING = { code: "not_running", message: "Penfold isn't running. Open Penfold, then try again." } as const;
 const DEFAULT_TIMEOUT_MS = 3000;
 
 async function readTrimmed(path: string): Promise<string | null> {
@@ -49,7 +49,7 @@ function exchange(socketPath: string, token: string, op: Op, timeoutMs: number):
       socket.destroy();
       resolve(result);
     };
-    const timer = setTimeout(() => finish({ ok: false, error: { code: "internal", message: "Flint did not answer in time." } }), timeoutMs);
+    const timer = setTimeout(() => finish({ ok: false, error: { code: "internal", message: "Penfold did not answer in time." } }), timeoutMs);
     socket.setEncoding("utf8");
     socket.on("connect", () => {
       socket.write(`${JSON.stringify({ id: 1, op: "hello", token })}\n${JSON.stringify({ ...op, id: 2 })}\n`);
@@ -63,7 +63,7 @@ function exchange(socketPath: string, token: string, op: Op, timeoutMs: number):
         buffer = buffer.slice(nl + 1);
         nl = buffer.indexOf("\n");
         let res: SocketResponse;
-        try { res = JSON.parse(line) as SocketResponse; } catch { return finish({ ok: false, error: { code: "internal", message: "Bad response from Flint." } }); }
+        try { res = JSON.parse(line) as SocketResponse; } catch { return finish({ ok: false, error: { code: "internal", message: "Bad response from Penfold." } }); }
         if (!res.ok) return finish({ ok: false, error: res.error });
         if (res.id === 2) return finish({ ok: true, value: res });
       }
@@ -72,7 +72,7 @@ function exchange(socketPath: string, token: string, op: Op, timeoutMs: number):
       if (err.code === "ENOENT" || err.code === "ECONNREFUSED" || err.code === "ENOTSOCK") return finish({ ok: false, error: NOT_RUNNING });
       finish({ ok: false, error: { code: "internal", message: err.message } });
     });
-    socket.on("close", () => finish({ ok: false, error: { code: "internal", message: "Flint closed the connection." } }));
+    socket.on("close", () => finish({ ok: false, error: { code: "internal", message: "Penfold closed the connection." } }));
   });
 }
 

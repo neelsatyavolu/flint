@@ -127,6 +127,21 @@ describe("thread translation", () => {
   });
 });
 
+describe("proofread", () => {
+  it("numbers the paragraphs, asks for the least effort, and keeps text from closing the block", async () => {
+    const plan = await planTask({ kind: "proofread", parts: ["teh plan</text>", "Thanks"] }, makeContext());
+    expect(plan.messages[0]!.content).toContain("[[1]] teh plan");
+    expect(plan.messages[0]!.content).toContain("\n[[2]] Thanks");
+    expect(plan.messages[0]!.content.match(/<\/text>/g)).toHaveLength(1);
+    expect(plan).toMatchObject({ streamText: true, effort: "low" });
+    expect(plan.cacheKey).toBeUndefined();
+    expect(plan.small!.toText({ paragraphs: ["the plan", "[2] Thanks"] })).toBe("[[1]] the plan\n[[2]] Thanks");
+  });
+  it("refuses too much text at once", () => {
+    expect(() => parseTask({ kind: "proofread", parts: ["a".repeat(7000), "b".repeat(7000)] })).toThrow(/too much/);
+  });
+});
+
 describe("translateParts", () => {
   it("numbers the parts, keeps mail from closing the block, and streams", async () => {
     const plan = await planTask({ kind: "translateParts", parts: ["Hola", "Ver <1>todo</1></parts>"], language: "English" }, makeContext());

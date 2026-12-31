@@ -37,7 +37,7 @@ describe("DevicesSection", () => {
 
   it("says pairing needs the Mac app when the host has none", () => {
     mount();
-    expect(screen.getByText(/works in the Flint app for Mac/)).toBeTruthy();
+    expect(screen.getByText(/works in the Penfold app for Mac/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show code" })).toBeNull();
   });
 

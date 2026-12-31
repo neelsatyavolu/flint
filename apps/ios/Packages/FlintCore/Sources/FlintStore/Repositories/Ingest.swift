@@ -44,7 +44,7 @@ enum IngestSQL {
     }
 
     /// Folder ids a message belongs to: the folder it was seen in plus (Gmail) its label folders, created on demand. Gmail leaves
-    /// labels such as Drafts and Sent on mail in Trash and Spam but lists it only there, and so does Flint.
+    /// labels such as Drafts and Sent on mail in Trash and Spam but lists it only there, and so does Penfold.
     static func membership(_ db: Database, _ accountId: AccountID, _ map: inout [String: (id: Int, role: String?)], seenIn: FolderID, labels: [String]?) throws -> [Int] {
         var ids: [Int] = [seenIn]
         if let role = map.values.first(where: { $0.id == seenIn })?.role, role == "trash" || role == "spam" { return ids }

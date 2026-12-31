@@ -39,7 +39,7 @@ function markUsed(ctx: ServiceContext, id: string): void {
   ctx.emit({ type: "mail_changed", accountId: code.accountId, threadIds: [code.threadId] });
 }
 
-/** Badge for a thread/message, only for the Flint app itself (agents read mail but not the code index). */
+/** Badge for a thread/message, only for the Penfold app itself (agents read mail but not the code index). */
 export function badgeFor(ctx: ServiceContext, by: { threadId: ThreadId } | { messageId: MessageRowId }): CodeBadge | undefined {
   if (ctx.caller() !== undefined) return undefined;
   const code = "messageId" in by ? ctx.codes.forMessage(by.messageId) : ctx.codes.forThread(by.threadId);

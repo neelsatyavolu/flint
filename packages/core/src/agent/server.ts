@@ -114,7 +114,7 @@ function gate(tier: (typeof METHOD_TIERS)[FlintMethod], settings: Settings, agen
   const a = settings.agents;
   const send = sendRule(a, agent);
   if (!a.enabled) return { ok: false, message: "Agent access is off. Turn it on in Settings, Agents." };
-  if (tier === "admin") return { ok: false, message: "Agents can't do this. It's only available in the Flint app." };
+  if (tier === "admin") return { ok: false, message: "Agents can't do this. It's only available in the Penfold app." };
   if (tier === "modify" && a.modify === "deny") {
     return { ok: false, message: "Agents can only read mail right now. Allow changes in Settings, Agents." };
   }
@@ -123,11 +123,11 @@ function gate(tier: (typeof METHOD_TIERS)[FlintMethod], settings: Settings, agen
   }
   // unsubscribe can send mail straight from the account (mailto), and only sendDraft knows how to wait for approval.
   if (method === "unsubscribe" && send === "ask") {
-    return { ok: false, message: "Agents can't unsubscribe while sending needs your approval. Unsubscribe in the Flint app, or allow sending in Settings, Agents." };
+    return { ok: false, message: "Agents can't unsubscribe while sending needs your approval. Unsubscribe in the Penfold app, or allow sending in Settings, Agents." };
   }
   // rsvp sends a reply from the account (or answers on the calendar) and, like unsubscribe, has no approval step.
   if (method === "rsvp" && send === "ask") {
-    return { ok: false, message: "Agents can't answer invitations while sending needs your approval. Answer in the Flint app, or allow sending in Settings, Agents." };
+    return { ok: false, message: "Agents can't answer invitations while sending needs your approval. Answer in the Penfold app, or allow sending in Settings, Agents." };
   }
   return { ok: true };
 }
@@ -214,7 +214,7 @@ export async function startAgentServer(opts: AgentServerOptions): Promise<AgentS
     } catch (e) {
       const known = isFlintError(e);
       const code = known ? e.code : "internal";
-      const message = known ? e.message : "Something went wrong inside Flint. Try again.";
+      const message = known ? e.message : "Something went wrong inside Penfold. Try again.";
       if (!known) log.error("agent call failed", { method: m, error: e instanceof Error ? e.message : String(e) });
       await record({ agent, method: m, summary: summarizeFailure(m, message), status: "error", detail: { params: redactParams(params), code } });
       fail(res, code, message);
@@ -282,14 +282,14 @@ export async function startAgentServer(opts: AgentServerOptions): Promise<AgentS
   const server: Server = createServer((req, res) => {
     const path = (req.url ?? "").split("?")[0];
     const route = async () => {
-      if (!authorized(req, token)) return fail(res, "auth", "Missing or wrong token. Reopen Flint and try again.");
+      if (!authorized(req, token)) return fail(res, "auth", "Missing or wrong token. Reopen Penfold and try again.");
       if (req.method === "POST" && path === "/v1/call") return handleCall(req, res);
       if (req.method === "GET" && path === "/v1/events") return handleEvents(req, res);
       return fail(res, "not_found", "No such endpoint.");
     };
     route().catch((e: unknown) => {
       log.error("agent request failed", { error: e instanceof Error ? e.message : String(e) });
-      if (!res.headersSent) fail(res, "internal", "Something went wrong inside Flint. Try again.");
+      if (!res.headersSent) fail(res, "internal", "Something went wrong inside Penfold. Try again.");
       else res.end();
     });
   });

@@ -122,13 +122,13 @@
         }
       }
     },
-    "Flint reminds you if nothing came back by then.": {
+    "Penfold reminds you if nothing came back by then.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint reminds you if nothing came back by then."
+            "value": "Penfold reminds you if nothing came back by then."
           }
         }
       }
@@ -254,13 +254,13 @@
         }
       }
     },
-    "Sends when Flint can run. If iOS doesn't let Flint run then, you get a reminder and it sends when you open Flint.": {
+    "Sends when Penfold can run. If iOS doesn't let Penfold run then, you get a reminder and it sends when you open Penfold.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends when Flint can run. If iOS doesn't let Flint run then, you get a reminder and it sends when you open Flint."
+            "value": "Sends when Penfold can run. If iOS doesn't let Penfold run then, you get a reminder and it sends when you open Penfold."
           }
         }
       }
@@ -298,13 +298,13 @@
         }
       }
     },
-    "Tap to open Flint and send it.": {
+    "Tap to open Penfold and send it.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to open Flint and send it."
+            "value": "Tap to open Penfold and send it."
           }
         }
       }

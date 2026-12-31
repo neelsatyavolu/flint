@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { FlintApi } from "@flint/core/api";
 import { logger } from "@flint/core/log";
 
-/** The receipts service Xanom runs for everyone. Users can point Flint at their own. */
+/** The receipts service Xanom runs for everyone. Users can point Penfold at their own. */
 export const DEFAULT_RECEIPTS_ENDPOINT = "https://flintr.xanom.co";
 const MARKER = ".receipts-default-applied";
 const log = logger("receipts-default");

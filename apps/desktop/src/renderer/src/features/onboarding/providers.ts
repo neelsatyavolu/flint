@@ -22,7 +22,7 @@ const cfg = (email: string, imapHost: string, smtpHost: string, smtpPort: number
   imapHost, imapPort: 993, imapSecure: true, smtpHost, smtpPort, smtpSecure, username: email,
 });
 
-/** Shown wherever Flint points at Proton Mail Bridge. */
+/** Shown wherever Penfold points at Proton Mail Bridge. */
 export const PROTON_BRIDGE_HINT = "Use the password from Proton Mail Bridge, not your Proton password. Bridge has to be running on this computer.";
 
 export const PROVIDERS: ProviderPreset[] = [
@@ -30,33 +30,33 @@ export const PROVIDERS: ProviderPreset[] = [
     id: "gmail-app", label: "Gmail with an app password", provider: "gmail",
     servers: (e) => cfg(e, "imap.gmail.com", "smtp.gmail.com", 465, true),
     passwordHint: "Use a 16-character app password, not your Google password. Google only offers app passwords when 2-Step Verification is on.",
-    steps: ["Open Google's app passwords page and sign in.", "Name it Flint and choose Create.", "Copy the 16 characters and paste them below."],
+    steps: ["Open Google's app passwords page and sign in.", "Name it Penfold and choose Create.", "Copy the 16 characters and paste them below."],
     helpUrl: "https://myaccount.google.com/apppasswords", helpLabel: "Create an app password",
   },
   {
     id: "icloud", label: "iCloud", provider: "imap",
     servers: (e) => cfg(e, "imap.mail.me.com", "smtp.mail.me.com", 587, false),
     passwordHint: "Use an app-specific password from your Apple Account, not your Apple Account password.",
-    steps: ["Open your Apple Account and sign in.", "Choose Sign-In and Security, then App-Specific Passwords.", "Add one called Flint, then paste it below."],
+    steps: ["Open your Apple Account and sign in.", "Choose Sign-In and Security, then App-Specific Passwords.", "Add one called Penfold, then paste it below."],
     helpUrl: "https://account.apple.com/account/manage", helpLabel: "Open Apple Account",
   },
   {
     id: "outlook", label: "Outlook", note: "May not connect", provider: "imap",
     servers: (e) => cfg(e, "outlook.office365.com", "smtp.office365.com", 587, false),
-    passwordHint: "Microsoft now refuses passwords from mail apps for Outlook.com and Hotmail, and for most work and school accounts. Flint can only connect if yours still allows them.",
+    passwordHint: "Microsoft now refuses passwords from mail apps for Outlook.com and Hotmail, and for most work and school accounts. Penfold can only connect if yours still allows them.",
   },
   {
     id: "yahoo", label: "Yahoo", provider: "imap",
     servers: (e) => cfg(e, "imap.mail.yahoo.com", "smtp.mail.yahoo.com", 465, true),
     passwordHint: "Use an app password, not your Yahoo password.",
-    steps: ["Open Yahoo Account Security and sign in.", "Create an app password called Flint.", "Copy it and paste it below."],
+    steps: ["Open Yahoo Account Security and sign in.", "Create an app password called Penfold.", "Copy it and paste it below."],
     helpUrl: "https://login.yahoo.com/account/security", helpLabel: "Open Yahoo Account Security",
   },
   {
     id: "fastmail", label: "Fastmail", provider: "imap",
     servers: (e) => cfg(e, "imap.fastmail.com", "smtp.fastmail.com", 465, true),
     passwordHint: "Use an app password, not your Fastmail password.",
-    steps: ["Open Fastmail's Privacy and Security settings.", "Create an app password called Flint, with access to mail.", "Copy it and paste it below."],
+    steps: ["Open Fastmail's Privacy and Security settings.", "Create an app password called Penfold, with access to mail.", "Copy it and paste it below."],
     helpUrl: "https://app.fastmail.com/settings/security/devicekeys", helpLabel: "Open Fastmail app passwords",
   },
   {
@@ -69,7 +69,7 @@ export const PROVIDERS: ProviderPreset[] = [
   },
   {
     id: "other", label: "Other", note: "Any provider with IMAP", provider: "imap", servers: null,
-    passwordHint: "The password for this mailbox. Flint looks up the servers from your address.",
+    passwordHint: "The password for this mailbox. Penfold looks up the servers from your address.",
   },
 ];
 

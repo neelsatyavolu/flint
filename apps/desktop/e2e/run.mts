@@ -291,9 +291,9 @@ try {
     await win.locator('[role="option"]', { hasText: "From the send-only account" }).first().waitFor({ state: "visible", timeout: 30_000 });
   });
 
-  await step("the Flint name moves to the edge in full screen", async () => {
+  await step("the Penfold name moves to the edge in full screen", async () => {
     await setSize(l, 1440, 900);
-    const left = () => sidebar(win).getByText("Flint", { exact: true }).first().evaluate((e) => e.getBoundingClientRect().left);
+    const left = () => sidebar(win).getByText("Penfold", { exact: true }).first().evaluate((e) => e.getBoundingClientRect().left);
     // The event alone: really entering full screen would take over the screen of whoever runs this.
     const send = (on: boolean) => l.app.evaluate(({ BrowserWindow }, v) => BrowserWindow.getAllWindows()[0]!.webContents.send("flint:full-screen", v), on);
     const beside = await left();

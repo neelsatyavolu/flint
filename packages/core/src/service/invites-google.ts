@@ -52,7 +52,7 @@ function dropCalendarScope(ctx: ServiceContext, account: Account): void {
 export async function rsvpViaGoogle(
   ctx: ServiceContext, account: Account, invite: ParsedInvite, response: RsvpResponse, note?: string, opts: { addIfMissing?: boolean } = {},
 ): Promise<{ eventId: string; htmlLink: string | null; imported?: true }> {
-  if (!canUseGoogleCalendar(account)) throw new FlintError("auth", "Connect Google Calendar to answer from Flint.");
+  if (!canUseGoogleCalendar(account)) throw new FlintError("auth", "Connect Google Calendar to answer from Penfold.");
   const accessToken = await accessTokenFor(ctx, account);
   try {
     return await calendarClient(ctx).respond({
@@ -141,7 +141,7 @@ export async function connectGoogleCalendar(ctx: ServiceContext, accountId: Acco
     throw new FlintError("invalid", `You signed in as ${signIn.email}, but this account is ${account.email}. Choose ${account.email} in the Google window.`);
   }
   if (!hasCalendarScope(signIn.scope)) {
-    throw new FlintError("invalid", "Google did not give Flint access to your calendar. Try again and leave the calendar box ticked.");
+    throw new FlintError("invalid", "Google did not give Penfold access to your calendar. Try again and leave the calendar box ticked.");
   }
   await ctx.platform.secrets.set(secretKey(account.id), JSON.stringify({
     accessToken: signIn.accessToken, refreshToken: signIn.refreshToken, expiresAt: signIn.expiresAt, scope: signIn.scope,

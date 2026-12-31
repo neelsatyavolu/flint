@@ -1,4 +1,4 @@
-// Public view of a Flint search string for server-side search (track 2F, requested in HANDOFF by 2A and 2B).
+// Public view of a Penfold search string for server-side search (track 2F, requested in HANDOFF by 2A and 2B).
 // The parser and the server translations stay internal; this exposes only the plain values the mail engine needs to
 // build its IMAP query: the criteria, the `in:` folder hints and the `account:` filters.
 

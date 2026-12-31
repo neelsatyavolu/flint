@@ -4,7 +4,7 @@ export const CHANNELS = {
   event: "flint:event",
   openExternal: "flint:open-external",
   openThread: "flint:open-thread",
-  /** Whether Flint opens mailto links, and making it so. */
+  /** Whether Penfold opens mailto links, and making it so. */
   mailLinks: "flint:mail-links",
   mailLinksTake: "flint:mail-links-take",
   menu: "flint:menu",

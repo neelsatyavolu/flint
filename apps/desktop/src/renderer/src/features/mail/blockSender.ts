@@ -30,10 +30,10 @@ export async function blockSender(api: Pick<FlintApi, "blockSender" | "unblockSe
 
 /** What Unsubscribe will do for this message, in the order core tries the methods (one-click, email, web page). */
 export function unsubscribeExplanation(info: NonNullable<MessageView["unsubscribe"]>): string {
-  if (info.oneClick && info.url) return "Flint will ask the sender's server to remove you. Nothing opens and no email is sent.";
+  if (info.oneClick && info.url) return "Penfold will ask the sender's server to remove you. Nothing opens and no email is sent.";
   const to = info.mailto ? info.mailto.replace(/^mailto:/i, "").split("?")[0] : "";
-  if (to) return `Flint will send an unsubscribe email from your account to ${to}.`;
-  return "Flint will open the sender's unsubscribe page in your browser. You may need to confirm there.";
+  if (to) return `Penfold will send an unsubscribe email from your account to ${to}.`;
+  return "Penfold will open the sender's unsubscribe page in your browser. You may need to confirm there.";
 }
 
 /** The toast after an unsubscribe went through. */

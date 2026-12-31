@@ -144,13 +144,13 @@
         }
       }
     },
-    "Flint will ask for permission when notifications arrive in a later update.": {
+    "Penfold will ask for permission when notifications arrive in a later update.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flint will ask for permission when notifications arrive in a later update."
+            "value": "Penfold will ask for permission when notifications arrive in a later update."
           }
         }
       }
@@ -221,13 +221,13 @@
         }
       }
     },
-    "Mail stays on this phone. Flint has no server.": {
+    "Mail stays on this phone. Penfold has no server.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mail stays on this phone. Flint has no server."
+            "value": "Mail stays on this phone. Penfold has no server."
           }
         }
       }
@@ -487,13 +487,13 @@
         }
       }
     },
-    "Use Flint on your Mac for Proton Mail.": {
+    "Use Penfold on your Mac for Proton Mail.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use Flint on your Mac for Proton Mail."
+            "value": "Use Penfold on your Mac for Proton Mail."
           }
         }
       }

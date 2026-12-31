@@ -156,7 +156,7 @@ export async function buildBundle(source: BundleSource, opts: { includePasswords
   const [allAccounts, signatures, templates, rules, blocked, settings] = await Promise.all([
     source.listAccounts(), source.listSignatures(), source.listTemplates(), source.listRules(), source.listBlocked(), source.getSettings(),
   ]);
-  // Flint for iPhone has no accounts that only send, so they stay on the Mac.
+  // Penfold for iPhone has no accounts that only send, so they stay on the Mac.
   // The iPhone app has no Microsoft sign-in yet, and an unknown kind would make it refuse the whole bundle.
   const accounts = allAccounts.filter((a) => !a.sendOnly && a.authKind !== "oauth_microsoft");
   const emailOf = new Map(accounts.map((a) => [a.id, a.email] as const));

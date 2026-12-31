@@ -11,7 +11,7 @@ export async function attachment(ctx: Ctx, idRaw: string): Promise<void> {
 export async function cancel(ctx: Ctx, idRaw: string): Promise<void> {
   const id = parseId(idRaw, "scheduled id");
   const d = await ctx.client.cancelSend(id);
-  emit(ctx, d, (x) => `Cancelled send ${id}. Draft ${x.id} is kept; send it again with: flint send ${x.id}`);
+  emit(ctx, d, (x) => `Cancelled send ${id}. Draft ${x.id} is kept; send it again with: penfold send ${x.id}`);
 }
 
 export async function undo(ctx: Ctx, token: string): Promise<void> {

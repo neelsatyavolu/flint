@@ -63,7 +63,7 @@ targets:
     info:
       path: App/Resources/Info.plist
       properties:
-        CFBundleDisplayName: Flint
+        CFBundleDisplayName: Penfold
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -102,10 +102,10 @@ targets:
             CFBundleTypeRole: Editor
             CFBundleURLSchemes:
               - com.googleusercontent.apps.617596563618-84523hu1pellgad03t263u2mqig2i45i
-        NSLocalNetworkUsageDescription: Flint connects to your Mac on this network to copy your accounts and settings to this iPhone.
-        NSCameraUsageDescription: Flint uses the camera to scan the pairing code shown on your Mac and to attach photos you choose to take.
-        NSFaceIDUsageDescription: Flint uses Face ID to unlock the app when you turn on the app lock.
-        NSCalendarsWriteOnlyAccessUsageDescription: Flint adds an event to your calendar when you choose Add to Calendar on an invitation.
+        NSLocalNetworkUsageDescription: Penfold connects to your Mac on this network to copy your accounts and settings to this iPhone.
+        NSCameraUsageDescription: Penfold uses the camera to scan the pairing code shown on your Mac and to attach photos you choose to take.
+        NSFaceIDUsageDescription: Penfold uses Face ID to unlock the app when you turn on the app lock.
+        NSCalendarsWriteOnlyAccessUsageDescription: Penfold adds an event to your calendar when you choose Add to Calendar on an invitation.
   FlintLazyWeb:
     type: framework
     platform: iOS

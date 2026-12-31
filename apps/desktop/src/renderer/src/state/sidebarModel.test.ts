@@ -33,7 +33,7 @@ describe("sidebarModel", () => {
     expect(s.problems.map((p) => [p.accountId, p.message, p.needsSignIn])).toEqual([
       ["a2", "Sign in again", true],
       ["a3", "Server said no", false],
-      ["a4", "Offline. Flint retries every minute.", false],
+      ["a4", "Offline. Penfold retries every minute.", false],
     ]);
   });
 

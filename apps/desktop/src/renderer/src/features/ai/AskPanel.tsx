@@ -78,7 +78,7 @@ export function AskPanel({ conversation, onClose, bottom = 16 }: Props): JSX.Ele
     <aside ref={ref} className={styles.panel} style={{ bottom }} data-ask-panel="" aria-label="Ask">
       <RunAnnouncer message={last ? runAnnouncement(last.run, { busy: "Answering", done: "Answer ready" }) : ""} />
       <header className={styles.head}>
-        <span className={`t-title ${styles.title}`}><Sparkles size={16} strokeWidth={1.6} aria-hidden />Ask Flint</span>
+        <span className={`t-title ${styles.title}`}><Sparkles size={16} strokeWidth={1.6} aria-hidden />Ask Penfold</span>
         <IconButton label="Close" shortcut="Escape" onClick={onClose}><X size={16} strokeWidth={1.5} /></IconButton>
       </header>
       <div ref={scrollRef} className={styles.scroll}>

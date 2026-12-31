@@ -2,7 +2,7 @@ import { nanoid } from "nanoid";
 import type { CalDavPreset } from "../types";
 import { parseJson, type Sql } from "./sql";
 
-/** What Flint remembers about one discovered CalDAV calendar. */
+/** What Penfold remembers about one discovered CalDAV calendar. */
 export type CalDavCalendarRef = { url: string; name: string };
 
 /** A calendar_accounts row. The public shape (types.CalendarAccount) is derived from it; secrets are not here. */

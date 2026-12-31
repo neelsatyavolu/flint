@@ -2,7 +2,7 @@
 export type PorchlightCarrierId =
   | "usps" | "ups" | "fedex" | "dhl" | "dhl_ecommerce" | "amazon" | "ontrac" | "lasership" | "uniuni" | "jitsu" | "other";
 
-/** Flint's detection names → Porchlight ids. LaserShip merged into OnTrac, and Porchlight files its numbers as ontrac. */
+/** Penfold's detection names → Porchlight ids. LaserShip merged into OnTrac, and Porchlight files its numbers as ontrac. */
 const IDS: Record<string, PorchlightCarrierId> = {
   FedEx: "fedex", USPS: "usps", UPS: "ups", DHL: "dhl", "DHL eCommerce": "dhl_ecommerce", Amazon: "amazon",
   OnTrac: "ontrac", LaserShip: "ontrac", UniUni: "uniuni", Jitsu: "jitsu",

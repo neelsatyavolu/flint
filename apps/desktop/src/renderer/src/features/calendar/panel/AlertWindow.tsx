@@ -82,7 +82,7 @@ export function AlertWindow({ eventId }: { eventId: string }) {
     <div className={styles.stage}>
       <section role="alertdialog" aria-label={`${event.title}, ${when}`} className={clsx(styles.bar, view === "pill" && styles.pill, leaving && styles.leaving)} style={colorVar(shown.color)} onKeyDown={(e) => { if (e.key === "Escape") { if (view === "later") setView("bar"); else close(); } }}>
         <div className={clsx(styles.layer, view === "bar" && styles.on)} inert={view !== "bar"}>
-          <button type="button" className={styles.what} title="Show in Flint" onClick={details}>
+          <button type="button" className={styles.what} title="Show in Penfold" onClick={details}>
             <span className={styles.when}><i />{when}{where ? <small>{where}</small> : null}</span>
             <span className={styles.title}><b>{event.title}</b>{others ? <small><Users size={12} strokeWidth={1.75} />{others + 1}</small> : null}</span>
           </button>

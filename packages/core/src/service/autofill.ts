@@ -13,11 +13,11 @@ export function autofillApi(ctx: ServiceContext): AutofillApi {
       return host ? host.status() : UNSUPPORTED_AUTOFILL_STATUS;
     },
     async requestAutofillPermission() {
-      if (!host) throw new FlintError("invalid", "System-wide autofill is not available in this build of Flint.");
+      if (!host) throw new FlintError("invalid", "System-wide autofill is not available in this build of Penfold.");
       return host.requestPermission();
     },
     async tryAutofillDemo() {
-      if (!host) throw new FlintError("invalid", "System-wide autofill is not available in this build of Flint.");
+      if (!host) throw new FlintError("invalid", "System-wide autofill is not available in this build of Penfold.");
       await host.tryDemo();
     },
   };

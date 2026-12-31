@@ -141,7 +141,7 @@ struct AuthGoogleOAuthTests {
         let http = ScriptedHTTP()
         await http.enqueue(tokenURL, status: 200, json: tokenBody(refresh: nil))
         let c = client(http)
-        await expectAuthError("Google did not return a refresh token. Remove Flint from your Google account permissions and try again.") {
+        await expectAuthError("Google did not return a refresh token. Remove Penfold from your Google account permissions and try again.") {
             _ = try await c.exchange(code: "c", request: c.authorizationRequest(loginHint: nil))
         }
     }
@@ -160,8 +160,8 @@ struct AuthGoogleOAuthTests {
             (400, #"{"error":"invalid_grant"}"#, FlintErrorCode.auth, "Google sign-in expired. Sign in again."),
             (400, #"{"error":"invalid_client"}"#, .auth, "Google rejected the sign-in (invalid_client)."),
             (400, "not json", .auth, "Google rejected the sign-in."),
-            (503, "{}", .network, "Google is temporarily unavailable. Flint will try again."),
-            (429, "{}", .network, "Google is temporarily unavailable. Flint will try again."),
+            (503, "{}", .network, "Google is temporarily unavailable. Penfold will try again."),
+            (429, "{}", .network, "Google is temporarily unavailable. Penfold will try again."),
         ] {
             let http = ScriptedHTTP()
             await http.enqueue(tokenURL, status: status, json: body)

@@ -21,7 +21,7 @@ export function mockPorchlightApi(state: MockState, now: () => number): Pick<Fli
     },
     async pairPorchlight(code, opts = {}) {
       if (code.replace(/[^a-z0-9]/gi, "").length !== 8) throw new FlintError("invalid", "Enter the 8-character code from Porchlight Settings.");
-      connection = { label: "Flint on this Mac", account: opts.account ?? null, pairedAt: now(), signedOut: false };
+      connection = { label: "Penfold on this Mac", account: opts.account ?? null, pairedAt: now(), signedOut: false };
       return status();
     },
     async disconnectPorchlight() { connection = null; return { revoked: false }; },

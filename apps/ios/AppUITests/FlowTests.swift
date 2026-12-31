@@ -1,7 +1,7 @@
 import XCTest
 
 /// Whole actions on the demo mailbox, end to end through the in-memory server: reply and send (from the Work account, an
-/// ordinary IMAP one, so Flint files the Sent copy itself; Gmail files it server side, which the fake does not do),
+/// ordinary IMAP one, so Penfold files the Sent copy itself; Gmail files it server side, which the fake does not do),
 /// archive with undo (the row comes back), and the search operators (counts that must add up). Navigation-only checks live in
 /// the per-feature test files.
 final class FlowTests: XCTestCase {

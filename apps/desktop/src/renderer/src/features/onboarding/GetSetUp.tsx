@@ -41,7 +41,7 @@ export function GetSetUp({ onDone }: { onDone: () => void }): JSX.Element {
     // Signatures are a bonus: without Spark, or when it can't be read, the row stays away.
     flint.findSparkSignatures().then((scan) => setSignatures(scan?.signatures.length ?? 0), () => undefined);
   }, []);
-  // Flint may already be the default mail app: an email link goes straight to its message, in the inbox.
+  // Penfold may already be the default mail app: an email link goes straight to its message, in the inbox.
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => getHost()?.onMenu((action, arg) => {
@@ -79,11 +79,11 @@ export function GetSetUp({ onDone }: { onDone: () => void }): JSX.Element {
           <Button variant="ghost" onClick={() => void attempt(async () => { await flint.addGoogleCalendarAccount({ loginHint: google.email }); refetchCalendars(); }, "Google sign-in didn't finish. Try again.")}>Connect</Button>
         </SettingsRow>
       ) : null}
-      {mac.available ? <ToggleRow icon={<CalendarDays {...icon} />} title="This Mac's calendars" description={mac.blocked ? "macOS is blocking this. Turn on Flint in System Settings, Privacy & Security, Calendars." : "Events and reminders from Apple Calendar."} checked={s.calendar.macCalendars && !mac.blocked} disabled={mac.blocked} onChange={(on) => void (on ? mac.turnOn() : updateSettings({ calendar: { macCalendars: false } }))} /> : null}
+      {mac.available ? <ToggleRow icon={<CalendarDays {...icon} />} title="This Mac's calendars" description={mac.blocked ? "macOS is blocking this. Turn on Penfold in System Settings, Privacy & Security, Calendars." : "Events and reminders from Apple Calendar."} checked={s.calendar.macCalendars && !mac.blocked} disabled={mac.blocked} onChange={(on) => void (on ? mac.turnOn() : updateSettings({ calendar: { macCalendars: false } }))} /> : null}
       <ToggleRow icon={<PanelTop {...icon} />} title="Calendar in the menu bar" description="Your day and the next meeting, from any app." checked={s.calendar.menuBar} onChange={(menuBar) => void updateSettings({ calendar: { menuBar } })} />
       <SelectRow icon={<Bell {...icon} />} title="Notify me about" value={s.notifications.enabled ? s.notifications.scope : "none"} choices={[{ value: "all", label: "All new mail" }, { value: "people", label: "People only" }, { value: "none", label: "Nothing" }]} onChange={(scope) => void updateSettings({ notifications: { enabled: scope !== "none", scope } })} />
       {links.taken === null ? null : (
-        <SettingsRow icon={<Link {...icon} />} title="Default mail app" description="Email links on this Mac open in Flint.">
+        <SettingsRow icon={<Link {...icon} />} title="Default mail app" description="Email links on this Mac open in Penfold.">
           {links.taken ? <span className={styles.done}><Check size={16} strokeWidth={1.75} aria-hidden />Done</span> : <Button variant="ghost" onClick={() => void attempt(links.take, "macOS didn't change it. Try again.")}>Make default</Button>}
         </SettingsRow>
       )}
@@ -110,7 +110,7 @@ function Arriving({ accounts }: { accounts: Account[] }): JSX.Element {
   const all = accounts.filter((a) => !a.sendOnly).map((a) => ({ email: a.email, sync: status.get(a.id) }));
   const failed = all.find(({ sync }) => sync?.state === "error" || sync?.state === "auth_error" || sync?.state === "offline");
   const busy = all.find(({ sync }) => !isHere(sync));
-  if (failed) return <p className={styles.arriving} role="status">Flint can't reach {failed.email} right now. It keeps trying, and you can go on.</p>;
+  if (failed) return <p className={styles.arriving} role="status">Penfold can't reach {failed.email} right now. It keeps trying, and you can go on.</p>;
   if (!busy) return <p className={styles.arriving} role="status">Your recent mail is here. A few things you may want to turn on:</p>;
   const p = busy.sync?.progress;
   return (
@@ -123,7 +123,7 @@ function Arriving({ accounts }: { accounts: Account[] }): JSX.Element {
 
 const isHere = (sync: SyncStatus | undefined): boolean => sync?.state === "idle" && sync.lastSyncAt !== undefined;
 
-/** Whether Flint opens this Mac's email links. macOS may ask first, so it is read again when Flint is back in front. */
+/** Whether Penfold opens this Mac's email links. macOS may ask first, so it is read again when Penfold is back in front. */
 function useMailLinks() {
   const [taken, setTaken] = useState<boolean | null>(null);
   useEffect(() => {

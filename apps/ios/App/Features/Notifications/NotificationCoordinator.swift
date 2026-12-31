@@ -213,12 +213,12 @@ final class NotificationCoordinator {
     /// Runs a button's action. The alert is gone from the lock screen by then, so a failure gets one of its own.
     private func change(_ threadId: ThreadID, failure: String, _ run: (FlintService) async throws -> String) async {
         do {
-            guard let service else { throw FlintError(.internal, "Flint is still starting.") }
+            guard let service else { throw FlintError(.internal, "Penfold is still starting.") }
             _ = try await run(service)
             await center.removeDelivered(threadId: threadId)
         } catch {
             await center.post(NotificationContent(
-                identifier: "failed.\(threadId)", title: failure, body: String(localized: "Open Flint to try again.", table: "Notifications"),
+                identifier: "failed.\(threadId)", title: failure, body: String(localized: "Open Penfold to try again.", table: "Notifications"),
                 categoryId: NotificationIDs.reminderCategory, threadIdentifier: nil, sound: false,
                 userInfo: [NotificationIDs.Key.threadId: String(threadId)], fireAt: nil))
         }

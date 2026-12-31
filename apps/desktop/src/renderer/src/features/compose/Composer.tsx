@@ -17,6 +17,7 @@ import { QuotedPill } from "./QuotedPill";
 import { RecipientField } from "./RecipientField";
 import { ReplyToolbar } from "./ReplyToolbar";
 import { useComposerSession } from "./useComposerSession";
+import { useProofread } from "./useProofread";
 import { NO_ATTACHMENT, NO_RECIPIENTS, useSendFlow } from "./useSendFlow";
 import styles from "./Composer.module.css";
 
@@ -43,6 +44,7 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
   const session = useComposerSession({ id: entry.id, init: entry.init }, { trackMeta: true });
   const { fields, draft, patch } = session;
   const body = useRef<BodyEditorHandle>(null);
+  const proof = useProofread(body);
   const fileInput = useRef<HTMLInputElement>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [showCc, setShowCc] = useState(false);
@@ -56,7 +58,7 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
     closeComposer(entry.id);
     restoreFocus(opener);
   };
-  const flow = useSendFlow(session, finish);
+  const flow = useSendFlow(session, finish, proof.settle);
   const selfAddresses = useContext(AppContext)?.selfAddresses ?? [];
   const closeRef = useRef<() => void>(() => undefined);
   const commandRef = useRef<(c: ComposerCommand) => void>(() => undefined);
@@ -106,6 +108,7 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
   const attachStop = flow.confirm?.stop === "no_attachment";
 
   const close = async () => {
+    proof.settle();
     if ((await session.close()) !== "failed") finish();
   };
   closeRef.current = () => void close();
@@ -130,6 +133,7 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
     if (option) body.current?.setSignature(session.chooseFrom(option));
   };
   const onKeyDown = (e: KeyboardEvent) => {
+    if (proof.onKey(e)) return;
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey) {
       e.preventDefault();
       setSendLaterOpen(true);
@@ -216,6 +220,7 @@ export function Composer({ entry, hidden }: Props): JSX.Element {
           aiOpen={aiOpen}
           sending={flow.sending}
           onToggleAi={() => setAiOpen((o) => !o)}
+          proof={proof}
           onAttach={() => fileInput.current?.click()}
           onTemplate={applyTemplate}
           onRemind={(at) => patch({ remindAt: at })}

@@ -1,10 +1,10 @@
 import type { PorchlightStatus } from "@flint/core/types";
 
-/** Flint's own URL scheme (electron-builder registers it in Info.plist). */
-export const FLINT_SCHEME = "flint";
+/** Penfold's own URL schemes (electron-builder registers them in Info.plist). Porchlight still opens the old one. */
+export const LINK_SCHEMES = ["penfold", "flint"] as const;
 
 export function isFlintLink(arg: string): boolean {
-  return arg.toLowerCase().startsWith(`${FLINT_SCHEME}:`);
+  return LINK_SCHEMES.some((s) => arg.toLowerCase().startsWith(`${s}:`));
 }
 
 /**
@@ -19,7 +19,7 @@ export function parsePorchlightLink(raw: string, allowedHost: string): { code: s
   } catch {
     return null;
   }
-  if (url.protocol !== `${FLINT_SCHEME}:` || url.hostname !== "porchlight" || url.pathname !== "/pair") return null;
+  if (!isFlintLink(url.protocol) || url.hostname !== "porchlight" || url.pathname !== "/pair") return null;
   const hosts = url.searchParams.getAll("host");
   const codes = url.searchParams.getAll("code");
   if (hosts.length !== 1 || hosts[0] !== allowedHost || codes.length !== 1) return null;
@@ -34,7 +34,7 @@ export type PorchlightLinkDeps = {
   pair(code: string, opts: { account: string }): Promise<PorchlightStatus>;
   /** Asks the user. True only for Connect. */
   confirm(account: string): Promise<boolean>;
-  /** Brings the Flint window forward. */
+  /** Brings the Penfold window forward. */
   focus(): void;
   notify(level: "info" | "error", message: string): void;
 };
@@ -47,11 +47,11 @@ const message = (err: unknown, fallback: string): string => (err instanceof Erro
 export function createPorchlightLinkHandler(deps: PorchlightLinkDeps): (url: string) => Promise<LinkOutcome> {
   let busy = false;
   return async (url) => {
-    if (!/^flint:\/\/porchlight\/pair(?:[/?#]|$)/i.test(url)) return "ignored";
+    if (!/^(?:penfold|flint):\/\/porchlight\/pair(?:[/?#]|$)/i.test(url)) return "ignored";
     deps.focus();
     const link = parsePorchlightLink(url, deps.allowedHost);
     if (!link) {
-      deps.notify("error", "Flint ignored a Porchlight link that didn't come from Porchlight.");
+      deps.notify("error", "Penfold ignored a Porchlight link that didn't come from Porchlight.");
       return "rejected";
     }
     if (busy) return "busy";

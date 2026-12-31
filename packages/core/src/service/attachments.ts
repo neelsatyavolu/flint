@@ -67,7 +67,7 @@ export async function openAttachment(ctx: ServiceContext, attachmentId: number):
   const { accountId, filename } = ownerOf(ctx, attachmentId);
   const risky = riskyExtension(filename);
   if (risky) {
-    throw new FlintError("permission", `Flint won't open ${risky} files because they can run code. Save it and check where it came from before opening it.`);
+    throw new FlintError("permission", `Penfold won't open ${risky} files because they can run code. Save it and check where it came from before opening it.`);
   }
   await ctx.syncs.get(accountId).fetchAttachment(attachmentId);
   const cached = ctx.store.getAttachment(attachmentId)?.cachedPath;

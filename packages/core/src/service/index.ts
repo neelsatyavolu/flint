@@ -38,6 +38,8 @@ export type FlintService = FlintApi & {
   suspend(): void;
   /** The computer woke from sleep: reconnect every account now instead of waiting out its retry backoff. */
   resume(): void;
+  /** Whether the user is looking at Penfold. Away, it checks receipts less often and gives memory back. */
+  setActive(active: boolean): void;
   /** Reads an attachment's bytes (serving from cache when available), deduplicating concurrent reads. */
   readAttachment(attachmentId: number): Promise<Buffer>;
   /** Unread thread count in the focused inbox (used by the desktop dock/tray badge). */
@@ -73,7 +75,7 @@ export type ServiceOptions = {
   microsoftClientId?: string;
   /** Microsoft sign-in flow (tests replace it; default opens the browser). */
   microsoftAuth?: typeof import("../mail/microsoft-oauth").startMicrosoftAuth;
-  /** Home directory whose coding-agent skills folders get the flint skill (tests; default is the real home). */
+  /** Home directory whose coding-agent skills folders get the penfold skill (tests; default is the real home). */
   agentHome?: string;
   /** Absolute path of the bundled CLI script (apps/cli/dist/flint.js). installCli wraps it. */
   cliPath?: string;
@@ -162,6 +164,12 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
 
     resume() {
       if (state === "started") ctx.syncs.resumeAll();
+    },
+
+    setActive(active) {
+      if (state !== "started") return;
+      ctx.scheduler.setAway(!active);
+      if (!active) ctx.store.db.exec("PRAGMA shrink_memory;");
     },
 
     readAttachment(attachmentId: number) {

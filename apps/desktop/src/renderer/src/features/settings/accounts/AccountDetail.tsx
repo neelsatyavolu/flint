@@ -63,8 +63,8 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         <SettingsRow
           title="Google Calendar"
           description={account.calendarScope
-            ? "Connected. Answering an invitation updates your calendar, and Flint shows conflicts."
-            : "Connect to answer invitations from Flint and see conflicts with your calendar."}
+            ? "Connected. Answering an invitation updates your calendar, and Penfold shows conflicts."
+            : "Connect to answer invitations from Penfold and see conflicts with your calendar."}
         >
           {account.calendarScope ? <span className={`${styles.mono} ${styles.muted}`}>Connected</span> : <Button variant="ghost" disabled={busy} onClick={connectCalendar}>Connect Google Calendar</Button>}
         </SettingsRow>
@@ -106,10 +106,10 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
       >
         <p className={styles.prose}>
           {account.sendOnly && account.provider === "gmail"
-            ? `${account.email} and the copies of mail you sent from it will be removed from Flint. Mail in Gmail's Sent folder stays there.`
+            ? `${account.email} and the copies of mail you sent from it will be removed from Penfold. Mail in Gmail's Sent folder stays there.`
             : account.sendOnly
-            ? `${account.email} will be removed from Flint, along with the copies of mail you sent from it. Those copies are only on this computer, so they can't be brought back.`
-            : `${account.email} and its mail stored on this computer will be removed from Flint. Your mail stays with your provider.`}
+            ? `${account.email} will be removed from Penfold, along with the copies of mail you sent from it. Those copies are only on this computer, so they can't be brought back.`
+            : `${account.email} and its mail stored on this computer will be removed from Penfold. Your mail stays with your provider.`}
         </p>
       </Dialog>
     </div>

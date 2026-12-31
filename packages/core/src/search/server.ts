@@ -29,8 +29,8 @@ function gmailIn(f: SearchFilter): string | null {
 }
 
 /**
- * The query Gmail's X-GM-RAW understands for a parsed Flint search, or null when there is nothing to ask the server.
- * The result is a superset-friendly translation: the local database applies Flint's exact rules afterwards.
+ * The query Gmail's X-GM-RAW understands for a parsed Penfold search, or null when there is nothing to ask the server.
+ * The result is a superset-friendly translation: the local database applies Penfold's exact rules afterwards.
  */
 export function buildGmailRaw(p: ParsedSearch): string | null {
   const parts: string[] = [];
@@ -63,7 +63,7 @@ export function buildGmailRaw(p: ParsedSearch): string | null {
 const firstPositive = (list: SearchFilter[]): string | null => list.find((f) => !f.negated && clean(f.value))?.value.trim() ?? null;
 
 /**
- * IMAP SEARCH criteria for a parsed Flint search on a server without Gmail extensions, or null when nothing in the
+ * IMAP SEARCH criteria for a parsed Penfold search on a server without Gmail extensions, or null when nothing in the
  * query can be asked of the server. IMAP criteria cannot repeat a key, so the most selective positive value of each
  * kind is sent; the local database applies the full query to what comes back.
  */

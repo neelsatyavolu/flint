@@ -117,7 +117,7 @@ final class PairingTests: XCTestCase {
         XCTAssertTrue(element(app, "pairing.intro.title").waitForExistence(timeout: 10))
     }
 
-    /// A flint://pair link from outside the app waits for a tap before it connects. iOS asks "Open in Flint?" first.
+    /// A flint://pair link from outside the app waits for a tap before it connects. iOS asks "Open in Penfold?" first.
     @MainActor
     private func runLinkConfirm(appearance: String) {
         let object = #"{"v":2,"sid":"AQEBAQEBAQEBAQEBAQEBAQ","pk":"AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI","addrs":["192.168.1.20"],"port":49152}"#

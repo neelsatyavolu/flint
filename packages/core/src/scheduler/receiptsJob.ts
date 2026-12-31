@@ -1,5 +1,5 @@
 import { logger } from "../log";
-import { POLL_FAST_MS, POLL_FAST_WINDOW_MS, POLL_MAX_AGE_MS, POLL_SLOW_MS, SEEN_PING_MS, type JobContext } from "./types";
+import { POLL_FAST_MS, POLL_FAST_WINDOW_MS, POLL_MAX_AGE_MS, POLL_SLOW_MS, POLL_AWAY_MS, SEEN_PING_MS, type JobContext } from "./types";
 
 const log = logger("scheduler");
 
@@ -7,6 +7,8 @@ const log = logger("scheduler");
 export class ReceiptsCadence {
   #lastPoll: number | null = null;
   #lastPing: number | null = null;
+  /** Set while Penfold is in the background: older mail is then checked less often. */
+  away = false;
 
   constructor(private readonly ctx: JobContext) {}
 
@@ -15,7 +17,7 @@ export class ReceiptsCadence {
     const rows = this.ctx.store.listPollable(now - POLL_MAX_AGE_MS);
     if (rows.length === 0) return null;
     // listPollable returns rows ordered newest-first (sent_at DESC).
-    return rows[0]!.sentAt >= now - POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
+    return rows[0]!.sentAt >= now - POLL_FAST_WINDOW_MS ? POLL_FAST_MS : this.away ? POLL_AWAY_MS : POLL_SLOW_MS;
   }
 
   nextPollAt(): number | null {

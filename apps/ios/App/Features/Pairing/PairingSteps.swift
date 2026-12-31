@@ -31,11 +31,11 @@ struct PairingIntroStep: View {
                 Text(pl("Your Mac sends accounts, signatures, templates, rules and blocked senders straight to this iPhone over Wi-Fi.")).flintText(.message, color: FlintColor.fg3)
             }
             VStack(alignment: .leading, spacing: FlintMetrics.Space.s3) {
-                stepLine("1", pl("On your Mac, open Flint, then Settings > Devices, then Show code."))
+                stepLine("1", pl("On your Mac, open Penfold, then Settings > Devices, then Show code."))
                 stepLine("2", pl("Scan the code here."))
                 stepLine("3", pl("Compare the six digits on both screens, then approve on your Mac."))
             }
-            Text(pl("Flint asks to use the camera and to find devices on your local network. Choose Allow for both. Google accounts arrive as Sign in rows because Google logins can't be copied."))
+            Text(pl("Penfold asks to use the camera and to find devices on your local network. Choose Allow for both. Google accounts arrive as Sign in rows because Google logins can't be copied."))
                 .flintText(.body, color: FlintColor.fg3)
             VStack(spacing: FlintMetrics.Space.s2) {
                 Button(pl("Scan code")) { model.showScanner() }
@@ -101,9 +101,9 @@ struct PairingScanStep: View {
 
     private var unavailableText: String {
         switch camera {
-        case .denied: pl("Camera access is off for Flint. Turn it on in Settings, or scan the code with the Camera app, which opens Flint.")
+        case .denied: pl("Camera access is off for Penfold. Turn it on in Settings, or scan the code with the Camera app, which opens Penfold.")
         case .undetermined: pl("Waiting for camera access…")
-        case .allowed: pl("This device can't scan codes. Scan it with the Camera app, which opens Flint.")
+        case .allowed: pl("This device can't scan codes. Scan it with the Camera app, which opens Penfold.")
         }
     }
 }
@@ -123,7 +123,7 @@ struct PairingLinkConfirmStep: View {
                 Text(pl("This link points to")).flintText(.label, color: FlintColor.fg3)
                 Text(hosts).flintText(.data).accessibilityIdentifier("pairing.link.hosts")
             }
-            Text(pl("Only continue if you opened this link by scanning the code on your own Mac. A link from a web page or a message can point somewhere else. Flint will show six digits to compare with your Mac before anything is sent."))
+            Text(pl("Only continue if you opened this link by scanning the code on your own Mac. A link from a web page or a message can point somewhere else. Penfold will show six digits to compare with your Mac before anything is sent."))
                 .flintText(.message, color: FlintColor.fg2)
             VStack(spacing: FlintMetrics.Space.s2) {
                 Button(pl("Connect"), action: connect)

@@ -12,9 +12,9 @@ import { useSettingsStore } from "../settingsStore";
 import { errorText } from "../useAccounts";
 import styles from "../settings.module.css";
 
-/** One line per browser: what Flint did there. Exported for tests. */
+/** One line per browser: what Penfold did there. Exported for tests. */
 export function browserState(b: BrowserHelperBrowser): { text: string; tone: "ok" | "muted" | "err" } {
-  if (b.foreign) return { text: "Another app's helper is there. Flint leaves it alone.", tone: "err" };
+  if (b.foreign) return { text: "Another app's helper is there. Penfold leaves it alone.", tone: "err" };
   if (b.installed) return { text: "Helper installed", tone: "ok" };
   if (!b.detected) return { text: "Not on this Mac", tone: "muted" };
   return { text: "Helper not installed", tone: "muted" };
@@ -55,7 +55,7 @@ export function CodesSection() {
 
       <ToggleRow icon={<KeyRound size={18} strokeWidth={1.5} />} title="Detect codes" description="Looks for one-time codes in new mail. Codes stay in memory for 10 minutes and are never saved." checked={c.enabled} onChange={(v) => void save({ codes: { enabled: v } })} />
       <ToggleRow icon={<BellRing size={18} strokeWidth={1.5} />} title="Notify" description="Show a notification with a Copy code button. It follows your notification preview setting." checked={c.notify} disabled={!c.enabled} onChange={(v) => void save({ codes: { notify: v } })} />
-      <ToggleRow icon={<Clipboard size={18} strokeWidth={1.5} />} title="Copy automatically" description="Put each new code on the clipboard. Flint clears it after 90 seconds if it still holds that code." checked={c.autoCopy} disabled={!c.enabled} onChange={(v) => void save({ codes: { autoCopy: v } })} />
+      <ToggleRow icon={<Clipboard size={18} strokeWidth={1.5} />} title="Copy automatically" description="Put each new code on the clipboard. Penfold clears it after 90 seconds if it still holds that code." checked={c.autoCopy} disabled={!c.enabled} onChange={(v) => void save({ codes: { autoCopy: v } })} />
 
       <details className={styles.more}>
         <summary className={styles.disclosure}>Advanced: browser extension</summary>
@@ -99,8 +99,8 @@ export function CodesSection() {
 
 function helperDescription(h: BrowserHelperStatus | undefined): string {
   if (!h) return "Checking…";
-  if (!h.cliAvailable) return "This build of Flint can't install the browser helper.";
-  return "The helper lets the extension ask Flint for your newest code. It talks only to Flint on this Mac, never to the network.";
+  if (!h.cliAvailable) return "This build of Penfold can't install the browser helper.";
+  return "The helper lets the extension ask Penfold for your newest code. It talks only to Penfold on this Mac, never to the network.";
 }
 
 function ExtensionSteps({ status }: { status: BrowserHelperStatus }) {
@@ -109,14 +109,14 @@ function ExtensionSteps({ status }: { status: BrowserHelperStatus }) {
     setError("");
     try {
       const host = getHost();
-      if (!host?.revealExtension) throw new Error("Open the folder from the Flint app.");
+      if (!host?.revealExtension) throw new Error("Open the folder from the Penfold app.");
       await host.revealExtension(family);
     } catch (err) {
       setError(errorText(err, "Couldn't open the folder."));
     }
   };
   if (!status.extensionDir) {
-    return <p className={styles.muted} style={{ paddingTop: 12 }}>This build of Flint doesn't include the browser extension.</p>;
+    return <p className={styles.muted} style={{ paddingTop: 12 }}>This build of Penfold doesn't include the browser extension.</p>;
   }
   return (
     <div className={styles.group}>
