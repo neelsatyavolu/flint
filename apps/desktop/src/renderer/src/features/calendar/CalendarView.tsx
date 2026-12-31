@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, PanelRight, Plus, Search, X } from "lucide-react";
 import clsx from "clsx";
 import type { CalendarEvent, PendingInvitation } from "@flint/core";
 import { flint } from "../../lib/api";
 import { useShortcut } from "../../lib/useShortcut";
 import { readStored, writeStored } from "../../lib/storage";
-import { SPRING, canAnimate } from "../../lib/motion";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { useAppCore } from "../../state/AppContext";
 import { navStore } from "../../state/nav";
@@ -121,12 +120,8 @@ export function CalendarView() {
     return () => watch.disconnect();
   }, []);
 
-  // Moving in time slides the page the way time runs; changing the view fades it.
-  const slide = useCallback((by: number) => {
-    if (canAnimate()) main.current?.animate([{ opacity: 0, translate: `${by * 28}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: SPRING });
-  }, []);
+  // Moving in time swaps the page where it is, like the menu bar calendar; only changing the view fades.
   const to = (next: string, nextMode?: CalendarMode) => {
-    if (next !== day) slide(next > day ? 1 : -1);
     goDay(next, nextMode);
   };
   const step = (by: number) => to(mode === "month" ? addMonths(day, by) : addDays(day, by * (mode === "day" ? 1 : 7)));
