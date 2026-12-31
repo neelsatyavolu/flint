@@ -201,7 +201,9 @@ public struct SendJob: Sendable {
         if let source = draft.sourceMessageId, draft.mode == .reply || draft.mode == .replyAll,
            let locs = try? await store.messageLocations([source]) {
             for loc in locs { _ = try? await store.applyFlags(loc.folderId, [FlagUpdate(uid: loc.uid, answered: true)]) }
-            _ = await d.actions(account.id)?.setAnswered(locs)
+            // Not waited for: until this returns the send still counts as running, and quitting then would mark mail that went out as failed.
+            let actions = d.actions, id = account.id
+            Task { _ = await actions(id)?.setAnswered(locs) }
         }
         if !delivery.outcome.failed.isEmpty {
             let names = delivery.outcome.failed.map(\.address).joined(separator: ", ")

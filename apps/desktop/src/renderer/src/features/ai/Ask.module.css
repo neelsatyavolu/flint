@@ -7,7 +7,7 @@
   display: flex; flex-direction: column; background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow);
   transform-origin: bottom right; transition: bottom var(--dur-spring) var(--spring); animation: in var(--dur-spring) var(--spring);
 }
-@keyframes in { from { opacity: 0; scale: 0.88; translate: 0 16px; } 40% { opacity: 1; } }
+@keyframes in { from { opacity: 0; scale: 0.96; translate: 0 10px; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
 .head { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 10px 0 var(--s-4); flex: none; }
 .title { display: inline-flex; align-items: center; gap: var(--s-2); }

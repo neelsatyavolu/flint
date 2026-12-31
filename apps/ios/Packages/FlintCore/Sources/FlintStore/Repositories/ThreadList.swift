@@ -9,6 +9,8 @@ enum ThreadListSQL {
     static let defaultLimit = 50
     static let maxLimit = 200
     private static let draftsScanLimit = 100_000
+    /// How far down the newest conversations the quick path looks before it leaves the page to a full read.
+    private static let newestScan = 3000
     /// Sort key of a thread: its newest message, or when it last resurfaced.
     private static let key = "MAX(MAX(m.date), COALESCE(t.resurfaced_at, 0))"
 
@@ -17,9 +19,11 @@ enum ThreadListSQL {
         var params: [SQLArg]
     }
 
+    /// A conversation in a list and the ids of its messages that belong to the view, so they don't have to be searched for again.
     private struct PageRow {
         var id: Int
         var key: Int
+        var messages: String
     }
 
     // MARK: Cursors
@@ -45,7 +49,7 @@ enum ThreadListSQL {
         do {
             let rows = try pageRows(db, filter, query, limit: limit)
             let page = Array(rows.prefix(limit))
-            let rowItems = try hydrate(db, page.map(\.id), filter)
+            let rowItems = try hydrate(db, page)
             let items = query.view == .inbox ? try withNewest(db, rowItems) : rowItems
             let bundles = query.focused && query.view == .inbox && query.category == nil ? try bundles(db, query, now: now) : []
             let next = rows.count > limit ? page.last.map { encodeCursor(key: $0.key, id: $0.id) } : nil
@@ -59,8 +63,13 @@ enum ThreadListSQL {
     /// List items for specific threads. Counts and snippets cover messages outside trash and spam. Input order is kept.
     static func items(_ db: Database, _ ids: [ThreadID]) throws -> [ThreadListItem] {
         if ids.isEmpty { return [] }
-        let filter = Where(sql: "NOT \(SearchSQL.roleMember("trash")) AND NOT \(SearchSQL.roleMember("spam"))", params: [])
-        let byId = Dictionary(try hydrate(db, ids, filter).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let rows = try db.all(
+            """
+            SELECT m.thread_id AS id, group_concat(m.id) AS ids FROM messages m
+            WHERE m.thread_id IN (\(SQL.marks(ids.count))) AND NOT \(SearchSQL.roleMember("trash")) AND NOT \(SearchSQL.roleMember("spam")) GROUP BY m.thread_id
+            """, args: ids
+        ).map { PageRow(id: $0["id"], key: 0, messages: $0["ids"]) }
+        let byId = Dictionary(try hydrate(db, rows).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return ids.compactMap { byId[$0] }
     }
 
@@ -79,7 +88,7 @@ enum ThreadListSQL {
             var scan = noCursor
             scan.unreadOnly = false
             serverRows = try pageRows(db, server, scan, limit: draftsScanLimit)
-            for item in try hydrate(db, serverRows.map(\.id), server) { serverItems[item.id] = try withServerDraft(db, item, server) }
+            for item in try hydrate(db, serverRows) { serverItems[item.id] = try withServerDraft(db, item, server) }
         }
         let hidden: Set<String> = query.accountId != nil ? [] : Set(try AccountsSQL.list(db).filter { !$0.showInUnified }.map(\.id))
         var entries = try DraftList.localEntries(db, accountId: query.accountId).filter { !hidden.contains($0.item.accountId) }
@@ -140,6 +149,48 @@ enum ThreadListSQL {
     }
 
     private static func pageRows(_ db: Database, _ filter: Where, _ query: ThreadQuery, limit: Int) throws -> [PageRow] {
+        try newestRows(db, filter, query, limit: limit) ?? groupedRows(db, filter, query, limit: limit)
+    }
+
+    /// Archive, and searches by state alone, match so much that the newest page is found near the top.
+    private static func matchesMost(_ query: ThreadQuery) -> Bool {
+        if query.view == .archive { return true }
+        guard query.view == .search else { return false }
+        let p = SearchParser.parse(query.search ?? "")
+        return p.terms.isEmpty && p.from.isEmpty && p.to.isEmpty && p.cc.isEmpty && p.subject.isEmpty && p.filename.isEmpty
+            && !p.in.contains { $0.value != "archive" } && p.pinned != true && p.snoozed != true && p.muted != true && p.larger == nil
+    }
+
+    /// The same page for a view most mail belongs to: reads conversations from the newest down and stops when the page is full,
+    /// where grouping would read every one. Nil when that can't tell the page for sure, or wouldn't be faster.
+    private static func newestRows(_ db: Database, _ filter: Where, _ query: ThreadQuery, limit: Int) throws -> [PageRow]? {
+        if query.sort == .oldest || query.cursor != nil || query.unreadOnly || query.hasAttachments || !matchesMost(query) { return nil }
+        let scan = (limit + 1) * 2
+        let args: [SQLArg] = filter.params + filter.params + [scan]
+        let rows = try db.all(
+            """
+            SELECT * FROM (
+              SELECT t.id AS id, t.last_date AS bound,
+                (SELECT \(key) FROM messages m WHERE m.thread_id = t.id AND \(filter.sql)) AS k,
+                (SELECT group_concat(m.id) FROM messages m WHERE m.thread_id = t.id AND \(filter.sql)) AS ids
+              FROM threads t ORDER BY t.last_date DESC LIMIT \(newestScan)
+            ) WHERE ids IS NOT NULL LIMIT ?
+            """, args: args)
+        guard rows.count == scan, let last = rows.last else { return nil }
+        // Conversations further down rank below this, unless they came back from snooze or hold a server draft: neither counts in last_date.
+        let bound: Int = last["bound"]
+        let odd = try db.first(
+            """
+            SELECT 1 FROM threads WHERE resurfaced_at > ? AND last_date <= ? UNION ALL
+            SELECT 1 FROM messages m JOIN threads t ON t.id = m.thread_id WHERE m.date > ? AND m.draft = 1 AND t.last_date <= ? LIMIT 1
+            """, args: [bound, bound, bound, bound])
+        if odd != nil { return nil }
+        let sure = rows.map { PageRow(id: $0["id"], key: $0["k"], messages: $0["ids"]) }.filter { $0.key > bound }
+            .sorted { ($0.key, $0.id) > ($1.key, $1.id) }
+        return sure.count > limit ? Array(sure.prefix(limit + 1)) : nil
+    }
+
+    private static func groupedRows(_ db: Database, _ filter: Where, _ query: ThreadQuery, limit: Int) throws -> [PageRow] {
         let asc = query.sort == .oldest
         var having: [String] = []
         var params = filter.params
@@ -155,11 +206,11 @@ enum ThreadListSQL {
         params.append(limit + 1)
         return try db.all(
             """
-            SELECT t.id AS id, \(key) AS k FROM messages m JOIN threads t ON t.id = m.thread_id
+            SELECT t.id AS id, \(key) AS k, group_concat(m.id) AS ids FROM messages m JOIN threads t ON t.id = m.thread_id
             WHERE \(filter.sql) GROUP BY t.id \(having.isEmpty ? "" : "HAVING \(having.joined(separator: " AND "))")
             ORDER BY k \(dir), t.id \(dir) LIMIT ?
             """, args: params
-        ).map { PageRow(id: $0["id"], key: $0["k"]) }
+        ).map { PageRow(id: $0["id"], key: $0["k"], messages: $0["ids"]) }
     }
 
     // MARK: Hydration
@@ -168,8 +219,9 @@ enum ThreadListSQL {
         var from: [Address], date: Int, seen: Bool, draft: Bool, hasAttachments: Bool, snippet: String
     }
 
-    private static func hydrate(_ db: Database, _ ids: [ThreadID], _ filter: Where) throws -> [ThreadListItem] {
-        if ids.isEmpty { return [] }
+    private static func hydrate(_ db: Database, _ rows: [PageRow]) throws -> [ThreadListItem] {
+        if rows.isEmpty { return [] }
+        let ids = rows.map(\.id)
         let marks = SQL.marks(ids.count)
         let idArgs: [SQLArg] = ids
         var threads: [Int: Row] = [:]
@@ -178,9 +230,8 @@ enum ThreadListSQL {
         for m in try db.all(
             """
             SELECT m.thread_id, m.from_json, m.date, m.seen, m.draft, m.has_attachments, m.snippet
-            FROM messages m JOIN threads t ON t.id = m.thread_id
-            WHERE m.thread_id IN (\(marks)) AND \(filter.sql) ORDER BY m.thread_id, m.date, m.id
-            """, args: idArgs + filter.params
+            FROM messages m WHERE m.id IN (SELECT value FROM json_each(?)) ORDER BY m.thread_id, m.date, m.id
+            """, args: ["[\(rows.map(\.messages).joined(separator: ","))]"]
         ) {
             byThread[m["thread_id"] as Int, default: []].append(MsgRow(
                 from: JSONColumn.addresses(m["from_json"]), date: m["date"], seen: m.bool("seen"), draft: m.bool("draft"),

@@ -7,7 +7,7 @@
 }
 .sheetOverlay { display: flex; justify-content: flex-end; place-items: initial; }
 @keyframes fade { from { opacity: 0; } }
-@keyframes rise { from { opacity: 0; scale: 0.94; translate: 0 18px; } 40% { opacity: 1; } }
+@keyframes rise { from { opacity: 0; scale: 0.97; translate: 0 10px; } 40% { opacity: 1; } }
 @keyframes slide { from { translate: 100% 0; } }
 
 .panel {

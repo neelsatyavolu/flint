@@ -11,4 +11,4 @@
   outline: none;
 }
 .shown { animation: in var(--dur-spring) var(--spring); }
-@keyframes in { from { opacity: 0; scale: 0.9; filter: blur(4px); } 35% { opacity: 1; filter: blur(0); } }
+@keyframes in { from { opacity: 0; scale: 0.95; } 35% { opacity: 1; } }

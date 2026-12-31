@@ -116,6 +116,8 @@ struct MailSendJobTests {
         let (_, row) = await r.draft(mode: .reply, source: 9, thread: 5)
         _ = try await r.job.run(draftId: 1, scheduledId: row.id)
         #expect(try await r.store.message(id: 9)?.answered == true)
+        // The server is told after the send is done, so a quit in between can't mark it failed.
+        for _ in 0..<100 where await r.fake.envelopes(in: "INBOX").first?.flags != [IMAPFlag.answered] { try await Task.sleep(for: .milliseconds(20)) }
         #expect(await r.fake.envelopes(in: "INBOX").first?.flags == [IMAPFlag.answered])
     }
 

@@ -7,6 +7,7 @@ private func pl(_ key: String.LocalizationValue) -> String { PairingText.pl(key)
 /// What arrived from the Mac, before anything is added. Google accounts are "Sign in" rows.
 struct PairingReviewStep: View {
     @Bindable var model: PairingModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The password form that just opened; it scrolls clear of the buttons under the list.
     @State private var openedRow: String?
 
@@ -28,7 +29,7 @@ struct PairingReviewStep: View {
                     .frame(maxWidth: .infinity)
                 }
                 .onChange(of: openedRow) { _, id in
-                    if let id { withAnimation(FlintMetrics.Motion.spring) { scroll.scrollTo(id, anchor: .bottom) } }
+                    if let id { withAnimation(reduceMotion ? nil : FlintMetrics.Motion.spring) { scroll.scrollTo(id, anchor: .bottom) } }
                 }
             }
             footer

@@ -5,12 +5,12 @@ type Exit = { root: Keyframe; panel?: Keyframe; ms: number; easing?: string; z: 
 
 const EXITS = {
   /** Menus and popovers fall back towards what opened them. */
-  panel: { root: { opacity: 0, scale: "0.95", filter: "blur(3px)" }, ms: 130, z: "var(--z-menu)" },
+  panel: { root: { opacity: 0, scale: "0.97" }, ms: 130, z: "var(--z-menu)" },
   /** Dialogs, pickers and the palette: the dimming fades while the panel inside ([data-panel]) sinks. */
   veil: { root: { opacity: 0 }, panel: { scale: "0.97", translate: "0 10px" }, ms: 160, z: "var(--z-dialog)" },
   sheet: { root: { opacity: 0 }, panel: { translate: "100% 0" }, ms: 220, z: "var(--z-dialog)" },
   toast: { root: { opacity: 0, translate: "32px 0", scale: "0.97" }, ms: 180, z: "var(--z-toast)" },
-  ask: { root: { opacity: 0, scale: "0.92", translate: "0 12px" }, ms: 170, z: "60" },
+  ask: { root: { opacity: 0, scale: "0.97", translate: "0 8px" }, ms: 170, z: "60" },
   /** Drops out of the window like a sheet of paper, solid all the way, so the list never shows through it. */
   composer: { root: { translate: "0 100%", boxShadow: "var(--shadow)" }, ms: 260, easing: "cubic-bezier(0.5, 0, 0.8, 0.4)", z: "40" },
   sidebar: { root: { translate: "-100% 0" }, ms: SPRING_MS, easing: SPRING, z: "39" },

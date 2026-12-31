@@ -15,7 +15,7 @@
 .chip:hover, .chip[aria-expanded="true"], .on { border-color: var(--field); color: var(--fg); }
 .set { border: 1px solid transparent; background: var(--active); font-weight: 500; color: var(--fg); animation: set var(--dur-spring) var(--spring); }
 .set:hover, .set[aria-expanded="true"], .set.on { border-color: var(--line-strong); }
-@keyframes set { from { scale: 0.92; } }
+@keyframes set { from { scale: 0.96; } }
 .field { margin: 0 20px 20px; padding: 7px 12px; border-radius: var(--r-control); background: var(--active); }
 .field > input, .field > textarea { display: block; width: 100%; padding: 2px 0; border: 0; outline: none; resize: none; background: transparent; font: 400 14px / 22px var(--font-ui); color: var(--fg); }
 .field > textarea { field-sizing: content; min-height: 70px; max-height: 180px; }

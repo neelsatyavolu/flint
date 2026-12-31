@@ -30,7 +30,7 @@
   pointer-events: auto;
   animation: in var(--dur-spring) var(--spring);
 }
-@keyframes in { from { opacity: 0; scale: 0.9; transform: translateY(28px); } 40% { opacity: 1; } }
+@keyframes in { from { opacity: 0; scale: 0.97; transform: translateY(14px); } 40% { opacity: 1; } }
 .error { border-color: var(--danger); }
 .message { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: 4px 0; }
 .dot { flex: none; color: var(--fg-3); }
