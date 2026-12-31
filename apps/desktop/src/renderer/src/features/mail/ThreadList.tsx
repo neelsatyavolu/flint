@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { MoreHorizontal, Plus } from "lucide-react";
@@ -29,7 +29,8 @@ import { useToast } from "../../ui/Toast";
 import { CategoryDialog, type CategoryDialogState } from "./CategoryDialog";
 import { categorySections, useCategoryDrop } from "./useCategoryDrop";
 import { useSortsProject } from "./ProjectCategories";
-import { useListMotion } from "./useListMotion";
+import { LEAVE_MS, useListMotion } from "./useListMotion";
+import { canAnimate } from "../../lib/motion";
 import styles from "./ThreadList.module.css";
 
 const OVERSCAN = 8;
@@ -170,6 +171,7 @@ export function ThreadList() {
   const olderOnServer = useList((s) => s.olderOnServer);
   const hiddenIn = useList((s) => s.hiddenIn);
   const listKey = useList((s) => s.queryKey);
+  const listCategory = useList((s) => s.query?.category);
   const sectioned = useList((s) => s.categories !== null);
   const autoOlder = useRef<string | null>(null);
   const { run } = useThreadActions();
@@ -212,9 +214,10 @@ export function ThreadList() {
     overscan: OVERSCAN,
     initialRect: { width: 380, height: 900 },
   });
+  const paneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   // Typing in search changes the list on every key: its results just appear.
-  useListMotion(canvasRef, rows, offsets, listKey, { stale, quiet: nav.searchOpen });
+  useListMotion(paneRef, canvasRef, rows, offsets, listKey, { stale, pending, quiet: nav.searchOpen });
   const items = virt.getVirtualItems();
   const [categoryDialog, setCategoryDialog] = useState<CategoryDialogState | null>(null);
   const projectId = nav.projectId;
@@ -252,15 +255,25 @@ export function ThreadList() {
   // A bundle whose last thread was archived or deleted closes back to the inbox. One opened empty, or emptied by
   // the unread filter, stays.
   const filledKey = useRef<string | null>(null);
+  const emptied = entries.length === 0 && listCategory !== undefined && nav.listFilter === "all" && status === "ready" && !hasMore && listKey !== null && filledKey.current === listKey;
   useEffect(() => {
-    if (entries.length > 0) {
-      filledKey.current = listKey;
+    if (entries.length > 0 && !stale) filledKey.current = listKey;
+  }, [entries.length, listKey, stale]);
+  useEffect(() => {
+    if (!emptied || !listCategory) return;
+    const close = () => {
+      if (navStore.getState().category !== listCategory) return;
+      listStore.getState().forgetBundle(listCategory);
+      navStore.getState().closeCategory();
+    };
+    if (!canAnimate()) {
+      close();
       return;
     }
-    if (nav.category && nav.listFilter === "all" && status === "ready" && !hasMore && listKey !== null && filledKey.current === listKey) {
-      navStore.getState().closeCategory();
-    }
-  }, [entries.length, listKey, status, hasMore, nav.category, nav.listFilter]);
+    // The last row is on its way out: the inbox comes in once it is gone.
+    const t = setTimeout(close, LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [emptied, listCategory]);
 
   // The scroller stays mounted across lists that paint from memory: a list seen before comes back where it was left,
   // a new one starts at the top.
@@ -384,8 +397,15 @@ export function ThreadList() {
 
   // Both handlers act only on the listbox itself: focus and keys from a row checkbox, or from a menu or dialog that
   // React bubbles up through its portal, are not the list's.
+  // A press on a row focuses the list first. Only the keyboard needs a row picked for it: picking one here would scroll
+  // the list to its top from under the pointer.
+  const pressing = useRef(false);
+  const onPress = useCallback(() => {
+    pressing.current = true;
+    setTimeout(() => { pressing.current = false; }, 0);
+  }, []);
   const onFocus = useCallback((e: FocusEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
+    if (e.target !== e.currentTarget || pressing.current) return;
     const n = navStore.getState();
     const first = listStore.getState().entries[0];
     if (n.cursorKey === null && n.openId === null && first) n.setCursor(first.key);
@@ -406,17 +426,19 @@ export function ThreadList() {
     }
   }, []);
 
-  if (pending) return <div className={styles.fill}>{showSkeleton ? <SkeletonRows count={12} density={density} rowHeight={threadH} /> : null}</div>;
+  const inPane = (body: ReactNode) => <div ref={paneRef} className={styles.pane}>{body}</div>;
+  if (pending) return inPane(<div className={styles.fill}>{showSkeleton ? <SkeletonRows count={12} density={density} rowHeight={threadH} /> : null}</div>);
   if (status === "error" && rows.length === 0) {
-    return (
+    return inPane(
       <div className={styles.fill}>
         <EmptyState title="Couldn't load mail" description={error ?? undefined} action={<Button variant="ghost" onClick={() => void listStore.getState().refresh()}>Try again</Button>} markSize={48} />
-      </div>
+      </div>,
     );
   }
   if (rows.length === 0) {
-    if (olderOnServer || serverSearch !== "idle" || loadingOlder || hiddenIn.length > 0) return <div className={styles.fill}><ListFooter empty /></div>;
-    return <EmptyThreadList nav={nav} />;
+    if (emptied) return inPane(<div className={styles.fill} />);
+    if (olderOnServer || serverSearch !== "idle" || loadingOlder || hiddenIn.length > 0) return inPane(<div className={styles.fill}><ListFooter empty /></div>);
+    return inPane(<EmptyThreadList nav={nav} />);
   }
 
   const stickyLabel = stickyAt >= 0 ? rows[stickyAt] : undefined;
@@ -430,11 +452,12 @@ export function ThreadList() {
     : menuState.kind === "category" ? categoryMenu(menuState.group)
     : rowMenuItems(menuState.item, menuState.ids, menuHandlers, inboxLike, nav.view);
 
-  return (
+  return inPane(
     <div
       ref={scrollRef}
       className={clsx(styles.scroll, stale && styles.stale)}
       onScroll={onScroll}
+      onMouseDown={onPress}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
       {...drop.handlers}
@@ -497,6 +520,6 @@ export function ThreadList() {
       {drop.dragging ? <div className={clsx("t-body", styles.newCategory, drop.overNew && styles.newCategoryOver)} data-new-category aria-hidden><Plus size={14} strokeWidth={1.75} />New category</div> : null}
       {dialog}
       {categoryDialog ? <CategoryDialog state={categoryDialog} onClose={() => setCategoryDialog(null)} /> : null}
-    </div>
+    </div>,
   );
 }

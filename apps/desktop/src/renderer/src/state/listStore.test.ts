@@ -218,6 +218,20 @@ describe("list store", () => {
     expect(s.getState().items.map((i) => i.id)).toEqual([1, 3]);
   });
 
+  it("goes back to an inbox without the row of a category that was just emptied", async () => {
+    const newsletters = { category: "newsletters" as const, unreadCount: 0, totalCount: 1, lastDate: 1, latest: [] };
+    const listThreads = vi.fn(async (): Promise<ThreadPage> => ({ items: all.slice(0, 2), bundles: [newsletters], nextCursor: null }));
+    const s = createListStore({ listThreads });
+    s.getState().setQuery({ view: "inbox" });
+    await vi.waitFor(() => expect(s.getState().bundles).toHaveLength(1));
+    s.getState().setQuery({ view: "inbox", category: "newsletters" });
+    await vi.waitFor(() => expect(s.getState().stale).toBe(false));
+    s.getState().forgetBundle("newsletters");
+    listThreads.mockImplementation(() => new Promise(() => undefined));
+    s.getState().setQuery({ view: "inbox" });
+    expect(s.getState().bundles).toEqual([]);
+  });
+
   it("keeps the rows and reports a page error when a later page fails", async () => {
     const a = api();
     const s = createListStore(a);

@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 import { tx } from "../db/open";
 import { FlintError, type Account, type AccountId } from "../types";
 import { rowToAccount, type AccountRow } from "./mappers";
+import { recomputeThreads } from "./rollup";
 import type { Sql } from "./sql";
 
 export type NewAccount = Pick<Account, "email" | "provider" | "authKind" | "imapHost" | "imapPort" | "imapSecure" | "smtpHost" | "smtpPort" | "smtpSecure" | "username"> &
@@ -82,7 +83,13 @@ export class AccountsRepo {
   deleteAccount(id: AccountId): void {
     tx(this.q.db, () => {
       this.q.run("DELETE FROM messages_fts WHERE rowid IN (SELECT id FROM messages WHERE account_id = ?)", id);
+      const affected = this.q.all<{ id: number }>("SELECT DISTINCT m.thread_id AS id FROM messages m JOIN threads t ON t.id = m.thread_id WHERE (m.account_id = ?) <> (t.account_id = ?)", id, id).map((r) => r.id);
       this.q.run("DELETE FROM messages WHERE account_id = ?", id);
+      // Replies sent from a send-only account sit in this account's conversations. They stay, as conversations of their own.
+      this.q.run(
+        `UPDATE threads SET thread_key = 'kept:' || id, account_id = (SELECT m.account_id FROM messages m WHERE m.thread_id = threads.id LIMIT 1)
+         WHERE account_id = ? AND EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = threads.id)`, id);
+      recomputeThreads(this.q, affected);
       this.dropAccountFromSignatures(id);
       this.q.run("DELETE FROM accounts WHERE id = ?", id);
     });

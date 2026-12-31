@@ -83,6 +83,14 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     return account;
   }
 
+  /** Mail forwarded here from an address set up for sending is answered from that address. */
+  function senderFor(account: Account, msg: { to: { address: string }[]; cc: { address: string }[] }): Account {
+    const addressed = new Set([...msg.to, ...msg.cc].map((a) => a.address.toLowerCase()));
+    const sentTo = (a: Account): boolean => addressesOf(a).some((x) => addressed.has(x));
+    if (sentTo(account)) return account;
+    return store.listAccounts().find((a) => a.sendOnly && a.enabled && sentTo(a)) ?? account;
+  }
+
   function body(base: string, sig: Signature | null): string {
     return sig ? replaceSignature(base, sig) : base;
   }
@@ -153,11 +161,12 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
       from: msg.from, to: msg.to, cc: msg.cc, replyTo: msg.replyTo, subject: msg.subject, date: msg.date,
       messageId: msg.messageId, references: msg.references, rawHtml: msg.rawHtml, text: msg.text,
     };
+    const sender = senderFor(account, msg);
     const inlineImages = await inlineImagesFor(account.id, msg.id, msg.rawHtml);
     const reply = buildReplyDraft(source, init.mode, store.ownAddresses(), { inlineImages });
-    const sig = defaultSignature(store, ctx.getSettings(), account.id, init.mode);
+    const sig = defaultSignature(store, ctx.getSettings(), sender.id, init.mode);
     const draft = store.createDraft({
-      accountId: account.id, from: replyFrom(account, msg), mode: init.mode, sourceMessageId: msg.id, threadId: msg.threadId,
+      accountId: sender.id, from: replyFrom(sender, msg), mode: init.mode, sourceMessageId: msg.id, threadId: msg.threadId,
       to: reply.to, cc: reply.cc, subject: reply.subject, html: body(init.html ?? "", sig), quotedHtml: reply.quotedHtml,
       signatureId: sig?.id ?? null, track: trackDefault(), createdBy: creator(),
       inReplyTo: reply.inReplyTo, references: reply.references,

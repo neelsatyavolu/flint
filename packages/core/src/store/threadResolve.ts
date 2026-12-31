@@ -71,8 +71,78 @@ export function mergeThreads(q: Sql, primary: ThreadId, others: ThreadId[]): voi
   q.run(`DELETE FROM threads WHERE id IN (${marks})`, ...others);
 }
 
-/** SPEC section 4 thread key resolution, including subject fallback and merging of threads a new message links together. */
+const sendOnlyIds = (q: Sql): string[] => q.all<{ id: string }>("SELECT id FROM accounts WHERE send_only = 1").map((r) => r.id);
+
+type Linked = { thread_id: number; owner: string; message_id: string | null; date: number };
+
+/** Messages in these accounts that this one answers, or that answer it, newest first. */
+function linkedMessages(q: Sql, accountIds: string[], ownId: string | null, linked: string[]): Linked[] {
+  if (accountIds.length === 0) return [];
+  const select = `SELECT m.thread_id, t.account_id AS owner, m.message_id, m.date FROM messages m JOIN threads t ON t.id = m.thread_id WHERE m.account_id IN (${Sql.marks(accountIds.length)})`;
+  const out: Linked[] = [];
+  for (const part of chunks(linked, 200)) out.push(...q.all<Linked>(`${select} AND m.message_id IN (${Sql.marks(part.length)})`, ...accountIds, ...part));
+  if (ownId) out.push(...q.all<Linked>(`${select} AND m.in_reply_to = ?`, ...accountIds, ownId));
+  return out.sort((a, b) => b.date - a.date);
+}
+
+/** The conversation in a receiving account that mail from a send-only address belongs to: the one with the message it answers. */
+function conversationFor(q: Sql, senders: string[], ownId: string | null, linked: string[], parent: string | null): ThreadId | null {
+  const all = q.all<{ id: string }>("SELECT id FROM accounts").map((r) => r.id);
+  const found = linkedMessages(q, all, ownId, linked).filter((m) => !senders.includes(m.owner));
+  const answered = found.find((m) => m.message_id === parent) ?? found[0];
+  if (answered) return answered.thread_id;
+  // A conversation is also known by its first message, which may be this one or one only this account has.
+  const receivers = all.filter((id) => !senders.includes(id));
+  const keys = [...linked, ...(ownId ? [ownId] : [])].slice(0, 200).map((id) => `mid:${id}`);
+  if (receivers.length === 0 || keys.length === 0) return null;
+  return q.get<{ id: number }>(
+    `SELECT id FROM threads WHERE account_id IN (${Sql.marks(receivers.length)}) AND thread_key IN (${Sql.marks(keys.length)}) ORDER BY last_date DESC LIMIT 1`, ...receivers, ...keys,
+  )?.id ?? null;
+}
+
+/** Mail sent from a send-only address is kept in the conversation it answers, whichever account that one is in. */
 export function resolveThread(q: Sql, accountId: AccountId, folderId: number, msg: IngestMessage, own: ReadonlySet<string>): ResolvedThread {
+  const senders = sendOnlyIds(q);
+  if (senders.length === 0) return resolveInAccount(q, accountId, folderId, msg, own, []);
+  const ownId = cleanMessageId(msg.messageId);
+  const linked = linkedIds({ messageId: ownId, inReplyTo: msg.inReplyTo, references: msg.references });
+  const sent = linkedMessages(q, senders, ownId, linked);
+  const alone = [...new Set(sent.filter((m) => senders.includes(m.owner)).map((m) => m.thread_id))];
+  if (senders.includes(accountId)) {
+    const home = conversationFor(q, senders, ownId, linked, cleanMessageId(msg.inReplyTo));
+    if (home === null) return resolveInAccount(q, accountId, folderId, msg, own, []);
+    mergeThreads(q, home, alone);
+    return { threadId: home, mergedThreadIds: alone };
+  }
+  const resolved = resolveInAccount(q, accountId, folderId, msg, own, sent.filter((m) => m.owner === accountId).map((m) => m.thread_id));
+  mergeThreads(q, resolved.threadId, alone);
+  return { threadId: resolved.threadId, mergedThreadIds: [...resolved.mergedThreadIds, ...alone] };
+}
+
+/** Moves conversations a send-only account has to itself into the ones they answer. Returns the threads that changed. */
+export function joinSentReplies(q: Sql, accountId: AccountId): ThreadId[] {
+  const senders = sendOnlyIds(q);
+  if (!senders.includes(accountId)) return [];
+  const rows = q.all<{ thread_id: number; message_id: string | null; in_reply_to: string | null; refs: string }>(
+    "SELECT m.thread_id, m.message_id, m.in_reply_to, m.refs FROM messages m JOIN threads t ON t.id = m.thread_id WHERE m.account_id = ? AND t.account_id = ? ORDER BY m.date DESC", accountId, accountId,
+  );
+  const changed = new Set<ThreadId>();
+  for (const r of rows) {
+    if (changed.has(r.thread_id)) continue;
+    const linked = linkedIds({ messageId: r.message_id, inReplyTo: r.in_reply_to, references: parseJson<string[]>(r.refs, []) });
+    const home = conversationFor(q, senders, r.message_id, linked, r.in_reply_to);
+    if (home === null) continue;
+    mergeThreads(q, home, [r.thread_id]);
+    changed.add(r.thread_id).add(home);
+  }
+  return [...changed];
+}
+
+/**
+ * SPEC section 4 thread key resolution, including subject fallback and merging of threads a new message links together.
+ * `also`: threads of this account already known to be the same conversation.
+ */
+function resolveInAccount(q: Sql, accountId: AccountId, folderId: number, msg: IngestMessage, own: ReadonlySet<string>, also: ThreadId[]): ResolvedThread {
   const input = {
     gmThrid: msg.gmThrid ?? null,
     messageId: cleanMessageId(msg.messageId),
@@ -83,6 +153,7 @@ export function resolveThread(q: Sql, accountId: AccountId, folderId: number, ms
   if (input.gmThrid && key) return { threadId: getOrCreate(q, accountId, key, msg.subject, msg.date), mergedThreadIds: [] };
 
   const found = findLinkedThreads(q, accountId, key, input.messageId, linkedIds(input));
+  for (const id of also) found.add(id);
   if (found.size === 0 && !hasParentLink(input)) {
     const bySubject = findBySubject(q, accountId, msg, own);
     if (bySubject !== null) found.add(bySubject);

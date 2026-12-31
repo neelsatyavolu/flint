@@ -105,6 +105,13 @@ export class FoldersRepo {
     return this.upsertFolder(accountId, { path, role });
   }
 
+  /** Points a send-only account's Sent folder at the server's, keeping the copies already in it. */
+  adoptSentFolder(accountId: AccountId, server: FolderInput): Folder {
+    const local = this.getFolderMetaByRole(accountId, "sent");
+    if (local && local.path !== server.path) this.q.run("UPDATE folders SET path = ? WHERE id = ?", server.path, local.id);
+    return this.upsertFolder(accountId, { ...server, role: "sent" });
+  }
+
   /** Folders with unread (unseen non-draft messages) and total message counts. Gmail counts come from labels via message_folders. */
   listFolders(accountId: AccountId): Folder[] {
     return this.q.all<FolderRow>(
@@ -165,9 +172,12 @@ export class FoldersRepo {
     if (sets.length) this.q.run(`UPDATE folders SET ${sets.join(", ")} WHERE id = ?`, ...params, folderId);
   }
 
-  /** UIDVALIDITY changed: drop every message whose UID lives in this folder and clear the sync window. Returns affected thread ids. */
+  /**
+   * UIDVALIDITY changed: drop every message whose UID lives in this folder and clear the sync window. Returns affected thread ids.
+   * Copies that only this computer has (UIDs below zero) stay: no server can send them again.
+   */
   resetFolder(folderId: FolderId): number[] {
-    const ids = this.q.all<{ id: number }>("SELECT id FROM messages WHERE folder_id = ?", folderId).map((r) => r.id);
+    const ids = this.q.all<{ id: number }>("SELECT id FROM messages WHERE folder_id = ? AND uid > 0", folderId).map((r) => r.id);
     const threads = deleteMessages(this.q, ids);
     this.q.run("UPDATE folders SET uid_validity = NULL, uid_next = NULL, highest_modseq = NULL, synced_min_uid = NULL, last_sync_at = NULL WHERE id = ?", folderId);
     // The server numbers this folder's mail afresh, so a draft's old UID may be somebody else's now. Its Message-ID still finds it.

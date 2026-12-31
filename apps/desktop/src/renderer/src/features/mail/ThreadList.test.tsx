@@ -20,7 +20,7 @@ async function mount(list: ThreadListItem[] = rows, patch: Partial<AppData> = {}
   const api = createMockApi({ now: NOW });
   const [accounts, sidebar, settings] = await Promise.all([api.listAccounts(), api.getSidebar(), api.getSettings()]);
   const data: AppData = { settings, updateSettings: async () => settings, accounts, refreshAccounts: () => undefined, sidebar, narrow: false, selfAddresses: [], ...patch };
-  listStore.setState({ raw: list, items: list, hidden: [], entries: buildEntries(list, []), status: "ready", stale: false, nextCursor: null, error: null, pageError: null, olderOnServer: false, serverSearch: "idle", queryKey: "test" });
+  listStore.setState({ query: { view: "inbox", category: navStore.getState().category }, raw: list, items: list, hidden: [], entries: buildEntries(list, []), status: "ready", stale: false, nextCursor: null, error: null, pageError: null, olderOnServer: false, serverSearch: "idle", queryKey: "test" });
   render(
     <ToastProvider>
       <AppContext.Provider value={data}><ThreadList /></AppContext.Provider>
@@ -49,6 +49,14 @@ describe("ThreadList keyboard and screen-reader access", () => {
     expect(navStore.getState().cursorKey).toBe("t1");
     expect(listbox().getAttribute("aria-activedescendant")).toBe("row-t1");
     expect(document.getElementById("row-t1")?.getAttribute("role")).toBe("option");
+  });
+
+  it("leaves the cursor alone when the pointer brings the focus, so a click lands on the row under it", async () => {
+    await mount();
+    act(() => navStore.getState().setCursor(null));
+    fireEvent.mouseDown(document.getElementById("row-t3")!);
+    act(() => listbox().focus());
+    expect(navStore.getState().cursorKey).toBeNull();
   });
 
   it("keeps the cursor's row on screen when Needs you moves it to the top", async () => {
@@ -167,6 +175,13 @@ describe("ThreadList inside a bundle", () => {
     await mount([item(1)]);
     empty();
     expect(navStore.getState().category).toBeUndefined();
+  });
+
+  it("never says the bundle is empty on the way back", async () => {
+    navStore.getState().openCategory("newsletters");
+    await mount([item(1)]);
+    empty();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("stays in a bundle that was already empty when opened", async () => {

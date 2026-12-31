@@ -79,6 +79,19 @@ describe("openDb", () => {
     expect(db.prepare("SELECT last_date AS at FROM threads").get()).toMatchObject({ at: 5 });
   });
 
+  it("migration 24 moves a send-only account's own copies clear of the server's numbers", () => {
+    const db = new DatabaseSync(":memory:");
+    for (let v = 0; v < 23; v++) db.exec(MIGRATIONS[v]!);
+    db.exec("PRAGMA user_version = 23");
+    db.exec(`INSERT INTO accounts (id, email, provider, auth_kind, imap_host, imap_port, imap_secure, smtp_host, smtp_port, smtp_secure, username, created_at, send_only)
+             VALUES ('s', 's@x.co', 'gmail', 'password', 'h', 993, 1, 'h', 465, 1, 's', 0, 1), ('a', 'a@x.co', 'imap', 'password', 'h', 993, 1, 'h', 465, 1, 'a', 0, 0);
+             INSERT INTO folders (id, account_id, path, name, role) VALUES (1,'s','Sent','Sent','sent'), (2,'a','Sent','Sent','sent');
+             INSERT INTO threads (id, account_id, thread_key, subject, last_date) VALUES (1,'s','k','s',0), (2,'a','k','s',0);
+             INSERT INTO messages (id, account_id, thread_id, folder_id, uid, date) VALUES (1,'s',1,1,1,0), (2,'s',1,1,2,0), (3,'a',2,2,1,0)`);
+    migrate(db);
+    expect(db.prepare("SELECT id, uid FROM messages ORDER BY id").all().map((r) => [r.id, r.uid])).toEqual([[1, -1], [2, -2], [3, 1]]);
+  });
+
   it("migration 15 creates hot-path and covering indexes and configures pragmas", () => {
     const db = openDb(":memory:");
     const indexes = new Set(

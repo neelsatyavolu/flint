@@ -36,7 +36,7 @@ import { prefetchThread, useThread } from "./useThread";
 import { unsubscribeExplanation, unsubscribedMessage } from "./blockSender";
 import { THREAD_MOVE_EVENT, type ThreadMove } from "./threadMoves";
 import { PRINT_EVENT, printThread } from "./printThread";
-import { EASE_OUT, canAnimate, cascade } from "../../lib/motion";
+import { EASE_LEAVE, EASE_OUT, canAnimate, cascade } from "../../lib/motion";
 import { useReaderMotion } from "./useReaderMotion";
 import styles from "./Reader.module.css";
 
@@ -661,6 +661,9 @@ function usePrintListener(thread: ThreadDetail | undefined) {
   }, [toast]);
 }
 
+/** How long a closed conversation takes to fade. */
+const CLOSE_MS = 130;
+
 export function Reader() {
   const openId = useNav((s) => s.openId);
   const { settings } = useAppCore();
@@ -675,14 +678,26 @@ export function Reader() {
   threadRef.current = thread;
   const [shown, setShown] = useState<ThreadDetail | null>(null);
   useEffect(() => {
-    if (openId === null) {
-      setShown(null);
-    } else if (thread && shown && thread.id === shown.id && thread !== shown) {
-      setShown(thread);
-    }
+    if (openId !== null && thread && shown && thread.id === shown.id && thread !== shown) setShown(thread);
   }, [openId, thread, shown]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // With nothing open next, the conversation fades out before "No conversation selected" fades in.
+  const closing = openId === null && shown !== null;
+  useLayoutEffect(() => {
+    if (!closing) return;
+    if (!scrollRef.current || !canAnimate()) {
+      setShown(null);
+      return;
+    }
+    const out = scrollRef.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: EASE_LEAVE, fill: "forwards" });
+    const t = setTimeout(() => setShown(null), CLOSE_MS);
+    return () => {
+      clearTimeout(t);
+      out.cancel();
+    };
+  }, [closing]);
   const front =
-    openId === null ? undefined
+    openId === null ? shown ?? undefined
     : shown && shown.id === openId && thread && thread.id === openId ? thread
     : shown ?? undefined;
   const staged = thread && thread.id === openId && thread.id !== front?.id ? thread : undefined;
@@ -708,7 +723,6 @@ export function Reader() {
 
   // Once a newly opened thread is on screen: keyboard users get focus on its subject, everyone else an announcement.
   const sectionRef = useRef<HTMLElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [announcement, setAnnouncement] = useState("");
   const frontId = front?.id;
   useReaderMotion(scrollRef, frontId);
@@ -746,10 +760,10 @@ export function Reader() {
   return (
     <section ref={sectionRef} className={clsx(styles.reader, full && styles.full)} aria-label="Conversation">
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
-      <ReaderToolbar thread={thread ?? (error ? undefined : front)} openId={openId} />
+      <ReaderToolbar thread={thread ?? (error || openId === null ? undefined : front)} openId={openId} />
       <div ref={scrollRef} className={styles.scroll} data-reader-scroll>
-        {openId === null ? (
-          <div className={styles.empty}><p className={clsx("t-body", styles.emptyDesc)}>No conversation selected</p></div>
+        {openId === null && !front ? (
+          <div className={clsx(styles.empty, styles.emptyIn)}><p className={clsx("t-body", styles.emptyDesc)}>No conversation selected</p></div>
         ) : error && !thread ? (
           <div className={styles.empty}>
             <h2 className={clsx("t-headline-sm", styles.emptyTitle)}>Couldn't open this conversation</h2>

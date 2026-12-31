@@ -125,7 +125,7 @@ Things move from where they were to where they are, so motion always says what h
 - **Things come from somewhere.** A composer unfolds from what opened it and shrinks into its chip. A reply grows out of the reply bar. Menus and popovers grow from their trigger. A conversation arrives from the side of the list it sits on.
 - **Things go somewhere.** Leaving takes 130–220ms. `leaveRef` animates a lifeless copy, so focus, keys and clicks never wait.
 - **One highlight.** The current sidebar row, tab and segment share one fill that glides (`useGlide`).
-- **Lists.** A new list comes in row by row, capped at 12 steps. A row that leaves slides out, then the rows below close the gap. Nothing runs while scrolling, while typing in search, or when j or k is held.
+- **Lists.** A new list comes in row by row, capped at 12 steps. A row that leaves slides out, then the rows below close the gap. The last row leaves the same way before the empty state fades in, and an emptied category goes back to the inbox. A refresh never restarts a row that is already moving. Nothing runs while scrolling, while typing in search, or when j or k is held.
 - **Limits.** Move with `translate`, `scale`, `opacity` and `clip-path`. Never put a CSS transition on a virtualized row. No loops except loading.
 
 Loading is flat blocks that breathe. All of it stops under Reduce Motion: things appear in their final place.

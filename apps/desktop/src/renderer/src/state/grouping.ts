@@ -81,6 +81,7 @@ export function groupByDate(entries: ListEntry[], now: number = Date.now()): Dis
   const rows: DisplayRow[] = [];
   const labelFor = createDateGrouper(now);
   let current = "";
+  const seen = new Map<string, number>();
   for (const entry of entries) {
     const section = entry.kind === "thread" ? entry.section : undefined;
     const label = section?.category ?? (entry.kind === "thread" && entry.needsYou ? "Needs you" : labelFor(entryDate(entry)));
@@ -88,9 +89,11 @@ export function groupByDate(entries: ListEntry[], now: number = Date.now()): Dis
     const id = sub ? `${label}/${sub}` : label;
     if (id !== current) {
       current = id;
-      // A category appears once, so its heading keeps its key and glides when mail moves around it.
+      // The key doesn't depend on the rows above, so a heading glides when mail leaves or moves around it.
+      const nth = (seen.get(id) ?? 0) + 1;
+      seen.set(id, nth);
       rows.push({
-        kind: "label", key: section ? `l:${id}` : `l:${id}:${rows.length}`, label, ...(sub ? { sub } : {}),
+        kind: "label", key: nth === 1 ? `l:${id}` : `l:${id}:${nth}`, label, ...(sub ? { sub } : {}),
         ...(section && section.category !== UNSORTED ? { group: { category: section.category, subcategory: section.subcategory } } : {}),
       });
     }

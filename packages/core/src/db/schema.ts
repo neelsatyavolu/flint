@@ -570,4 +570,13 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE project_groups ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE projects ADD COLUMN renames_json TEXT NOT NULL DEFAULT '[]';
   `,
+  /* 24: Copies kept of mail sent from a send-only account get UIDs below zero, so they can't be taken for the server's own once its Sent
+        folder is read. That folder is never changed, so what the user deletes for good here is remembered and not read again. */ `
+  UPDATE messages SET uid = -uid WHERE uid > 0 AND account_id IN (SELECT id FROM accounts WHERE send_only = 1);
+  CREATE TABLE forgotten_sent (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL,
+    PRIMARY KEY (account_id, message_id)
+  ) WITHOUT ROWID;
+  `,
 ];

@@ -84,7 +84,7 @@ export async function ingestUids(d: FolderSyncDeps, folder: Folder, uids: number
   const msgs = fetched.filter((m: FetchMessageObject) => wanted.has(m.uid));
   if (msgs.length === 0) return;
   const now = d.now();
-  const items = msgs.map((m) => toIngestMessage(m, { gmail: d.gmail, labelPaths: d.labelPaths, now }));
+  const items = d.store.withoutForgotten(d.accountId, msgs.map((m) => toIngestMessage(m, { gmail: d.gmail, labelPaths: d.labelPaths, now })));
   const outcomes = d.store.ingestMessages(d.accountId, folder.id, items, { now, evaluate });
   const structures = new Map<number, MessageStructureObject>();
   for (const m of msgs) if (m.bodyStructure) structures.set(m.uid, m.bodyStructure);

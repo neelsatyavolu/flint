@@ -105,7 +105,9 @@ export function AccountDetail({ account, sync, onPatch, onRemove, onSignIn, onCh
         }
       >
         <p className={styles.prose}>
-          {account.sendOnly
+          {account.sendOnly && account.provider === "gmail"
+            ? `${account.email} and the copies of mail you sent from it will be removed from Flint. Mail in Gmail's Sent folder stays there.`
+            : account.sendOnly
             ? `${account.email} will be removed from Flint, along with the copies of mail you sent from it. Those copies are only on this computer, so they can't be brought back.`
             : `${account.email} and its mail stored on this computer will be removed from Flint. Your mail stays with your provider.`}
         </p>

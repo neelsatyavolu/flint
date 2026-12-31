@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useListMotion } from "../../features/mail/useListMotion";
+import { listStore } from "../../state/listStore";
 import { Reveal, leaveRef } from ".";
 
 type Call = { el: Element; frames: Keyframe[] };
@@ -68,24 +69,75 @@ describe("Reveal", () => {
   });
 });
 
-function List({ keys, list = "inbox", stale = false }: { keys: string[]; list?: string; stale?: boolean }) {
+function List({ keys, list = "inbox", stale = false, fresh = false }: { keys: string[]; list?: string; stale?: boolean; /** The same rows, worked out again. */ fresh?: boolean }) {
+  const pane = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const memo = useRef({ id: "", rows: [] as { key: string }[], offsets: [] as number[] });
-  if (memo.current.id !== keys.join()) memo.current = { id: keys.join(), rows: keys.map((key) => ({ key })), offsets: keys.map((_, i) => i * 60) };
+  if (fresh || memo.current.id !== keys.join()) memo.current = { id: keys.join(), rows: keys.map((key) => ({ key })), offsets: keys.map((_, i) => i * 60) };
   const { rows, offsets } = memo.current;
-  useListMotion(ref, rows, offsets, list, { stale, quiet: false });
-  return <div ref={ref}>{rows.map((r, i) => <div key={r.key} data-motion-key={r.key} style={{ transform: `translateY(${i * 60}px)` }}>{r.key}</div>)}</div>;
+  useListMotion(pane, ref, rows, offsets, list, { stale, pending: false, quiet: false });
+  return (
+    <div ref={pane}>
+      {rows.length === 0 ? <p>Nothing here</p> : (
+        <div data-scroller>
+          <div ref={ref} style={{ height: rows.length * 60 }}>{rows.map((r, i) => <div key={r.key} data-motion-key={r.key} style={{ transform: `translateY(${i * 60}px)` }}>{r.key}</div>)}</div>
+          <p>Footer</p>
+        </div>
+      )}
+    </div>
+  );
 }
 const moved = () => calls.filter((c) => !c.el.hasAttribute("data-ghost")).map((c) => [c.el.textContent, c.frames[0]!.translate]);
 
 describe("useListMotion", () => {
+  let scrollTop = 0;
+  beforeEach(() => {
+    scrollTop = 0;
+    listStore.getState().savePlace({ scrollTop: 0 });
+    // jsdom has no layout: the pane is 600px tall and a canvas is as tall as its style says.
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) { return Number.parseFloat(this.style.height) || 0; });
+    vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(() => scrollTop);
+  });
+
   it("slides the row that left away and closes the gap", () => {
     const { rerender } = render(<List keys={["a", "b", "c"]} />);
     calls = [];
     rerender(<List keys={["a", "c"]} />);
     expect(ghosts()).toHaveLength(1);
     expect(ghosts()[0]!.textContent).toBe("b");
-    expect(moved()).toEqual([["c", "0px 60px"]]);
+    expect(moved()).toEqual([["c", "0px 60px"], ["Footer", "0px 60px"]]);
+  });
+
+  it("sends the last row off too, then brings in what stands in for the list", () => {
+    const { rerender } = render(<List keys={["a"]} />);
+    calls = [];
+    rerender(<List keys={[]} />);
+    expect(ghosts()).toHaveLength(1);
+    expect(ghosts()[0]!.textContent).toBe("a");
+    expect(moved()).toEqual([["Nothing here", "0 8px"]]);
+    // The rows are worked out again every minute; an empty list doesn't come in again for that.
+    calls = [];
+    rerender(<List keys={[]} fresh />);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("brings the rows above down when a shorter list is scrolled back at its end", () => {
+    const { rerender } = render(<List keys={["a", "b", "c"]} />);
+    listStore.getState().savePlace({ scrollTop: 60 });
+    calls = [];
+    rerender(<List keys={["a", "c"]} />);
+    // The end stays at the bottom of the window, so the row below is already in place and the one above comes down.
+    expect((ghosts()[0] as HTMLElement).style.transform).toBe("translateY(0px)");
+    expect(moved()).toEqual([["a", "0px -60px"]]);
+  });
+
+  it("leaves rows that are on their way alone when a refresh changes nothing about where they go", () => {
+    const { rerender } = render(<List keys={["a", "b", "c"]} />);
+    rerender(<List keys={["b", "c"]} />);
+    calls = [];
+    rerender(<List keys={["b", "c", "d"]} />);
+    expect(moved()).toEqual([["d", "0 -14px"]]);
   });
 
   it("does nothing when a render leaves the rows as they are", () => {
@@ -105,11 +157,11 @@ describe("useListMotion", () => {
     expect(moved()).toEqual([["x", "0px 10px"], ["y", "0px 10px"]]);
   });
 
-  it("does not move anything when a big batch leaves at once", () => {
+  it("copies only the rows in sight when a big batch leaves at once", () => {
     const keys = Array.from({ length: 30 }, (_, i) => `r${i}`);
     const { rerender } = render(<List keys={keys} />);
     calls = [];
     rerender(<List keys={keys.slice(20)} />);
-    expect(calls).toHaveLength(0);
+    expect(ghosts()).toHaveLength(11);
   });
 });

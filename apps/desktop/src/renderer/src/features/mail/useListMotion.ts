@@ -1,55 +1,87 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { EASE_LEAVE, canAnimate, cascade, currentShift, playOut, settle } from "../../lib/motion";
+import { EASE_LEAVE, EASE_OUT, canAnimate, cascade, currentShift, playOut, settle } from "../../lib/motion";
+import { listStore } from "../../state/listStore";
 
-type Layout = { /** The list these rows belong to. */ list: string | null; tops: Map<string, number>; shown: Map<string, HTMLElement> };
+type Layout = { /** The list these rows belong to. */ list: string | null; tops: Map<string, number>; shown: Map<string, HTMLElement>; height: number };
 
-/** More rows than this leaving at once is a refresh, not something the user did to a row. */
-const MAX_LEAVING = 12;
 /** Rows below a gap follow each other up by this much, up to the cap. */
 const FOLLOW_MS = 12;
 const FOLLOW_MAX_MS = 150;
 const CLEAR_MS = 60;
 const MAX_TRAVEL = 320;
+/** For a row that is given a new place while it moves: it sets off at about the speed it had. */
+const CARRY_ON = "cubic-bezier(0.25, 0.6, 0.3, 1)";
+export const LEAVE_MS = 130;
+
+const travel = (px: number) => Math.max(-MAX_TRAVEL, Math.min(px, MAX_TRAVEL));
 
 /**
  * Motion for the virtualized list: a new list comes in row by row; a row that leaves slides away and the rows below
  * close the gap; new mail opens one. Runs only when the rows themselves change, never while scrolling, and moves rows
- * with `translate` so the virtualizer's own `transform` is left alone.
+ * with `translate` so the virtualizer's own `transform` is left alone. `pane` holds the list and outlives it, so the
+ * last row can leave too.
  */
-export function useListMotion(canvas: RefObject<HTMLElement | null>, rows: readonly { key: string }[], offsets: readonly number[], list: string | null, { stale, quiet }: { stale: boolean; quiet: boolean }): void {
+export function useListMotion(
+  pane: RefObject<HTMLElement | null>, canvas: RefObject<HTMLElement | null>, rows: readonly { key: string }[], offsets: readonly number[], list: string | null,
+  { stale, pending, quiet }: { stale: boolean; /** Loading with nothing to show yet. */ pending: boolean; quiet: boolean },
+): void {
   const last = useRef<Layout | null>(null);
 
   const rowsRef = useRef(rows);
   useLayoutEffect(() => {
     const before = last.current;
     // A new list is named, and may regroup the old rows, before its own rows load. Until then nothing has arrived.
-    if (before && (stale || rowsRef.current === rows)) return;
+    if (pending || (before && (stale || rowsRef.current === rows))) return;
     rowsRef.current = rows;
     const tops = new Map(rows.map((r, i) => [r.key, offsets[i] ?? 0]));
     const shown = shownRows(canvas.current);
-    const leaving = before && before.list === list ? [...before.shown].filter(([key]) => !tops.has(key)) : [];
-    last.current = { list, tops, shown };
-    if (!canvas.current || quiet || leaving.length > MAX_LEAVING || !canAnimate()) return;
-    if (!before || before.list !== list) {
+    const height = canvas.current?.offsetHeight ?? 0;
+    last.current = { list, tops, shown, height };
+    if (!pane.current || quiet || !canAnimate()) return;
+    const same = before?.list === list;
+    const leaving = same ? [...before.shown].filter(([key]) => !tops.has(key)) : [];
+    // The rows are also worked out again every minute; an empty list that stays empty has nothing to show for it.
+    if (rows.length === 0 && (!same || before.tops.size > 0)) {
+      pane.current.firstElementChild?.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: 320, delay: leaving.length > 0 ? LEAVE_MS : 0, easing: EASE_OUT, fill: "backwards" });
+    }
+    if (!same) {
       cascade([...shown.values()].sort(byTop));
       return;
     }
-    for (const [key, el] of leaving) slideAway(canvas.current, el, before.tops.get(key) ?? 0);
+    // Where the list was scrolled to. A shorter list can end above that, and the browser then scrolls it back at once.
+    const scrolled = listStore.getState().place().scrollTop;
+    const pulled = canvas.current && height < before.height ? Math.max(0, scrolled - (canvas.current.parentElement?.scrollTop ?? 0)) : 0;
+    const home = canvas.current ?? pane.current;
+    for (const [key, el] of leaving) {
+      const top = before.tops.get(key) ?? 0;
+      if (top < scrolled - el.clientHeight - 100 || top > scrolled + pane.current.clientHeight) continue;
+      slideAway(home, el, top - (canvas.current ? pulled : scrolled));
+    }
     // The row that left clears out before the others reach its place.
     let delay = leaving.length > 0 ? CLEAR_MS : 0;
+    const move = (el: HTMLElement, gap: number) => {
+      // Already on its way there: a refresh in the middle of the move must not stop it and start it again.
+      if (Math.abs(gap) < 1) return;
+      const moving = currentShift(el).y;
+      // One on its way elsewhere goes on from where it is, without waiting or slowing down first.
+      if (Math.abs(moving) >= 1) settle(el, { x: 0, y: travel(gap) + moving }, { easing: CARRY_ON });
+      else settle(el, { x: 0, y: travel(gap) }, { delay });
+      delay = Math.min(delay + FOLLOW_MS, FOLLOW_MAX_MS);
+    };
     for (const [key, el] of [...shown].sort(([, a], [, b]) => byTop(a, b))) {
       const was = before.tops.get(key);
       if (was === undefined) {
-        el.animate([{ opacity: 0, translate: "0 -14px" }, { opacity: 1, translate: "0 0" }], { duration: 300, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+        el.animate([{ opacity: 0, translate: "0 -14px" }, { opacity: 1, translate: "0 0" }], { duration: 300, easing: EASE_OUT });
         continue;
       }
       // A row lifted from far down the list comes in from just outside its place, not from thousands of pixels away.
-      const gap = Math.max(-MAX_TRAVEL, Math.min(was - tops.get(key)!, MAX_TRAVEL));
-      const by = gap + currentShift(el).y;
-      if (Math.abs(by) >= 1) settle(el, { x: 0, y: by }, { delay });
-      delay = Math.min(delay + FOLLOW_MS, FOLLOW_MAX_MS);
+      move(el, was - tops.get(key)! - pulled);
     }
-  }, [canvas, rows, offsets, list, stale, quiet]);
+    // What stands after the rows (older mail, search hints) follows them up.
+    if (canvas.current && height < before.height) {
+      for (let el = canvas.current.nextElementSibling; el instanceof HTMLElement; el = el.nextElementSibling) move(el, before.height - height - pulled);
+    }
+  }, [pane, canvas, rows, offsets, list, stale, pending, quiet]);
 
   // The rows on screen can change by scrolling alone, so keep the elements fresh for whichever change comes next.
   useLayoutEffect(() => {
@@ -65,7 +97,7 @@ const topOf = (el: HTMLElement) => Number(/translateY\(([-\d.]+)px\)/.exec(el.st
 const byTop = (a: HTMLElement, b: HTMLElement) => topOf(a) - topOf(b);
 
 /** React has already removed `el`; a copy of it slides out of the list under the rows that take its place. */
-function slideAway(canvas: HTMLElement, el: HTMLElement, top: number): void {
+function slideAway(home: HTMLElement, el: HTMLElement, top: number): void {
   const copy = el.cloneNode(true) as HTMLElement;
   for (const node of [copy, ...copy.querySelectorAll("*")]) for (const name of ["id", "role", "data-row-key", "data-motion-key", "data-thread-id", "aria-label"]) node.removeAttribute(name);
   copy.dataset.ghost = "";
@@ -73,6 +105,6 @@ function slideAway(canvas: HTMLElement, el: HTMLElement, top: number): void {
   copy.setAttribute("aria-hidden", "true");
   copy.style.transform = `translateY(${top}px)`;
   copy.style.pointerEvents = "none";
-  canvas.append(copy);
-  playOut(copy, [{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "-40px 0" }], { duration: 130, easing: EASE_LEAVE });
+  home.append(copy);
+  playOut(copy, [{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "-40px 0" }], { duration: LEAVE_MS, easing: EASE_LEAVE });
 }

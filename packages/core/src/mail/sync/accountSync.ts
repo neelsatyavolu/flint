@@ -37,6 +37,8 @@ export type AccountSyncOptions = {
   /** Close the on-demand interactive IMAP connection after this much idle time. */
   interactiveIdleMs?: number;
   backoff?: { minMs: number; maxMs: number };
+  /** Read the Sent folder and nothing else (a send-only account). */
+  sentOnly?: boolean;
 };
 
 export type FetchPriority = "interactive" | "background";
@@ -608,6 +610,8 @@ export class AccountSync implements ImapRunner {
     if (this.#idleClient?.usable) return;
     this.#idleClient = null;
     const gen = this.#connectGen;
+    const box = this.#o.sentOnly ? this.#o.store.getFolderByRole(this.#o.accountId, "sent")?.path : "INBOX";
+    if (!box) return;
     let client: ImapFlow;
     try {
       client = await this.#open({ idle: true });
@@ -624,9 +628,9 @@ export class AccountSync implements ImapRunner {
       return;
     }
     try {
-      await client.mailboxOpen("INBOX", { readOnly: true });
+      await client.mailboxOpen(box, { readOnly: true });
     } catch (error) {
-      log.warn("idle could not open the inbox", { reason: (error as Error).message });
+      log.warn("idle could not open the mailbox", { reason: (error as Error).message });
       client.close();
       return;
     }
@@ -691,7 +695,7 @@ export class AccountSync implements ImapRunner {
   // ---------- cycle ----------
 
   #isGmail(client: ImapFlow): boolean {
-    return this.#o.store.requireAccount(this.#o.accountId).provider === "gmail" && client.capabilities.has("X-GM-EXT-1");
+    return !this.#o.sentOnly && this.#o.store.requireAccount(this.#o.accountId).provider === "gmail" && client.capabilities.has("X-GM-EXT-1");
   }
 
   #emitChanged(threadIds: ThreadId[]): void {
@@ -699,7 +703,11 @@ export class AccountSync implements ImapRunner {
   }
 
   #discoverFolders(list: Awaited<ReturnType<ImapFlow["list"]>>): Folder[] {
-    const { store, accountId } = this.#o;
+    const { store, accountId, sentOnly } = this.#o;
+    if (sentOnly) {
+      const sent = classifyMailboxes(list).find((e) => e.role === "sent");
+      return sent ? [store.adoptSentFolder(accountId, sent)] : [];
+    }
     return classifyMailboxes(list).map((e) => store.upsertFolder(accountId, { path: e.path, name: e.name, delimiter: e.delimiter, role: e.role, specialUse: e.specialUse }));
   }
 
@@ -841,7 +849,7 @@ export class AccountSync implements ImapRunner {
     const wanted = batch.outcomes.filter((o) => {
       const item = byUid.get(o.uid);
       if (!item || item.date < cutoff) return false;
-      return gmail ? Boolean(item.gmLabels && inboxPath && item.gmLabels.includes(inboxPath)) : batch.folder.role === "inbox";
+      return gmail ? Boolean(item.gmLabels && inboxPath && item.gmLabels.includes(inboxPath)) : batch.folder.role === (this.#o.sentOnly ? "sent" : "inbox");
     });
     if (wanted.length === 0) return;
     // Small chunks, each under its own mailbox lock, so thread opens, attachment downloads and server actions

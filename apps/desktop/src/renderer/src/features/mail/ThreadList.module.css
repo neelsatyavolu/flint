@@ -1,3 +1,5 @@
+/* Holds the list or what stands in for it, and outlives both, so the last row can slide out of it. */
+.pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--plane-1); }
 .scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; background: var(--plane-1); contain: strict; }
 /* The ring sits inside the pane: the scroller clips anything drawn outside it. */
 .scroll:focus-visible { outline-offset: -2px; }

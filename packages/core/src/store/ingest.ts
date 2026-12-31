@@ -15,7 +15,7 @@ import type { ReceiptsRepo } from "./receipts";
 import { deleteMessages, recomputeThreads } from "./rollup";
 import type { RulesRepo } from "./rulesRepo";
 import { chunks, Sql } from "./sql";
-import { resolveThread } from "./threadResolve";
+import { joinSentReplies, resolveThread } from "./threadResolve";
 import type { FlagUpdate, IngestAttachment, IngestContext, IngestMessage, IngestOutcome, MessageBody } from "./types";
 
 type Existing = {
@@ -187,9 +187,43 @@ export class IngestRepo {
     return this.q.all<{ uid: number }>("SELECT uid FROM messages WHERE folder_id = ? AND uid >= ? ORDER BY uid", folderId, minUid ?? 0).map((r) => r.uid);
   }
 
-  /** The highest UID in this folder, or 0 when it is empty. */
-  maxLocalUid(folderId: FolderId): number {
-    return this.q.get<{ uid: number | null }>("SELECT MAX(uid) AS uid FROM messages WHERE folder_id = ?", folderId)?.uid ?? 0;
+  /** Messages listed in this folder, wherever the server keeps them. */
+  listFolderMessageIds(folderId: FolderId): MessageRowId[] {
+    return this.q.all<{ id: number }>("SELECT message_id AS id FROM message_folders WHERE folder_id = ?", folderId).map((r) => r.id);
+  }
+
+  /**
+   * The UID to keep a sent copy under: the message's own when the server's copy is already here, else the next one below
+   * zero, which no server uses.
+   */
+  sentCopyUid(folderId: FolderId, messageId: string | null): number {
+    const known = messageId === null ? undefined : this.q.get<{ uid: number }>("SELECT uid FROM messages WHERE folder_id = ? AND message_id = ?", folderId, cleanMessageId(messageId));
+    return known?.uid ?? Math.min(0, this.q.get<{ uid: number | null }>("SELECT MIN(uid) AS uid FROM messages WHERE folder_id = ?", folderId)?.uid ?? 0) - 1;
+  }
+
+  /** Deletes sent copies of a send-only account for good. The server keeps its own, so they are remembered and never read back. */
+  forgetSentCopies(ids: MessageRowId[]): ThreadId[] {
+    return tx(this.q.db, () => {
+      for (const part of chunks(ids)) {
+        this.q.run(`INSERT OR IGNORE INTO forgotten_sent (account_id, message_id) SELECT account_id, message_id FROM messages WHERE message_id IS NOT NULL AND id IN (${Sql.marks(part.length)})`, ...part);
+      }
+      return deleteMessages(this.q, ids);
+    });
+  }
+
+  /** The messages the user has not deleted here for good. Only a send-only account's server still has those. */
+  withoutForgotten(accountId: AccountId, items: IngestMessage[]): IngestMessage[] {
+    const gone = new Set(this.q.all<{ id: string }>("SELECT message_id AS id FROM forgotten_sent WHERE account_id = ?", accountId).map((r) => r.id));
+    return gone.size === 0 ? items : items.filter((i) => !gone.has(cleanMessageId(i.messageId) ?? ""));
+  }
+
+  /** Puts replies sent from a send-only account in the conversations they answer. Returns the threads that changed. */
+  joinSentReplies(accountId: AccountId): ThreadId[] {
+    return tx(this.q.db, () => {
+      const changed = joinSentReplies(this.q, accountId);
+      recomputeThreads(this.q, changed);
+      return changed;
+    });
   }
 
   // ---- internals
@@ -229,7 +263,10 @@ export class IngestRepo {
       if (r) return r;
     }
     const byUid = this.q.get<Existing>(`SELECT ${EXISTING_COLS} FROM messages WHERE folder_id = ? AND uid = ?`, folderId, item.uid);
-    if (byUid || run.account.provider === "gmail" || !messageId) return byUid;
+    if (byUid || !messageId) return byUid;
+    // Mail sent from here is stored as it goes out; its server copy is the same message.
+    if (run.account.sendOnly) return this.q.get<Existing>(`SELECT ${EXISTING_COLS} FROM messages WHERE account_id = ? AND message_id = ? LIMIT 1`, run.account.id, messageId);
+    if (run.account.provider === "gmail") return undefined;
     // Optimistic local move: the row still points at the source folder but is already a member of this one.
     return this.q.get<Existing>(
       `SELECT ${EXISTING_COLS.split(", ").map((c) => `m.${c}`).join(", ")} FROM messages m JOIN message_folders mf ON mf.message_id = m.id
@@ -275,6 +312,8 @@ export class IngestRepo {
     const labels = gmail ? msg.gmLabels : undefined;
     if (!moved && run.waiting.moved.has(row.id)) {
       // A move of this message is still on its way to the server, which reports the old place until then.
+    } else if (run.account.sendOnly) {
+      // Where its mail sits is decided here alone: a copy in Trash stays there when the server's own turns up in Sent.
     } else if (labels || moved) {
       this.#setMembership(row.id, this.#membership(run.account.id, run.folders, run.folder.id, labels));
     } else {

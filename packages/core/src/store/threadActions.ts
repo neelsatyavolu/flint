@@ -173,6 +173,7 @@ export class ThreadActionsRepo {
       };
       const roles = this.#roleMap();
       const providers = new Map(this.accounts.listAccounts().map((a) => [a.id, a.provider]));
+      const sendOnly = new Set(this.accounts.listAccounts().filter((a) => a.sendOnly).map((a) => a.id));
       const targetFolder = target.kind === "folder" ? this.folders.requireFolderMeta(target.folderId) : null;
       if (target.kind === "inbox" && !target.keepProject) this.#assignProject(threadIds, null);
       if (targetFolder?.role === "inbox") this.#assignProject(msgs.filter((m) => m.account_id === targetFolder.accountId).map((m) => m.thread_id), null);
@@ -190,7 +191,11 @@ export class ThreadActionsRepo {
         let next: number[] | null = null;
         const drop = (...rs: MailboxRole[]) => cur.filter((f) => !rs.includes(roles.get(f) as MailboxRole));
         const withAll = (ids: number[]) => { const all = lookup(m.account_id, "all"); return all !== null && gmail ? [...ids, all] : ids; };
-        switch (target.kind) {
+        if (sendOnly.has(m.account_id)) {
+          // Its mail goes to Trash and Spam with the conversation. Out of them, Sent is the only place it has.
+          const bin = target.kind === "trash" || target.kind === "spam" ? target.kind : null;
+          if (m.draft === 0 && (bin || (!keep && !deleted))) next = [lookup(m.account_id, bin ?? "sent", true)!];
+        } else switch (target.kind) {
           case "trash": next = m.draft === 1 && withMail.has(m.thread_id) ? null : [need(m.account_id, "trash")]; break;
           case "spam": next = m.draft === 1 ? null : [need(m.account_id, "spam")]; break;
           case "archive":

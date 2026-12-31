@@ -1,5 +1,5 @@
 import { createStore, useStore, type StoreApi } from "zustand";
-import type { Bundle, FlintApi, ThreadId, ThreadListItem, ThreadPage, ThreadQuery } from "@flint/core";
+import type { AccountId, Bundle, Category, FlintApi, ThreadId, ThreadListItem, ThreadPage, ThreadQuery } from "@flint/core";
 import { flint } from "../lib/api";
 import { buildEntries, buildSections, type ListEntry } from "./grouping";
 
@@ -71,6 +71,8 @@ export type ListState = {
   unhide(ids: ThreadId[]): void;
   /** Takes threads out of the remembered lists after they changed elsewhere (archived, moved, deleted), so a revisit does not flash them. */
   forgetInSnapshots(ids: ThreadId[]): void;
+  /** The category on screen was emptied: the list to go back to no longer shows its row. */
+  forgetBundle(category: Category): void;
   patchItems(ids: ThreadId[], patch: Partial<ThreadListItem> | ((item: ThreadListItem) => Partial<ThreadListItem>)): void;
 };
 export type ListStore = StoreApi<ListState>;
@@ -169,7 +171,7 @@ function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], so
 }
 
 /** What a list showed when the user left it, so coming back paints at once while a refresh checks for changes. */
-type Snapshot = { items: ThreadListItem[]; bundles: Bundle[]; nextCursor: string | null; olderOnServer: boolean; place: ListPlace };
+type Snapshot = { accountId?: AccountId; items: ThreadListItem[]; bundles: Bundle[]; nextCursor: string | null; olderOnServer: boolean; place: ListPlace };
 const SNAPSHOT_LIMIT = 12;
 
 export function createListStore(api: ListApi, now: () => number = Date.now): ListStore {
@@ -275,7 +277,7 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
         const left = get();
         if (left.queryKey !== null && left.status === "ready" && left.query?.view !== "search") {
           snapshots.delete(left.queryKey);
-          snapshots.set(left.queryKey, { items: visible(left.raw, left.hidden), bundles: left.bundles, nextCursor: left.nextCursor, olderOnServer: left.olderOnServer, place });
+          snapshots.set(left.queryKey, { accountId: left.query?.accountId, items: visible(left.raw, left.hidden), bundles: left.bundles, nextCursor: left.nextCursor, olderOnServer: left.olderOnServer, place });
           if (snapshots.size > SNAPSHOT_LIMIT) snapshots.delete(snapshots.keys().next().value as string);
         }
         const id = ++seq;
@@ -386,6 +388,13 @@ export function createListStore(api: ListApi, now: () => number = Date.now): Lis
         const gone = new Set(ids);
         for (const [key, snap] of snapshots) {
           if (snap.items.some((i) => gone.has(i.id))) snapshots.set(key, { ...snap, items: snap.items.filter((i) => !gone.has(i.id)) });
+        }
+      },
+
+      forgetBundle(category) {
+        const accountId = get().query?.accountId;
+        for (const [key, snap] of snapshots) {
+          if (snap.accountId === accountId) snapshots.set(key, { ...snap, bundles: snap.bundles.filter((b) => b.category !== category) });
         }
       },
 

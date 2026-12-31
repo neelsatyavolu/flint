@@ -23,6 +23,12 @@ describe("grouping", () => {
     expect(keys).toEqual(["t3", "t2", "b:notifications", "t1"]);
   });
 
+  it("keeps a date heading's key when mail above it leaves", () => {
+    const old = item(3, { lastDate: NOW - 3 * 86_400_000 });
+    const labels = (items: ReturnType<typeof item>[]) => groupByDate(buildEntries(items, []), NOW).filter((r) => r.kind === "label").map((r) => r.key);
+    expect(labels([item(2), old])).toEqual(labels([item(1), item(2), old]));
+  });
+
   it("inserts a label before each date group", () => {
     const rows = groupByDate(buildEntries([item(1), item(2, { lastDate: NOW - 3 * 86_400_000 })], []), NOW);
     expect(rows.map((r) => r.kind)).toEqual(["label", "thread", "label", "thread"]);
