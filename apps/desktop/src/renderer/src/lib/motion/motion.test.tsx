@@ -147,14 +147,30 @@ describe("useListMotion", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("waits for a new mailbox's own rows, then brings them in without sending the old ones off", () => {
+  it("waits for a new mailbox's own rows, then dissolves into it without moving a row", () => {
     const { rerender } = render(<List keys={["a", "b"]} />);
     calls = [];
     rerender(<List keys={["b", "a"]} list="sent" stale />);
     expect(calls).toHaveLength(0);
     rerender(<List keys={["x", "y"]} list="sent" />);
-    expect(ghosts()).toHaveLength(0);
-    expect(moved()).toEqual([["x", "0px 10px"], ["y", "0px 10px"]]);
+    const out = [{ opacity: 1 }, { opacity: 0 }];
+    const arrive = [{ opacity: 0 }, { opacity: 1 }];
+    expect(calls.map((c) => [c.el.textContent, c.el.hasAttribute("data-ghost"), c.frames])).toEqual([["b", true, out], ["a", true, out], ["x", false, arrive], ["y", false, arrive]]);
+  });
+
+  it("leaves a row alone when both lists have it in the same spot on screen", () => {
+    const { rerender } = render(<List keys={["a", "b"]} />);
+    calls = [];
+    rerender(<List keys={["a", "c"]} list="account" />);
+    expect(moved()).toEqual([["c", undefined]]);
+    // Scrolled down, the same place in the list is another place on screen.
+    scrollTop = 60;
+    rerender(<List keys={["a", "c"]} list="account" />);
+    calls = [];
+    rerender(<List keys={["a", "d"]} list="inbox" />);
+    expect(moved()).toEqual([["a", undefined], ["d", undefined]]);
+    // The old rows fade where they were on screen.
+    expect([...ghosts()].slice(-2).map((g) => (g as HTMLElement).style.transform)).toEqual(["translateY(-60px)", "translateY(0px)"]);
   });
 
   it("copies only the rows in sight when a big batch leaves at once", () => {

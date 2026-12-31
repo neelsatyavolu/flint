@@ -455,6 +455,7 @@ export function ThreadList() {
   return inPane(
     <div
       ref={scrollRef}
+      data-scroller
       className={clsx(styles.scroll, stale && styles.stale)}
       onScroll={onScroll}
       onMouseDown={onPress}
@@ -469,7 +470,7 @@ export function ThreadList() {
       aria-busy={stale || undefined}
       inert={stale || undefined}
     >
-      {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} role="presentation" aria-hidden><RowLabel row={stickyLabel} />{stickyLabel.group && stickyLabel.group.category !== OTHER ? <LabelMenuButton group={stickyLabel.group} onOpen={openLabelMenu} sticky /> : null}</div> : null}
+      {stickyLabel?.kind === "label" ? <div className={clsx("t-label", styles.sticky)} data-pinned-label role="presentation" aria-hidden><RowLabel row={stickyLabel} />{stickyLabel.group && stickyLabel.group.category !== OTHER ? <LabelMenuButton group={stickyLabel.group} onOpen={openLabelMenu} sticky /> : null}</div> : null}
       <div ref={canvasRef} className={styles.canvas} style={{ height: virt.getTotalSize() }} onContextMenu={onCanvasContextMenu}>
         {drop.target ? <div className={styles.dropSection} style={{ top: drop.target.top, height: drop.target.height }} aria-hidden /> : null}
         {items.map((v) => {
