@@ -1,5 +1,6 @@
 .panel { height: 100vh; display: flex; flex-direction: column; overflow: clip; background: var(--plane-2); }
-.main { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: back var(--dur-spring) var(--spring); }
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.returned { animation: back var(--dur-spring) var(--spring); }
 @keyframes back { from { opacity: 0; translate: -16px 0; } 50% { opacity: 1; } }
 .head { flex: none; display: flex; align-items: center; padding: 11px 12px 5px; }
 .hello { flex: none; padding: 12px 14px; border-radius: var(--r-card); background: var(--hover); }
@@ -13,7 +14,8 @@
 .search input::placeholder { color: var(--fg-3); }
 .month { flex: none; padding: 10px 12px 8px; }
 .headless { padding-top: 0; }
-.scroll { flex: 1; min-height: 0; overflow: clip auto; display: flex; flex-direction: column; gap: 14px; padding: 6px 10px 18px; }
+/* No bar: it would take room only on long days, and every row would move over for it. */
+.scroll { flex: 1; min-height: 0; overflow: clip auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 14px; padding: 6px 10px 18px; }
 .scroll > * { flex: none; }
 .filter { display: flex; gap: 6px; padding: 2px 8px 0; }
 .filter button { height: 26px; padding: 0 11px; border: 0; border-radius: var(--r-control); background: var(--hover); font: 500 12.5px / 1 var(--font-ui); color: var(--fg-2); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), scale var(--dur-spring) var(--spring); }

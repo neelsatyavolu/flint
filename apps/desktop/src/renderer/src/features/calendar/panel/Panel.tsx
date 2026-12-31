@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import clsx from "clsx";
 import { CalendarDays, CircleDot, Copy, ExternalLink, Pencil, Plus, Search, Settings2, Trash2, Video, X } from "lucide-react";
 import type { Account, CalendarEvent, CalendarReminder, PendingInvitation } from "@flint/core";
@@ -8,7 +9,7 @@ import { flint } from "../../../lib/api";
 import { getHost, openExternal } from "../../../lib/host";
 import { useSettings } from "../../../lib/hooks";
 import { readStored, writeStored } from "../../../lib/storage";
-import { cascade, canAnimate, SPRING, SPRING_MS } from "../../../lib/motion";
+import { cascade, canAnimate, EASE_OUT, finishMotion } from "../../../lib/motion";
 import { AnchoredMenu, Avatar, Button, IconButton, useToast, type MenuItem } from "../../../ui";
 import { greeting } from "../../home/greeting";
 import { useNow } from "../../home/useNow";
@@ -47,6 +48,8 @@ export function Panel() {
   const [folded, setFolded] = useState(() => readStored(FOLD_KEY) === "1");
   const [picked, setShow] = useState<Show>("all");
   const [setting, setSetting] = useState(false);
+  /** Back from the settings, which is the one time the calendar slides in. */
+  const [returned, setReturned] = useState(false);
   const [me, setMe] = useState<Account | null>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [hits, setHits] = useState<CalendarEvent[]>([]);
@@ -70,24 +73,27 @@ export function Panel() {
   useEffect(() => startCalendar(), []);
   useEffect(() => { void flint.listAccounts().then((all) => setMe(all.find((a) => a.enabled) ?? null), () => undefined); }, []);
   useEffect(() => { ensureDays(addMonths(day, -1), addDays(day, prefs.panelDays + 31)); }, [day, prefs.panelDays]);
-  // The list moves in one piece from the side the new day lies on; a filter only settles it.
+  // Another day's list fades in where it stands: rows that move sideways are hard to read.
   const list = useRef<HTMLDivElement>(null);
   const was = useRef({ day, show });
-  const move = useRef<Animation | null>(null);
+  const fade = useRef<Animation | null>(null);
   useLayoutEffect(() => {
-    const by = day === was.current.day ? 0 : day > was.current.day ? 1 : -1;
     const filtered = show !== was.current.show;
+    const moved = day !== was.current.day;
     was.current = { day, show };
-    if (!list.current || !canAnimate() || (!by && !filtered)) return;
+    if (!list.current || !canAnimate() || (!moved && !filtered)) return;
     if (filtered) return cascade([...list.current.querySelectorAll("[data-agenda-day]")].slice(0, 8), { y: 8, step: 22 });
-    move.current?.cancel();
-    move.current = list.current.animate([{ opacity: 0.3, translate: `${by * 14}px 0` }, { opacity: 1, offset: 0.4 }, { opacity: 1, translate: "0 0" }], { duration: SPRING_MS, easing: SPRING });
+    fade.current?.cancel();
+    fade.current = list.current.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: EASE_OUT });
   }, [day, show]);
-  // Each opening starts from today, and asks for what changed while the panel was away.
-  useEffect(() => host()?.onShown(() => {
-    if (!calendarStore.getState().draft) { goDay(dayOf(Date.now())); closeRail(); setQuery(null); setSetting(false); }
-    void reloadCalendar();
-  }), []);
+  // Each opening starts from today, already in place: it goes back while the panel is away, and nothing moves once it shows.
+  const reset = useRef(() => {
+    if (calendarStore.getState().draft) return;
+    flushSync(() => { goDay(dayOf(Date.now())); closeRail(); setQuery(null); setSetting(false); setReturned(false); });
+    scroll.current?.scrollTo({ top: 0 });
+    finishMotion();
+  });
+  useEffect(() => host()?.onShown(() => { reset.current(); void reloadCalendar(); }), []);
   const save = async (d: EventDraft, notify: boolean): Promise<boolean> => {
     closeRail();
     if (d.original) { const patch = patchOf(d); if (Object.keys(patch).length) actions.tryChange(d.original, patch); return true; }
@@ -114,6 +120,7 @@ export function Panel() {
     if (action === "save") { const { draft, notify } = JSON.parse(what) as { draft: EventDraft; notify: boolean }; void save(draft, notify); return; }
     if (action === "remind") { const { reminder, draft } = JSON.parse(what) as { reminder: Parameters<typeof actions.remind>[0]; draft: EventDraft }; void actions.remind(reminder, draft); return; }
     closeRail();
+    if (action === "hidden") return reset.current();
     if (action === "delete" && event) actions.tryRemove(event);
   }), []);
   /** Anything else pressed in the panel closes the card, and so does scrolling its row away. */
@@ -130,7 +137,7 @@ export function Panel() {
       if (e.key !== "Escape" || document.querySelector('[role="menu"], [role="dialog"]')) return;
       e.preventDefault();
       if (calendarStore.getState().draft || calendarStore.getState().openId) closeRail();
-      else if (setting) setSetting(false);
+      else if (setting) { setSetting(false); setReturned(true); }
       else if (query !== null) setQuery(null);
       else void host()?.hide();
     };
@@ -174,9 +181,9 @@ export function Panel() {
   return (
     <div className={styles.panel} onPointerDownCapture={(e) => press(e.target)} onWheel={() => { if (openId) closeRail(); }}>
       {setting ? (
-        <PanelSettings onBack={() => setSetting(false)} onFlint={() => inFlint("settings", "calendars")} />
+        <PanelSettings onBack={() => { setSetting(false); setReturned(true); }} onFlint={() => inFlint("settings", "calendars")} />
       ) : (
-        <div className={styles.main}>
+        <div className={clsx(styles.main, returned && styles.returned)}>
           {query !== null ? (
             <header className={styles.head}>
               <div className={styles.search}>

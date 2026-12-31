@@ -39,3 +39,9 @@ export function originFor(placement: string): string {
   const horizontal = side === "left" ? "right" : side === "right" ? "left" : align === "end" ? "right" : align === "start" ? "left" : "center";
   return `${vertical} ${horizontal}`;
 }
+
+/** Puts everything that is on its way in its place at once, for a window that is about to be seen. Endless motion is left alone. */
+export function finishMotion(): void {
+  if (typeof document.getAnimations !== "function") return;
+  for (const run of document.getAnimations()) if (Number.isFinite(run.effect?.getComputedTiming().endTime ?? Infinity)) run.finish();
+}
