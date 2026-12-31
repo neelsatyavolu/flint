@@ -10,12 +10,14 @@ import styles from "./MiniMonth.module.css";
 
 const DOTS = 3;
 const monthOf = (day: string): string => `${day.slice(0, 8)}01`;
+const weekOf = (day: string, first: number): string => weeksOf(monthOf(day), first).find((w) => day <= addDays(w, 6))!;
+type Page = { month: string; week: string; day: string; by: number; turns: number; gone: { month: string; day: string; at: number } | null };
 
 /**
  * A small month with a dot for each calendar that has something that day. Arrow keys move by day and week. Another month
  * slides in from the side it lies on; folding it to one week slides the other weeks away behind it.
  */
-export function MiniMonth({ day, today, first, events, colors, onPick, folded = false, onFold, large, plain, actions, weekNumbers, markers = [], days: inView, onDouble }: {
+export function MiniMonth({ day, today, first, events, colors, onPick, folded = false, onFold, large, plain, lead, actions, weekNumbers, markers = [], days: inView, onDouble }: {
   day: string; today: string; first: number; events: CalendarEvent[]; colors: Map<string, string>; onPick: (day: string) => void;
   /** Only the chosen day's week. */
   folded?: boolean; onFold?: () => void;
@@ -23,6 +25,8 @@ export function MiniMonth({ day, today, first, events, colors, onPick, folded = 
   large?: boolean;
   /** Only the name and the arrows, which then move by day. */
   plain?: boolean;
+  /** A button that comes and goes, before the arrows so they never move. */
+  lead?: ReactNode;
   /** Buttons after the arrows. */
   actions?: ReactNode;
   weekNumbers?: boolean; markers?: { date: string; label: string }[];
@@ -33,22 +37,27 @@ export function MiniMonth({ day, today, first, events, colors, onPick, folded = 
   const [shown, setShown] = useState({ month: monthOf(day), day });
   if (shown.day !== day) setShown({ month: monthOf(day), day });
   const month = folded || plain ? monthOf(day) : shown.month;
-  const [page, setPage] = useState<{ month: string; gone: string | null; goneAt: number; by: number }>({ month, gone: null, goneAt: 0, by: 0 });
+  const week = weekOf(day, first);
+  // What the grid shows. Folded, it turns by week, and stays put for a day of the same week in another month.
+  const [page, setPage] = useState<Page>({ month, week, day, by: 0, turns: 0, gone: null });
   const lastAt = useRef(0);
-  if (page.month !== month) setPage({ month, gone: page.month, goneAt: lastAt.current, by: month > page.month ? 1 : -1 });
+  const turned = folded ? page.week !== week || !weeksOf(page.month, first).includes(week) : page.month !== month;
+  if (turned) setPage({ month, week, day, by: (folded && page.week !== week ? week > page.week : month > page.month) ? 1 : -1, turns: page.turns + 1, gone: { month: page.month, day: page.day, at: lastAt.current } });
+  else if (page.day !== day) setPage({ ...page, week, day, by: day > page.day ? 1 : -1 });
   useEffect(() => {
     if (!page.gone) return;
     const t = setTimeout(() => setPage((p) => ({ ...p, gone: null })), SPRING_MS);
     return () => clearTimeout(t);
-  }, [page.gone, page.month]);
+  }, [page.gone, page.turns]);
 
   const box = useRef<HTMLDivElement>(null);
   useGlide(box, 'button[aria-pressed="true"] > span:first-child');
-  const weeks = useMemo(() => weeksOf(month, first), [month, first]);
+  const weeks = useMemo(() => weeksOf(page.month, first), [page.month, first]);
   const row = Math.max(0, weeks.findIndex((w) => day >= w && day <= addDays(w, 6)));
   useEffect(() => { lastAt.current = folded ? row : 0; });
+  const gone = page.gone?.month;
   const dots = useMemo(() => {
-    const [from, to] = [weeksOf(page.gone && page.gone < month ? page.gone : month, first)[0]!, addDays(weeksOf(page.gone && page.gone > month ? page.gone : month, first).at(-1)!, 6)];
+    const [from, to] = [weeksOf(gone && gone < page.month ? gone : page.month, first)[0]!, addDays(weeksOf(gone && gone > page.month ? gone : page.month, first).at(-1)!, 6)];
     const map = new Map<string, Set<string>>();
     for (const e of events) {
       const [a, b] = daysOf(e);
@@ -60,7 +69,7 @@ export function MiniMonth({ day, today, first, events, colors, onPick, folded = 
       }
     }
     return map;
-  }, [events, month, page.gone, first, colors]);
+  }, [events, page.month, gone, first, colors]);
 
   const pick = (d: string) => { onPick(d); requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`button[data-day="${d}"]`)?.focus()); };
   const key = (e: KeyboardEvent) => {
@@ -85,6 +94,7 @@ export function MiniMonth({ day, today, first, events, colors, onPick, folded = 
         {onFold && !plain ? (
           <button type="button" className={clsx(styles.name, styles.folder)} aria-expanded={!folded} aria-label={`${dayText(month, { month: "long", year: "numeric" })}, ${folded ? "show the month" : "show only the week"}`} onClick={onFold}><b key={month} className={styles.turn}>{name}</b><ChevronUp size={13} strokeWidth={1.75} /></button>
         ) : <span className={styles.name}><b key={plain ? day : month} className={styles.turn}>{name}</b></span>}
+        {lead}
         <IconButton label={`Previous ${unit}`} onClick={() => step(-1)}><ChevronLeft size={15} strokeWidth={1.5} /></IconButton>
         <IconButton label={`Next ${unit}`} onClick={() => step(1)}><ChevronRight size={15} strokeWidth={1.5} /></IconButton>
         {actions}
@@ -93,14 +103,14 @@ export function MiniMonth({ day, today, first, events, colors, onPick, folded = 
         <>
           <div className={styles.names} aria-hidden="true">{range(weeks[0]!, 7).map((d) => <span key={d}>{dayText(d, { weekday: "narrow" })}</span>)}</div>
           <div className={styles.window} role="group" aria-label="Pick a day" onKeyDown={key}>
-            <div key={month} className={clsx(styles.page, page.by !== 0 && styles.enter)}>
+            <div key={page.turns} className={clsx(styles.page, page.turns > 0 && styles.enter)}>
               <div className={styles.weeks}>
                 {weeks.map((w, n) => (
                   <div key={w} className={styles.week} inert={(folded && n !== row) || undefined} data-week={weekNumbers ? weekNumber(addDays(w, 3)) : undefined}>
                     {range(w, 7).map((d) => {
                       const marker = markers.find((m) => m.date === d);
                       return (
-                        <button key={d} type="button" data-day={d} tabIndex={d === day || (!reachable && d === weeks[0]) ? 0 : -1} aria-label={`${dayText(d)}${marker ? `, ${marker.label}` : ""}`} aria-current={d === today ? "date" : undefined} aria-pressed={d === day} title={marker?.label} className={look(d, month)} onClick={() => onPick(d)} onDoubleClick={() => onDouble?.(d)}>{face(d, month)}</button>
+                        <button key={d} type="button" data-day={d} tabIndex={d === day || (!reachable && d === weeks[0]) ? 0 : -1} aria-label={`${dayText(d)}${marker ? `, ${marker.label}` : ""}`} aria-current={d === today ? "date" : undefined} aria-pressed={d === day} title={marker?.label} className={look(d, page.month)} onClick={() => onPick(d)} onDoubleClick={() => onDouble?.(d)}>{face(d, page.month)}</button>
                       );
                     })}
                   </div>
@@ -108,7 +118,7 @@ export function MiniMonth({ day, today, first, events, colors, onPick, folded = 
               </div>
             </div>
             {page.gone ? (
-              <div key={`gone${page.gone}`} className={clsx(styles.page, styles.leave)} aria-hidden="true"><div className={styles.weeks} style={{ "--at": page.goneAt } as CSSProperties}>{weeksOf(page.gone, first).map((w) => <div key={w} className={styles.week}>{range(w, 7).map((d) => <div key={d} className={look(d, page.gone!)}>{face(d, page.gone!)}</div>)}</div>)}</div></div>
+              <div key={`gone${page.turns}`} className={clsx(styles.page, styles.leave)} aria-hidden="true"><div className={styles.weeks} style={{ "--at": page.gone.at } as CSSProperties}>{weeksOf(page.gone.month, first).map((w) => <div key={w} className={styles.week}>{range(w, 7).map((d) => <div key={d} data-on={d === page.gone!.day || undefined} className={look(d, page.gone!.month)}>{face(d, page.gone!.month)}</div>)}</div>)}</div></div>
             ) : null}
           </div>
         </>

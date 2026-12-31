@@ -70,16 +70,18 @@ export function Panel() {
   useEffect(() => startCalendar(), []);
   useEffect(() => { void flint.listAccounts().then((all) => setMe(all.find((a) => a.enabled) ?? null), () => undefined); }, []);
   useEffect(() => { ensureDays(addMonths(day, -1), addDays(day, prefs.panelDays + 31)); }, [day, prefs.panelDays]);
-  // The list comes in from the side the new day lies on, day after day; a filter only settles it.
+  // The list moves in one piece from the side the new day lies on; a filter only settles it.
+  const list = useRef<HTMLDivElement>(null);
   const was = useRef({ day, show });
+  const move = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     const by = day === was.current.day ? 0 : day > was.current.day ? 1 : -1;
     const filtered = show !== was.current.show;
     was.current = { day, show };
-    if (!canAnimate() || (!by && !filtered)) return;
-    const parts = [...(scroll.current?.querySelectorAll("[data-agenda-day]") ?? [])].slice(0, 8);
-    if (filtered) return cascade(parts, { y: 8, step: 22 });
-    parts.forEach((el, i) => el.animate([{ opacity: 0, translate: `${by * 28}px 0` }, { opacity: 1, offset: 0.5 }, { opacity: 1, translate: "0 0" }], { duration: SPRING_MS, delay: i * 26, easing: SPRING, fill: "backwards" }));
+    if (!list.current || !canAnimate() || (!by && !filtered)) return;
+    if (filtered) return cascade([...list.current.querySelectorAll("[data-agenda-day]")].slice(0, 8), { y: 8, step: 22 });
+    move.current?.cancel();
+    move.current = list.current.animate([{ opacity: 0.3, translate: `${by * 14}px 0` }, { opacity: 1, offset: 0.4 }, { opacity: 1, translate: "0 0" }], { duration: SPRING_MS, easing: SPRING });
   }, [day, show]);
   // Each opening starts from today, and asks for what changed while the panel was away.
   useEffect(() => host()?.onShown(() => {
@@ -160,9 +162,9 @@ export function Panel() {
     <div className={styles.empty}><CalendarDays size={22} strokeWidth={1.5} /><p>No calendars yet.</p><Button variant="primary" onClick={() => inFlint("settings", "calendars")}>Add a calendar</Button></div>
   );
   const fold = () => { writeStored(FOLD_KEY, folded ? "0" : "1"); setFolded(!folded); };
+  const back = day !== today ? <IconButton label="Go to today" onClick={() => pick(today)}><CircleDot {...I} /></IconButton> : null;
   const tools = (
     <>
-      {day !== today ? <IconButton label="Go to today" onClick={() => pick(today)}><CircleDot {...I} /></IconButton> : null}
       <i className={styles.gap} />
       <IconButton label="New event" onClick={create}><Plus {...I} /></IconButton>
       <IconButton label="Search or go to a date" onClick={() => setQuery("")}><Search {...I} /></IconButton>
@@ -192,7 +194,7 @@ export function Panel() {
           ) : (
             <>
               <div className={clsx(styles.month, query !== null && styles.headless)}>
-                <MiniMonth large plain={!has("month")} day={day} today={today} first={first} events={has("dots") ? shown : NO_EVENTS} colors={colors} folded={folded} onFold={fold} markers={prefs.markers} weekNumbers={prefs.weekNumbers} onPick={pick} onDouble={(d) => startDraft(newDraft({ start: at(d, 540) }, prefs))} actions={tools} />
+                <MiniMonth large plain={!has("month")} day={day} today={today} first={first} events={has("dots") ? shown : NO_EVENTS} colors={colors} folded={folded} onFold={fold} markers={prefs.markers} weekNumbers={prefs.weekNumbers} onPick={pick} onDouble={(d) => startDraft(newDraft({ start: at(d, 540) }, prefs))} lead={back} actions={tools} />
               </div>
               <div ref={scroll} className={styles.scroll}>
                 {has("greeting") ? (
@@ -203,7 +205,7 @@ export function Panel() {
                 ) : null}
                 {has("invitations") ? <Pending compact list={pending} onAnswer={(p, r) => void actions.answerPending(p, r)} onOpen={showPending} /> : null}
                 {filters ? <div className={styles.filter} role="group" aria-label="Show">{SHOWS.map((s) => <button key={s.value} type="button" aria-pressed={show === s.value} onClick={() => setShow(s.value)}>{s.label}</button>)}</div> : null}
-                <Agenda compact days={days} now={now} events={show === "reminders" ? NO_EVENTS : shown} reminders={show === "events" ? [] : reminders} colors={colors} openId={openId} noPlaces={!has("places")} hideEmpty={prefs.hideEmptyDays} onHideEmpty={() => void update({ calendar: { hideEmptyDays: true } })} onOpen={toggle} onMenu={(event, p) => setMenu({ ...p, event })} onCheck={(r: CalendarReminder, done) => void actions.check(r, done)} empty={ready ? <p className={styles.none}>Nothing planned for the next {prefs.panelDays} days.</p> : null} />
+                <div ref={list}><Agenda compact days={days} now={now} events={show === "reminders" ? NO_EVENTS : shown} reminders={show === "events" ? [] : reminders} colors={colors} openId={openId} noPlaces={!has("places")} hideEmpty={prefs.hideEmptyDays} onHideEmpty={() => void update({ calendar: { hideEmptyDays: true } })} onOpen={toggle} onMenu={(event, p) => setMenu({ ...p, event })} onCheck={(r: CalendarReminder, done) => void actions.check(r, done)} empty={ready ? <p className={styles.none}>Nothing planned for the next {prefs.panelDays} days.</p> : null} /></div>
               </div>
               {prefs.zones.length && has("clocks") ? <WorldClocks zones={prefs.zones} now={now} /> : null}
             </>
