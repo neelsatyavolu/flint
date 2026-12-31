@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createFlintService } from "@flint/core";
-import { commandDirs, refreshCommand, wrapperScript } from "@flint/core/agent/command";
+import { commandDirs, commandTaken, refreshCommand, wrapperScript } from "@flint/core/agent/command";
 import { refreshSkill } from "@flint/core/agent/skill";
 import { codesPaths } from "@flint/core/codes/contract";
 import { nativeHostWrapperScript, refreshHostWrapper } from "@flint/core/codes/helper/files";
@@ -67,12 +67,18 @@ function bundledExtensionDir(): string {
 }
 /** The penfold command and the browser helper hold the app's path, which changes when an update renames the app or the user moves it. */
 function refreshInstalledPaths(dataDir: string): void {
+  const log = logger("main");
+  // Each on its own: a command folder that can't be written to must not leave the browser helper pointing at the old app.
   try {
     const written = refreshCommand(commandDirs(), wrapperScript(process.execPath, bundledCliPath(), true));
-    if (refreshHostWrapper(codesPaths(dataDir).wrapperPath, nativeHostWrapperScript(process.execPath, bundledCliPath(), true))) written.push("browser helper");
-    if (written.length) logger("main").info("pointed installed commands at this app", { written });
+    if (written.length) log.info("pointed installed commands at this app", { written });
   } catch (err) {
-    logger("main").warn("could not refresh the installed commands", { message: String(err) });
+    log.warn("could not refresh the installed commands", { message: String(err) });
+  }
+  try {
+    if (refreshHostWrapper(codesPaths(dataDir).wrapperPath, nativeHostWrapperScript(process.execPath, bundledCliPath(), true))) log.info("pointed the browser helper at this app");
+  } catch (err) {
+    log.warn("could not refresh the browser helper", { message: String(err) });
   }
 }
 type SuspendableService = FlintService & { suspend?: () => void; setActive?: (active: boolean) => void };
@@ -374,13 +380,13 @@ async function main(): Promise<void> {
     );
     // Keep an installed penfold skill in step with this version's command without blocking startup.
     setImmediate(() => {
+      if (app.isPackaged) refreshInstalledPaths(dataDir);
       try {
-        const changed = refreshSkill(homedir(), app.getVersion());
+        const changed = refreshSkill(homedir(), app.getVersion(), commandTaken(commandDirs()));
         if (changed) log.info("refreshed the penfold agent skill", { changed });
       } catch (err) {
         log.warn("could not refresh the penfold agent skill", { message: String(err) });
       }
-      if (app.isPackaged) refreshInstalledPaths(dataDir);
     });
   }
 

@@ -27,6 +27,14 @@ function ours(path: string): string | null {
   return WRITTEN_BY_US.test(body) ? body : null;
 }
 
+/** True when running `penfold` would start someone else's program: the old name is then the safe one to use. */
+export function commandTaken(dirs: readonly string[]): boolean {
+  return dirs.some((dir) => {
+    const path = join(dir, COMMAND_NAME);
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined && ours(path) === null;
+  });
+}
+
 /**
  * Points commands installed earlier at the app's current path, which changes when the app is renamed or moved, and adds
  * `penfold` beside an old `flint`. Installs nothing where nothing was installed. Returns the paths it wrote.

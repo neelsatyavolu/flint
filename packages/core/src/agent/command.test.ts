@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nativeHostWrapperScript, refreshHostWrapper } from "../codes/helper/files";
-import { refreshCommand, wrapperScript } from "./command";
+import { commandTaken, refreshCommand, wrapperScript } from "./command";
 
 const OLD = `#!/bin/sh\n# Installed by Flint. Run "Install flint command" in Settings to refresh it.\nELECTRON_RUN_AS_NODE=1 exec '/Applications/Flint.app/Contents/MacOS/Flint' '/Applications/Flint.app/Contents/Resources/cli/flint.js' "$@"\n`;
 const NOW = wrapperScript("/Applications/Penfold.app/Contents/MacOS/Penfold", "/Applications/Penfold.app/Contents/Resources/cli/flint.js", true);
@@ -31,6 +31,9 @@ describe("refreshCommand", () => {
     writeFileSync(join(d, "penfold"), "#!/bin/sh\necho someone else\n");
     expect(refreshCommand([d], NOW)).toEqual([join(d, "flint")]);
     expect(read(d, "penfold")).toContain("someone else");
+    expect(commandTaken([d])).toBe(true);
+    writeFileSync(join(d, "penfold"), NOW);
+    expect(commandTaken([d, dir()])).toBe(false);
   });
 });
 

@@ -66,6 +66,9 @@ describe("penfold agent skill", () => {
       mkdirSync(join(h, dir, "flint"), { recursive: true });
       writeFileSync(old(dir), body);
     }
+    // With someone else's `penfold` command in the way, the old skill keeps calling `flint`.
+    expect(refreshSkill(h, "1.5.0", true)).toBe(0);
+    expect(existsSync(old(".claude/skills"))).toBe(true);
     expect(refreshSkill(h, "1.5.0")).toBe(1);
     expect(existsSync(join(h, ".claude/skills/flint"))).toBe(false);
     expect(readFileSync(skillFile(h, ".claude/skills"), "utf8")).toContain("name: penfold");

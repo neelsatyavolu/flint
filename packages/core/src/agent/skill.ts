@@ -165,14 +165,17 @@ export function removeSkill(home: string): AgentSkillStatus {
   return skillStatus(home);
 }
 
-/** Rewrites installed copies from an older Penfold so the skill matches the current command. Returns how many changed. */
-export function refreshSkill(home: string, version: string): number {
+/**
+ * Rewrites installed copies from an older Penfold so the skill matches the current command. Returns how many changed.
+ * With `keepOld`, skills from before the rename stay: they call `flint`, which still works when `penfold` is someone else's.
+ */
+export function refreshSkill(home: string, version: string, keepOld = false): number {
   let changed = 0;
   for (const t of SKILL_TARGETS) {
     const skillDir = join(home, t.dir, SKILL_NAME);
     const file = join(skillDir, "SKILL.md");
     const old = join(home, t.dir, OLD_SKILL_NAME);
-    if (isOurSkill(join(old, "SKILL.md"), OLD_MARKER) && (!existsSync(file) || isOurSkill(file))) {
+    if (!keepOld && isOurSkill(join(old, "SKILL.md"), OLD_MARKER) && (!existsSync(file) || isOurSkill(file))) {
       writeSkill(skillDir, skillMarkdown(version));
       deleteSkill(old, OLD_MARKER);
       changed += 1;

@@ -31,7 +31,15 @@ export function codesHelperApi(ctx: ServiceContext): CodesHelperApi {
    */
   const copyRecord = join(ctx.platform.dataDir, "extension-copy");
   const recorded = (): boolean => existsSync(copyRecord);
-  const copyDir = recorded() && readFileSync(copyRecord, "utf8").trim() === oldExtensionCopyDir(home) ? oldExtensionCopyDir(home) : extensionCopyDir(home);
+  const recordedDir = (): string | null => {
+    try {
+      return readFileSync(copyRecord, "utf8").trim();
+    } catch (error) {
+      log.warn("couldn't read where the extension was copied", { reason: (error as Error).message });
+      return null;
+    }
+  };
+  const copyDir = recorded() && recordedDir() === oldExtensionCopyDir(home) ? oldExtensionCopyDir(home) : extensionCopyDir(home);
   /** The Documents copy once Install made it, else the folder in the app. */
   const extensionDir = (): string | null => (recorded() && hasExtension(copyDir) ? copyDir : bundledDir());
   /** Copies the bundled extension to Documents. Failure is logged, not thrown: the steps then show the folder in the app. */

@@ -190,6 +190,12 @@ describe("extension copy in Documents", () => {
     expect(existsSync(join(root, "data", "extension-copy"))).toBe(false);
   });
 
+  it("starts when the record of the copy can't be read", () => {
+    const { restart, root } = withBuiltExtension();
+    mkdirSync(join(root, "data", "extension-copy"), { recursive: true });
+    expect(() => restart()).not.toThrow();
+  });
+
   it("still installs the helper when the copy can't be made", async () => {
     const { api, home, root } = withBuiltExtension();
     writeFileSync(join(home, "Documents"), "not a folder");
