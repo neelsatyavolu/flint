@@ -9,6 +9,7 @@ export const CHANNELS = {
   mailLinksTake: "flint:mail-links-take",
   menu: "flint:menu",
   revealExtension: "flint:reveal-extension",
+  claudeDesktop: "flint:claude-desktop",
   /** Set up iPhone (Settings > Devices). The window invokes these; main answers events on pairingEvent. */
   pairingStart: "flint:pairing-start",
   pairingApprove: "flint:pairing-approve",

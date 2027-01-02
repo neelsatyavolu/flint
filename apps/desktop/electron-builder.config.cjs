@@ -49,6 +49,9 @@ if (!calendarHelperBuilt) process.stderr.write("[electron-builder] apps/calendar
 const extensionBuilt = fs.existsSync(path.join(__dirname, "../browser-extension/dist/chromium/manifest.json"));
 if (!extensionBuilt) process.stderr.write("[electron-builder] apps/browser-extension/dist is missing: building without the browser extension (pnpm --filter @flint/browser-extension build)\n");
 
+const claudeBuilt = fs.existsSync(path.join(__dirname, "../claude-desktop/dist/penfold.mcpb"));
+if (!claudeBuilt) process.stderr.write("[electron-builder] apps/claude-desktop/dist is missing: building without the Claude Desktop extension (pnpm --filter @flint/claude-desktop build)\n");
+
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   // Keeps the ID it had as Flint: updates, macOS permissions and the keychain all go by it.
@@ -79,6 +82,8 @@ module.exports = {
     // Reads and changes the calendars and reminders set up in macOS.
     ...(calendarHelperBuilt ? [{ from: "../calendar-helper/dist/FlintCalendars", to: "calendar/FlintCalendars" }] : []),
     ...(extensionBuilt ? [{ from: "../browser-extension/dist", to: "browser-extension" }] : []),
+    // The extension and skill for Claude Desktop, opened from Settings.
+    ...(claudeBuilt ? [{ from: "../claude-desktop/dist", to: "claude" }] : []),
   ],
   protocols: [{ name: "Mail link", schemes: ["mailto"] }, { name: "Penfold link", schemes: ["penfold", "flint"] }],
   // The update feed: electron-builder writes app-update.yml into the app and latest-mac.yml next to the

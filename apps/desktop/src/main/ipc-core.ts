@@ -14,6 +14,12 @@ export function extensionFolder(extensionDir: string | null, family: unknown): s
   return join(extensionDir, family);
 }
 
+/** The file to hand to Claude Desktop, or null for anything else. */
+export function claudeDesktopFile(dir: string, what: unknown): string | null {
+  if (what === "extension") return join(dir, "penfold.mcpb");
+  return what === "skill" ? join(dir, "penfold-skill.zip") : null;
+}
+
 /** Validates the raw arguments of a 'flint:call' invocation. Throws on anything unexpected. */
 export function parseCall(method: unknown, args: unknown): ParsedCall {
   if (typeof method !== "string" || !METHOD_SET.has(method) || !Array.isArray(args)) {

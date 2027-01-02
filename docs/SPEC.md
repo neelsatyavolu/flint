@@ -184,13 +184,13 @@ Porchlight (porchlight.xanom.co) is the owner's delivery tracker. The returned `
 - `GET /v1/events` → server-sent events of `FlintEvent` (excluding `ai` chunks of runs the agent didn't start).
 - When the app isn't running, the CLI prints "Penfold isn't running. Open Penfold, then try again." and exits 2.
 - CLI commands (all support `--json`; human output is compact tables; `--as <agent-name>` labels activity, default from `FLINT_AGENT` env or `cli`):
-  - `flint status` · `flint accounts`
-  - `flint list [--view inbox|pinned|sent|drafts|archive|trash|spam|snoozed] [--account <email>] [--unread] [--focused] [--category people|notifications|newsletters] [--limit N]`
-  - `flint read <threadId> [--raw]` (prints messages as text; HTML converted to readable text) · `flint search "<query>" [--limit N]`
-  - `flint draft --to a@b --subject s --body "text" [--cc ..] [--bcc ..] [--account email] [--body-file path]` · `flint reply <threadId> --body "..." [--all]` · `flint forward <threadId> --to ..`
-  - `flint send <draftId> [--at "2026-10-26 09:00"]` · `flint send --to .. --subject .. --body ..` (draft + send in one)
-  - `flint archive|trash|pin|unpin|read|unread|spam <threadId...>` · `flint snooze <threadId> <when>` (`2h`, `tomorrow`, ISO date) · `flint move <threadId> <folder>`
-  - `flint receipts [<trackedId>]` · `flint summarize <threadId>` · `flint ask "<question>"` · `flint watch` (stream events as JSON lines) · `flint activity`
+  - `penfold status` · `penfold accounts`
+  - `penfold list [--view inbox|pinned|sent|drafts|archive|trash|spam|snoozed] [--account <email>] [--unread] [--focused] [--category people|notifications|newsletters] [--limit N]`
+  - `penfold read <threadId> [--raw]` (prints messages as text; HTML converted to readable text) · `penfold search "<query>" [--limit N]`
+  - `penfold draft --to a@b --subject s --body "text" [--cc ..] [--bcc ..] [--account email] [--body-file path]` · `penfold reply <threadId> --body "..." [--all]` · `penfold forward <threadId> --to ..`
+  - `penfold send <draftId> [--at "2026-10-26 09:00"]` · `penfold send --to .. --subject .. --body ..` (draft + send in one)
+  - `penfold archive|trash|pin|unpin|read|unread|spam <threadId...>` · `penfold snooze <threadId> <when>` (`2h`, `tomorrow`, ISO date) · `penfold move <threadId> <folder>`
+  - `penfold receipts [<trackedId>]` · `penfold summarize <threadId>` · `penfold ask "<question>"` · `penfold watch` (stream events as JSON lines) · `penfold activity`
 - If `<dataDir>/agent.sock` would exceed the Unix socket path limit, the server uses a short fallback path (`agentPaths(dataDir)`); the CLI resolves the same way, so nothing needs configuring.
 - Installing the CLI: Settings → Agents → "Install penfold command" symlinks `/usr/local/bin/flint` (or `~/.local/bin/flint` when not writable) to the bundled CLI.
 

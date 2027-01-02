@@ -6,12 +6,12 @@ const base = { allDay: false, startDate: null, endDate: null };
 
 describe("inviteFormat", () => {
   it("formats a same-day range, dropping the shared AM/PM", () => {
-    const t = whenText({ ...base, start: local(2026, 10, 27, 15), end: local(2026, 10, 27, 15, 45) });
+    const t = whenText({ ...base, start: local(2026, 10, 27, 15), end: local(2026, 10, 27, 15, 45) }, local(2026, 10, 25));
     expect(t).toMatch(/Oct 27 · 3 to 3:45 PM$/);
   });
   it("formats all-day single and multi-day events from the date strings", () => {
-    expect(whenText({ start: 0, end: 0, allDay: true, startDate: "2026-10-27", endDate: "2026-10-28" })).toMatch(/Oct 27, all day$/);
-    expect(whenText({ start: 0, end: 0, allDay: true, startDate: "2026-10-27", endDate: "2026-10-30" })).toMatch(/Oct 27 to .*Oct 29$/);
+    expect(whenText({ start: 0, end: 0, allDay: true, startDate: "2026-10-27", endDate: "2026-10-28" }, local(2026, 10, 25))).toMatch(/Oct 27, all day$/);
+    expect(whenText({ start: 0, end: 0, allDay: true, startDate: "2026-10-27", endDate: "2026-10-30" }, local(2026, 10, 25))).toMatch(/Oct 27 to .*Oct 29$/);
   });
   it("durations", () => {
     expect(durationText({ ...base, start: 0, end: 45 * 60_000 })).toBe("45 min");

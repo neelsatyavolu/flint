@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { shortcuts } from "../../lib/shortcuts";
 import { escapeStep } from "../../shell/useGlobalShortcuts";
@@ -166,5 +166,28 @@ describe("Agents: skill for AI agents", () => {
     expect(screen.getAllByText("Not on this Mac")).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(await screen.findByRole("button", { name: "Add to all agents" })).toBeTruthy();
+  });
+});
+
+describe("Agents: Claude Desktop", () => {
+  afterEach(() => { delete (window as { flintHost?: unknown }).flintHost; });
+
+  it("opens the extension in Claude, then shows the skill to upload", async () => {
+    const claudeDesktop = vi.fn(async () => {});
+    (window as { flintHost?: unknown }).flintHost = { platform: "darwin", claudeDesktop };
+    mount({ section: "agents" });
+    const add = await screen.findByRole("button", { name: "Add extension" });
+    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(add);
+    expect(await screen.findByText(/Choose Install in Claude/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show skill" }));
+    expect(await screen.findByText(/upload penfold-skill\.zip/)).toBeTruthy();
+    expect(claudeDesktop.mock.calls).toEqual([["extension"], ["skill"]]);
+  });
+
+  it("names the penfold command in the quick start", async () => {
+    mount({ section: "agents" });
+    expect(await screen.findByText(/penfold list --unread --json/)).toBeTruthy();
+    expect(screen.queryByText(/\bflint (list|read|draft)\b/)).toBeNull();
   });
 });

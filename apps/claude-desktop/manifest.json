@@ -1,0 +1,23 @@
+{
+  "manifest_version": "0.3",
+  "name": "penfold",
+  "display_name": "Penfold",
+  "version": "0.0.0",
+  "description": "Read, search, triage and draft your mail in Penfold.",
+  "long_description": "Lets Claude run the `penfold` command on this Mac, so it works with the same accounts and mail you see in Penfold.\n\nPenfold has to be open. What Claude may change or send is set in Penfold under Settings → Agents, and everything it does is listed in Agent activity.",
+  "author": { "name": "Xanom", "url": "https://penfoldmail.com" },
+  "homepage": "https://penfoldmail.com",
+  "icon": "icon.png",
+  "license": "MIT",
+  "privacy_policies": ["https://penfoldmail.com/privacy"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.mjs"] }
+  },
+  "tools": [
+    { "name": "penfold_read", "description": "Look at mail: list, read, search, drafts, receipts and more" },
+    { "name": "penfold_act", "description": "Change mail: archive, snooze, draft, reply, send and more" }
+  ],
+  "compatibility": { "platforms": ["darwin"], "runtimes": { "node": ">=18.0.0" } }
+}

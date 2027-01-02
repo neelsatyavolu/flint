@@ -14,6 +14,8 @@ export type FlintHost = {
   onMenu(cb: (action: string, arg?: string) => void): () => void;
   /** Opens the bundled browser extension folder in Finder. */
   revealExtension?(family: "chromium" | "firefox"): Promise<void>;
+  /** Opens the Penfold extension in Claude Desktop, or shows the skill to upload there in Finder. */
+  claudeDesktop?(what: "extension" | "skill"): Promise<void>;
   /** Set up iPhone. Missing in the web build and in older preloads. */
   pairing?: {
     start(): Promise<void>;

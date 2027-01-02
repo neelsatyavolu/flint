@@ -24,7 +24,7 @@ export function emit<T>(ctx: Ctx, data: T, human: (d: T) => string): void {
 }
 
 export function parseId(raw: string, what = "thread id"): number {
-  if (!/^\d+$/.test(raw) || Number(raw) <= 0) throw new FlintError("invalid", `"${raw}" isn't a ${what}. Use a number from "flint list".`);
+  if (!/^\d+$/.test(raw) || Number(raw) <= 0) throw new FlintError("invalid", `"${raw}" isn't a ${what}. Use a number from "penfold list".`);
   return Number(raw);
 }
 

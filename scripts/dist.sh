@@ -72,6 +72,7 @@ if [ -n "$FLINT_MICROSOFT_CLIENT_ID" ]; then echo "==> Bundling the Penfold Micr
 cd "$ROOT"
 pnpm --filter @flint/cli build
 pnpm --filter @flint/browser-extension build
+pnpm --filter @flint/claude-desktop build
 "$ROOT/scripts/build-autofill-helper.sh"
 "$ROOT/scripts/build-ai-helper.sh"
 "$ROOT/scripts/build-calendar-helper.sh"

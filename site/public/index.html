@@ -56,7 +56,7 @@
               <a class="btn btn-primary btn-lg" href="https://github.com/neelsatyavolu/penfold/releases/latest/download/Penfold-arm64.dmg">Download for Apple silicon</a>
               <a class="btn btn-ghost btn-lg" href="https://github.com/neelsatyavolu/penfold/releases/latest/download/Penfold-x64.dmg">Intel Mac</a>
             </div>
-            <p class="small"><span data-version>Version 1.5.1</span>, open source and notarized by Apple</p>
+            <p class="small"><span data-version>Version 1.5.2</span>, open source and notarized by Apple</p>
           </div>
         </div>
         <picture class="window"><source data-light srcset="img/app-light.webp" media="(prefers-color-scheme: light)"><img src="img/app-dark.webp" width="2720" height="1600" fetchpriority="high" alt="Penfold's inbox. Two conversations that need a reply sit at the top, and one is open with a draft and three suggested replies."></picture>
@@ -152,12 +152,12 @@
       <div class="wrap beside flip">
         <div class="words">
           <h2 id="ag-h">Let your coding agent handle mail</h2>
-          <p class="lead">The <code>flint</code> command lets agents on your Mac search, read, draft and archive. Everything they do is logged, and unless you change it, nothing is sent until you approve it.</p>
-          <pre class="term" aria-label="An agent searching mail, drafting a reply and asking to send it"><span>$</span> flint search "from:nina contract"
-<span>$</span> flint reply 4821 --body "A few questions."
-<span>$</span> flint send 97
+          <p class="lead">The <code>penfold</code> command lets agents on your Mac search, read, draft and archive. Everything they do is logged, and unless you change it, nothing is sent until you approve it.</p>
+          <pre class="term" aria-label="An agent searching mail, drafting a reply and asking to send it"><span>$</span> penfold search "from:nina contract"
+<span>$</span> penfold reply 4821 --body "A few questions."
+<span>$</span> penfold send 97
 <i>Waiting for your approval in Penfold</i></pre>
-          <p class="small">One click in Settings adds a Penfold skill to:</p>
+          <p class="small">Settings adds a Penfold skill to these agents, and an extension and skill to Claude Desktop:</p>
           <ul class="tools">
             <li><span><img src="assets/icons/claude-code.svg" alt="" loading="lazy" width="20" height="13"></span>Claude Code</li>
             <li><span><img class="ink" src="assets/icons/codex.svg" alt="" loading="lazy" width="20" height="20"></span>Codex</li>

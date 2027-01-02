@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Bot, Pencil, Send, Sparkles, Terminal } from "lucide-react";
+import { Bot, MessageSquare, Pencil, Send, Sparkles, Terminal } from "lucide-react";
 import type { AgentSkillStatus } from "@flint/core";
 import { flint } from "../../../lib/api";
+import { getHost } from "../../../lib/host";
 import { useFlintQuery } from "../../../lib/hooks";
 import { Button, SectionLabel, SettingsRow } from "../../../ui";
 import { CopyButton } from "../CopyButton";
@@ -11,9 +12,9 @@ import { useSettingsStore } from "../settingsStore";
 import { errorText } from "../useAccounts";
 import styles from "../settings.module.css";
 
-export const QUICK_START = `flint list --unread --json
-flint read <id>
-flint draft --to cindy@example.com --subject "Hello" --body "Draft text"`;
+export const QUICK_START = `penfold list --unread --json
+penfold read <id>
+penfold draft --to cindy@example.com --subject "Hello" --body "Draft text"`;
 
 export function AgentsSection() {
   const { settings: s, save } = useSettingsStore();
@@ -53,6 +54,24 @@ export function AgentsSection() {
     }
   };
 
+  const [claudeMsg, setClaudeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const claudeDesktop = async (what: "extension" | "skill") => {
+    setClaudeMsg(null);
+    try {
+      const host = getHost();
+      if (!host?.claudeDesktop) throw new Error("Do this from the Penfold app.");
+      // The extension runs the command, so it has to be there first.
+      if (what === "extension" && !info.data?.cliInstalled) {
+        await flint.installCli();
+        info.refetch();
+      }
+      await host.claudeDesktop(what);
+      setClaudeMsg({ ok: true, text: what === "extension" ? "Choose Install in Claude, then come back for the skill." : "In Claude, open Customize, then Skills, and upload penfold-skill.zip." });
+    } catch (err) {
+      setClaudeMsg({ ok: false, text: errorText(err, "Couldn't open it.") });
+    }
+  };
+
   const a = s.agents;
   const d = info.data;
   const sk = skill.data;
@@ -87,6 +106,17 @@ export function AgentsSection() {
       </SettingsRow>
       {installMsg ? <p role="status" className={installMsg.ok ? styles.ok : styles.err} style={{ paddingTop: "var(--s-2)" }}>{installMsg.text}</p> : null}
       <SettingsRow
+        icon={<MessageSquare size={18} strokeWidth={1.5} />}
+        title="Claude Desktop"
+        description="Add the extension so Claude can run the penfold command on this Mac, then upload the skill that teaches it how."
+      >
+        <div className={styles.inline}>
+          <Button variant="ghost" onClick={() => void claudeDesktop("skill")}>Show skill</Button>
+          <Button variant="ghost" onClick={() => void claudeDesktop("extension")} disabled={!d}>Add extension</Button>
+        </div>
+      </SettingsRow>
+      {claudeMsg ? <p role="status" className={claudeMsg.ok ? styles.ok : styles.err} style={{ paddingTop: "var(--s-2)" }}>{claudeMsg.text}</p> : null}
+      <SettingsRow
         icon={<Sparkles size={18} strokeWidth={1.5} />}
         title="Skill for AI agents"
         description="Teaches Claude Code, Codex and the other agents on this Mac to use the penfold command. Penfold keeps it up to date."
@@ -116,7 +146,6 @@ export function AgentsSection() {
         </div>
         </details>
       ) : null}
-
       <details className={sk ? undefined : styles.more}>
         <summary className={styles.disclosure}>Socket and token files</summary>
         <div>

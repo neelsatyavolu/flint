@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { logger } from "@flint/core/log";
 import type { FlintService } from "@flint/core/service/index";
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { CHANNELS } from "../preload/channels";
-import { createEventCoalescer, createOriginMatcher, dispatchCall, extensionFolder, isSafeExternalUrl, serializeError, type CallResult } from "./ipc-core";
+import { claudeDesktopFile, createEventCoalescer, createOriginMatcher, dispatchCall, extensionFolder, isSafeExternalUrl, serializeError, type CallResult } from "./ipc-core";
 import { app, shell } from "electron";
 import { registerPairingIpc } from "./pairing-ipc";
 import type { UpdateController } from "./updater";
@@ -100,6 +103,15 @@ export function registerIpc(deps: IpcDeps): void {
     const folder = extensionFolder(status?.extensionDir ?? null, family);
     if (!folder) throw new Error("This build of Penfold doesn't include the browser extension.");
     shell.showItemInFolder(folder);
+  });
+
+  ipcMain.handle(CHANNELS.claudeDesktop, async (e, what: unknown): Promise<void> => {
+    if (!trusted(e)) throw new Error("Not allowed");
+    const dir = app.isPackaged ? join(process.resourcesPath, "claude") : fileURLToPath(new URL("../../../claude-desktop/dist", import.meta.url));
+    const file = claudeDesktopFile(dir, what);
+    if (!file || !existsSync(file)) throw new Error("This build of Penfold doesn't include the Claude Desktop files.");
+    if (what === "skill") shell.showItemInFolder(file);
+    else if (await shell.openPath(file)) throw new Error("Claude Desktop didn't open. Install it from claude.com/download, then try again.");
   });
 }
 

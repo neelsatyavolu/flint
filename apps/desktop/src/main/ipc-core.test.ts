@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { FlintError } from "@flint/core/types";
-import { createEventCoalescer, dispatchCall, extensionFolder, isSafeExternalUrl, isTrustedFrameUrl, parseCall, serializeError } from "./ipc-core";
+import { createEventCoalescer, claudeDesktopFile, dispatchCall, extensionFolder, isSafeExternalUrl, isTrustedFrameUrl, parseCall, serializeError } from "./ipc-core";
 
 describe("parseCall", () => {
   it("accepts a known method with an args array", () => {
@@ -75,6 +75,14 @@ describe("extensionFolder", () => {
     expect(extensionFolder("/r/browser-extension", "firefox")).toBe("/r/browser-extension/firefox");
     expect(extensionFolder("/r/browser-extension", "../../etc")).toBeNull();
     expect(extensionFolder(null, "chromium")).toBeNull();
+  });
+});
+
+describe("claudeDesktopFile", () => {
+  it("names only the two files Penfold ships for Claude Desktop", () => {
+    expect(claudeDesktopFile("/r/claude", "extension")).toBe("/r/claude/penfold.mcpb");
+    expect(claudeDesktopFile("/r/claude", "skill")).toBe("/r/claude/penfold-skill.zip");
+    expect(claudeDesktopFile("/r/claude", "../../etc")).toBeNull();
   });
 });
 

@@ -42,6 +42,11 @@ Penfold is the user's Mac mail app. The \`penfold\` command talks to the running
 accounts and mail the user sees. If a command exits with code 2, Penfold isn't running: ask the user to open it.
 If \`penfold\` isn't found, ask the user to click Settings → Agents → Install penfold command in Penfold.
 
+In Claude Desktop, don't run these in the sandbox, which can't reach the user's Mac. Use the Penfold extension's tools:
+\`penfold_read\` for commands that only look, \`penfold_act\` for the rest. Pass the words after \`penfold\` as the
+\`args\` list, for example \`["list", "--unread"]\`, and leave out \`--as\`. If those tools are missing, ask the user to add
+the extension from Penfold's Settings → Agents → Claude Desktop.
+
 Run \`penfold agents\` once for the full guide (IDs, JSON shapes, exit codes, the approval flow).
 Pass \`--as <your name>\` (for example \`--as claude-code\`) so the user sees who did what in Agent Activity,
 and \`--json\` when you need to parse output.

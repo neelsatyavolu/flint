@@ -46,6 +46,8 @@ importers:
         specifier: ^30.1.3
         version: 30.1.3(@noble/hashes@2.4.0)
 
+  apps/claude-desktop: {}
+
   apps/cli:
     dependencies:
       '@flint/core':

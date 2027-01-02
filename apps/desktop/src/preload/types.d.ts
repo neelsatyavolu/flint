@@ -41,6 +41,8 @@ export interface FlintHost {
   setZoomFactor(factor: number): void;
   /** Opens the bundled browser extension folder ("chromium" or "firefox") in Finder. Rejects when this build does not ship it. */
   revealExtension(family: "chromium" | "firefox"): Promise<void>;
+  /** Opens the Penfold extension in Claude Desktop, or shows the skill to upload there in Finder. Rejects when this build does not ship them. */
+  claudeDesktop(what: "extension" | "skill"): Promise<void>;
   /** Set up iPhone: one session at a time. The code and the bundle never reach the window; only the QR image and the six digits do. */
   pairing: {
     start(): Promise<void>;
